@@ -1,0 +1,47 @@
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: ['./src/**/*.{astro,html,js,jsx,ts,tsx,md,mdx}'],
+  theme: {
+    extend: {
+      colors: {
+        // Paleta PromosApp: rojo de marca (header obligatorio), tinta casi-negra,
+        // fondo cálido neutro, mostaza como acento de "oferta" y verde para estados
+        // de vendedor/verificado. Nada de terracota #D97757 ni negro puro.
+        brand: {
+          DEFAULT: '#D6293B', // rojo header
+          dark: '#A81F2E',
+          light: '#F3D6D9',
+        },
+        ink: {
+          DEFAULT: '#231F1A',
+          soft: '#5B564E',
+        },
+        sand: {
+          DEFAULT: '#FAF6EF',
+          100: '#FFFFFF',
+          200: '#F1ECE1',
+          300: '#E3DCCB',
+        },
+        mustard: {
+          DEFAULT: '#E8A93B',
+          dark: '#C68824',
+        },
+        moss: {
+          DEFAULT: '#3C6E52',
+          light: '#E4EEE7',
+        },
+      },
+      fontFamily: {
+        display: ['"Space Grotesk"', 'sans-serif'],
+        body: ['"IBM Plex Sans"', 'sans-serif'],
+      },
+      borderRadius: {
+        card: '14px',
+      },
+      boxShadow: {
+        card: '0 1px 2px rgba(35,31,26,0.06), 0 6px 16px -8px rgba(35,31,26,0.12)',
+      },
+    },
+  },
+  plugins: [require('@tailwindcss/forms')],
+};

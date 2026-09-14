@@ -1,0 +1,33 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    @apply bg-sand text-ink font-body scroll-smooth;
+  }
+  h1, h2, h3, h4 {
+    @apply font-display text-ink;
+  }
+  :focus-visible {
+    outline: 2px solid theme('colors.brand.DEFAULT');
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-card bg-brand px-5 py-2.5 font-medium text-white transition-colors hover:bg-brand-dark disabled:opacity-50 disabled:pointer-events-none;
+  }
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-card border border-sand-300 bg-white px-5 py-2.5 font-medium text-ink transition-colors hover:border-brand hover:text-brand disabled:opacity-50;
+  }
+  .input-field {
+    @apply w-full rounded-card border border-sand-300 bg-white px-4 py-2.5 text-ink placeholder:text-ink-soft/60 focus:border-brand focus:ring-brand;
+  }
+  .card {
+    @apply rounded-card bg-white shadow-card;
+  }
+}

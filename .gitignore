@@ -16,3 +16,16 @@ build/
 # IDE
 .vscode/
 .idea/
+
+# Astro generated
+.astro/
+
+# Agent tooling (not part of the app)
+.agents/
+.agent/
+agent/
+.claude/
+skills-lock.json
+
+# Supabase CLI
+supabase/.temp/

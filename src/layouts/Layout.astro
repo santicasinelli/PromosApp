@@ -1,0 +1,53 @@
+---
+import '../styles/global.css';
+import Footer from '../components/Footer.astro';
+import CityGate from '../components/CityGate.tsx';
+import PromoDrawer from '../components/PromoDrawer.tsx';
+
+interface Props {
+  title?: string;
+  description?: string;
+  hideFooter?: boolean;
+}
+
+const {
+  title = 'PromosApp — Promociones cerca tuyo',
+  description = 'Encontrá las mejores promociones de comercios en tu ciudad, cerca tuyo.',
+  hideFooter = false,
+} = Astro.props;
+
+const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <title>{title}</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body class="min-h-screen flex flex-col">
+    <slot />
+    {!hideFooter && <Footer />}
+    <CityGate client:load initialCity={initialCity} />
+    <PromoDrawer client:load />
+
+    <script>
+      // Delegación global de clicks en tarjetas de promo -> abre el Drawer
+      // (PromoDrawer.tsx), sin necesitar navegar a otra página (flujo 4 del brief).
+      document.addEventListener('click', (e) => {
+        const card = (e.target as HTMLElement)?.closest?.('.promo-card') as HTMLElement | null;
+        if (!card) return;
+        const raw = card.getAttribute('data-promo');
+        if (!raw) return;
+        try {
+          const promo = JSON.parse(raw);
+          window.dispatchEvent(new CustomEvent('promosapp:open-promo', { detail: promo }));
+        } catch {
+          /* ignore */
+        }
+      });
+    </script>
+  </body>
+</html>

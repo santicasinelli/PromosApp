@@ -1,0 +1,25 @@
+---
+const quickFilters = ['Hoy', 'Gratis para retirar', 'Delivery', '2x1', 'Cerca tuyo'];
+---
+<div class="border-b border-sand-300 bg-white">
+  <div class="mx-auto flex max-w-6xl items-center gap-2 overflow-x-auto px-4 py-2.5">
+    {quickFilters.map((f) => (
+      <button
+        type="button"
+        class="shrink-0 rounded-full bg-sand-200 px-3.5 py-1.5 text-sm text-ink-soft transition-colors hover:bg-sand-300"
+      >
+        {f}
+      </button>
+    ))}
+    <button
+      type="button"
+      id="open-filters"
+      class="ml-auto flex shrink-0 items-center gap-1.5 rounded-full border border-sand-300 px-3.5 py-1.5 text-sm font-medium text-ink hover:border-brand hover:text-brand"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4">
+        <path d="M4 6h16M7 12h10M10 18h4"/>
+      </svg>
+      Ajustes de filtro
+    </button>
+  </div>
+</div>

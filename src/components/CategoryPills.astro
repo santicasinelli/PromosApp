@@ -1,0 +1,20 @@
+---
+import type { CategoryData } from '../lib/promos';
+
+interface Props {
+  categories: CategoryData[];
+}
+const { categories } = Astro.props;
+---
+<section aria-label="Categorías" class="mx-auto max-w-6xl px-4 py-4">
+  <div class="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    {categories.map((c) => (
+      <a
+        href={`/buscar?categoria=${c.id}`}
+        class="shrink-0 rounded-full border border-sand-300 bg-white px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-brand hover:text-brand"
+      >
+        {c.nombre}
+      </a>
+    ))}
+  </div>
+</section>
