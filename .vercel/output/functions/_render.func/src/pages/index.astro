@@ -1,0 +1,32 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Header from '../components/Header.astro';
+import FilterBar from '../components/FilterBar.astro';
+import CategoryPills from '../components/CategoryPills.astro';
+import HomeSections from '../components/HomeSections.tsx';
+import FavoritesSection from '../components/FavoritesSection.tsx';
+import { getCategories } from '../lib/promos';
+import { publicCacheHeaders } from '../lib/cache';
+
+// Esta página NO lee cookies de usuario ni de ciudad: es un shell público
+// (categorías + layout), 100% seguro de cachear igual para cualquier
+// visitante. Los datos que sí varían por ciudad (HomeSections) o por sesión
+// (FavoritesSection) se piden desde el cliente a sus propios endpoints,
+// cada uno con su propia política de caché (ver src/pages/api/*.ts).
+const categories = await getCategories(Astro.locals.supabase);
+Astro.response.headers.set('Cache-Control', publicCacheHeaders(3600, 86400)['Cache-Control']);
+
+// Solo para mostrar un valor inicial sin parpadeo en el botón de ciudad; el
+// dato real y actualizado siempre lo maneja el cliente (localStorage/cookie).
+const cityHint = Astro.cookies.get('promosapp_city')?.value ?? null;
+---
+<Layout title="PromosApp — Promociones cerca tuyo">
+  <Header city={cityHint} />
+  <FilterBar />
+
+  <main class="flex-1">
+    <CategoryPills categories={categories} />
+    <FavoritesSection client:load />
+    <HomeSections client:load />
+  </main>
+</Layout>

@@ -4,8 +4,6 @@ import {
   DURATION_PRICE,
   UPSELL_DAILY_PRICE,
   GOLD_DAILY_PRICE,
-  PRO_PLAN_PRICE,
-  PRO_MAX_ACTIVE_PROMOS,
   priceCart,
   type Duration,
   type CartItemInput,
@@ -13,7 +11,9 @@ import {
 
 interface DraftPromo {
   id: string;
-  title: string;
+  nombre: string;
+  descripcion: string | null;
+  precio: number | null;
   image_url: string | null;
 }
 
@@ -29,7 +29,6 @@ const fmt = (n: number) =>
 const DURATIONS: Duration[] = ['1d', '3d', '7d'];
 
 export default function CheckoutCart({ initialPromoId }: { initialPromoId?: string }) {
-  const [tab, setTab] = useState<'sueltas' | 'pro'>('sueltas');
   const [seller, setSeller] = useState<SellerInfo | null>(null);
   const [drafts, setDrafts] = useState<DraftPromo[]>([]);
   const [cart, setCart] = useState<Record<string, CartItemInput>>({});
@@ -43,7 +42,7 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
       .then((r) => r.json())
       .then((data) => {
         setSeller(data.seller ?? null);
-        const draftPromos = (data.promos ?? []).filter((p: any) => p.status === 'draft');
+        const draftPromos = (data.promos ?? []).filter((p: any) => p.estado === 'DRAFT');
         setDrafts(draftPromos);
 
         if (initialPromoId && draftPromos.some((p: DraftPromo) => p.id === initialPromoId)) {
@@ -114,24 +113,6 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
     }
   }
 
-  async function handleSubscribe() {
-    setSubmitting(true);
-    setErrorMsg(null);
-    try {
-      const res = await fetch('/api/checkout/create-preference', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'subscription' }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? 'No se pudo iniciar la suscripción');
-      window.location.href = data.init_point;
-    } catch (err: any) {
-      setErrorMsg(err.message);
-      setSubmitting(false);
-    }
-  }
-
   if (loading) {
     return <div className="mx-auto max-w-3xl px-4 py-10 text-ink-soft">Cargando…</div>;
   }
@@ -139,64 +120,61 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
       <h1 className="mb-1 font-display text-2xl font-bold">Finalizar publicación</h1>
-      <p className="mb-6 text-sm text-ink-soft">Elegí cómo querés publicar tus promociones.</p>
+      <p className="mb-6 text-sm text-ink-soft">
+        Revisá los detalles de tu promoción y elegí las opciones de publicación.
+      </p>
 
-      <div className="mb-6 flex gap-1 border-b border-sand-300">
-        <button
-          onClick={() => setTab('sueltas')}
-          className={`border-b-2 px-4 py-2 text-sm font-medium ${tab === 'sueltas' ? 'border-brand text-brand' : 'border-transparent text-ink-soft'}`}
-        >
-          Promos Sueltas
-        </button>
-        <button
-          onClick={() => setTab('pro')}
-          className={`border-b-2 px-4 py-2 text-sm font-medium ${tab === 'pro' ? 'border-brand text-brand' : 'border-transparent text-ink-soft'}`}
-        >
-          Plan Pro
-        </button>
-      </div>
+      {seller?.is_pro && (
+        <p className="mb-4 rounded-card bg-moss-light px-4 py-2.5 text-sm text-moss">
+          Tenés Plan Pro activo: publicar no tiene costo (salvo que elijas upsells).
+        </p>
+      )}
 
-      {tab === 'sueltas' ? (
-        <div className="flex flex-col gap-4">
-          {seller?.is_pro && (
-            <p className="rounded-card bg-moss-light px-4 py-2.5 text-sm text-moss">
-              Tenés Plan Pro activo: publicar no tiene costo (salvo que elijas upsells).
-            </p>
-          )}
+      {cartItems.length === 0 && (
+        <p className="text-sm text-ink-soft">Agregá al menos una publicación para continuar.</p>
+      )}
 
-          {cartItems.length === 0 && (
-            <p className="text-sm text-ink-soft">Agregá al menos una publicación para continuar.</p>
-          )}
-
-          {Object.keys(cart).map((id) => {
-            const draft = drafts.find((d) => d.id === id);
-            const item = cart[id];
-            return (
-              <div key={id} className="card p-4">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <div className="h-12 w-12 shrink-0 overflow-hidden rounded-card bg-sand-200">
-                      {draft?.image_url && (
-                        <img src={draft.image_url} alt="" className="h-full w-full object-cover" />
-                      )}
-                    </div>
-                    <p className="font-medium">{draft?.title ?? 'Publicación'}</p>
-                  </div>
-                  <button
-                    onClick={() => removeFromCart(id)}
-                    className="text-sm text-ink-soft hover:text-brand-dark"
-                  >
-                    Quitar
-                  </button>
+      <div className="flex flex-col gap-4">
+        {Object.keys(cart).map((id) => {
+          const draft = drafts.find((d) => d.id === id);
+          const item = cart[id];
+          return (
+            <div key={id} className="card p-5">
+              {/* Promo details */}
+              <div className="mb-4 flex items-start gap-4">
+                <div className="h-24 w-24 shrink-0 overflow-hidden rounded-card bg-sand-200">
+                  {draft?.image_url && (
+                    <img src={draft.image_url} alt="" className="h-full w-full object-cover" />
+                  )}
                 </div>
+                <div className="flex-1">
+                  <div className="flex items-start justify-between gap-2">
+                    <h2 className="font-display text-lg font-bold">{draft?.nombre ?? 'Publicación'}</h2>
+                    <button
+                      onClick={() => removeFromCart(id)}
+                      className="text-sm text-ink-soft hover:text-brand-dark"
+                    >
+                      Quitar
+                    </button>
+                  </div>
+                  {draft?.descripcion && (
+                    <p className="mt-1 text-sm text-ink-soft line-clamp-2">{draft.descripcion}</p>
+                  )}
+                  {draft?.precio != null && (
+                    <p className="mt-2 font-display text-xl font-bold text-brand">{fmt(draft.precio)}</p>
+                  )}
+                </div>
+              </div>
 
-                <p className="mb-1.5 text-sm font-medium">Duración</p>
-                <div className="mb-3 grid grid-cols-3 gap-2">
+              {/* Duration selector */}
+              <div className="mb-4 border-t border-sand-300 pt-4">
+                <p className="mb-2 text-sm font-medium">Duración de la publicación</p>
+                <div className="grid grid-cols-3 gap-2">
                   {DURATIONS.map((d) => (
                     <label
                       key={d}
-                      className={`cursor-pointer rounded-card border p-2 text-center text-sm ${
-                        item.duration === d ? 'border-brand bg-brand-light/40' : 'border-sand-300'
+                      className={`cursor-pointer rounded-card border p-3 text-center text-sm transition-colors ${
+                        item.duration === d ? 'border-brand bg-brand-light/40' : 'border-sand-300 hover:border-brand/50'
                       }`}
                     >
                       <input
@@ -213,17 +191,23 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                     </label>
                   ))}
                 </div>
+              </div>
 
-                <p className="mb-1.5 text-sm font-medium">Upsells</p>
-                <div className="flex flex-col gap-1.5 text-sm">
+              {/* Upsells */}
+              <div className="border-t border-sand-300 pt-4">
+                <p className="mb-2 text-sm font-medium">Opciones adicionales</p>
+                <div className="flex flex-col gap-2 text-sm">
                   <label className="flex items-center gap-2">
                     <input
                       type="checkbox"
                       checked={item.highlight_home}
                       disabled={item.is_gold}
                       onChange={(e) => updateItem(id, { highlight_home: e.target.checked })}
+                      className="rounded border-sand-300 text-brand focus:ring-brand"
                     />
-                    Destacar Inicio (+{fmt(UPSELL_DAILY_PRICE)}/día)
+                    <span>
+                      Destacar en Inicio <span className="text-ink-soft">(+{fmt(UPSELL_DAILY_PRICE)}/día)</span>
+                    </span>
                   </label>
                   <label className="flex items-center gap-2">
                     <input
@@ -231,8 +215,11 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                       checked={item.highlight_instagram}
                       disabled={item.is_gold}
                       onChange={(e) => updateItem(id, { highlight_instagram: e.target.checked })}
+                      className="rounded border-sand-300 text-brand focus:ring-brand"
                     />
-                    Instagram (+{fmt(UPSELL_DAILY_PRICE)}/día)
+                    <span>
+                      Publicar en Instagram <span className="text-ink-soft">(+{fmt(UPSELL_DAILY_PRICE)}/día)</span>
+                    </span>
                   </label>
                   <label className="flex items-center gap-2 font-medium text-mustard-dark">
                     <input
@@ -245,88 +232,93 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                           highlight_instagram: e.target.checked ? false : item.highlight_instagram,
                         })
                       }
+                      className="rounded border-sand-300 text-brand focus:ring-brand"
                     />
-                    Promo GOLD — Destacar Inicio + Instagram (+{fmt(GOLD_DAILY_PRICE)}/día)
+                    <span>
+                      Promo GOLD — Destacar + Instagram <span className="text-ink-soft">(+{fmt(GOLD_DAILY_PRICE)}/día)</span>
+                    </span>
                   </label>
                 </div>
               </div>
-            );
-          })}
-
-          {availableToAdd.length > 0 && (
-            <div className="flex items-center gap-2">
-              <select
-                value={addingId}
-                onChange={(e) => setAddingId(e.target.value)}
-                className="input-field flex-1"
-              >
-                <option value="">+ Agregar otra publicación al carrito…</option>
-                {availableToAdd.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.title}
-                  </option>
-                ))}
-              </select>
-              <button onClick={() => addToCart(addingId)} className="btn-secondary shrink-0">
-                Agregar
-              </button>
             </div>
-          )}
+          );
+        })}
 
-          {cartItems.length > 0 && (
-            <div className="card p-4">
-              <div className="flex justify-between text-sm text-ink-soft">
-                <span>Subtotal</span>
-                <span>{fmt(pricing.subtotal)}</span>
-              </div>
+        {availableToAdd.length > 0 && (
+          <div className="flex items-center gap-2">
+            <select
+              value={addingId}
+              onChange={(e) => setAddingId(e.target.value)}
+              className="input-field flex-1"
+            >
+              <option value="">+ Agregar otra publicación al carrito…</option>
+              {availableToAdd.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.nombre}
+                </option>
+              ))}
+            </select>
+            <button onClick={() => addToCart(addingId)} className="btn-secondary shrink-0">
+              Agregar
+            </button>
+          </div>
+        )}
+
+        {cartItems.length > 0 && (
+          <div className="card p-5">
+            <h3 className="mb-3 font-display text-lg font-bold">Resumen de la orden</h3>
+            <div className="flex flex-col gap-2">
+              {pricing.items.map((item) => {
+                const draft = drafts.find((d) => d.id === item.promo_id);
+                return (
+                  <div key={item.promo_id} className="flex justify-between text-sm">
+                    <span className="text-ink-soft">{draft?.nombre ?? 'Publicación'} — {DURATION_LABELS[item.duration]}</span>
+                    <span>{item.base_price === 0 ? 'Gratis' : fmt(item.base_price)}</span>
+                  </div>
+                );
+              })}
+
+              {pricing.items.some((i) => i.upsell_price > 0) && (
+                <>
+                  <div className="my-2 border-t border-sand-200" />
+                  {pricing.items
+                    .filter((i) => i.upsell_price > 0)
+                    .map((item) => {
+                      const draft = drafts.find((d) => d.id === item.promo_id);
+                      return (
+                        <div key={`upsell-${item.promo_id}`} className="flex justify-between text-sm">
+                          <span className="text-ink-soft">
+                            {draft?.nombre} — upsells
+                          </span>
+                          <span>{fmt(item.upsell_price)}</span>
+                        </div>
+                      );
+                    })}
+                </>
+              )}
+
               {pricing.discount > 0 && (
                 <div className="flex justify-between text-sm text-moss">
                   <span>Descuento por combinar publicaciones</span>
                   <span>-{fmt(pricing.discount)}</span>
                 </div>
               )}
-              <div className="mt-1 flex justify-between font-display text-lg font-bold">
+
+              <div className="my-2 border-t border-sand-300" />
+              <div className="flex justify-between font-display text-xl font-bold">
                 <span>Total</span>
-                <span>{fmt(pricing.total)}</span>
+                <span>{pricing.total === 0 ? 'Gratis' : fmt(pricing.total)}</span>
               </div>
-
-              {errorMsg && <p className="mt-2 text-sm text-brand-dark">{errorMsg}</p>}
-
-              <button onClick={handleFinalize} disabled={submitting} className="btn-primary mt-4 w-full">
-                {submitting ? 'Procesando…' : pricing.total === 0 ? 'Publicar gratis' : 'Finalizar Compra'}
-              </button>
             </div>
-          )}
-        </div>
-      ) : (
-        <div className="card p-6">
-          <h2 className="font-display text-xl font-bold">Plan Pro</h2>
-          <p className="mt-1 text-3xl font-bold text-brand">
-            {fmt(PRO_PLAN_PRICE)} <span className="text-base font-normal text-ink-soft">/ mes</span>
-          </p>
-          <ul className="mt-4 flex flex-col gap-1.5 text-sm text-ink-soft">
-            <li>✓ Subí promos gratis, sin pasar por Mercado Pago</li>
-            <li>✓ Hasta {PRO_MAX_ACTIVE_PROMOS} promos activas en simultáneo</li>
-            <li>· Los upsells (Destacar Inicio / Instagram / GOLD) no están incluidos</li>
-          </ul>
 
-          {seller?.is_pro ? (
-            <p className="mt-5 rounded-card bg-moss-light px-4 py-2.5 text-sm text-moss">
-              Ya tenés el Plan Pro activo
-              {seller.pro_active_until &&
-                ` hasta el ${new Date(seller.pro_active_until).toLocaleDateString('es-AR')}`}
-              . Andá a la pestaña "Promos Sueltas" para publicar tus borradores gratis.
-            </p>
-          ) : (
-            <>
-              {errorMsg && <p className="mt-3 text-sm text-brand-dark">{errorMsg}</p>}
-              <button onClick={handleSubscribe} disabled={submitting} className="btn-primary mt-5 w-full">
-                {submitting ? 'Procesando…' : 'Suscribirme'}
-              </button>
-            </>
-          )}
-        </div>
-      )}
+            {errorMsg && <p className="mt-3 text-sm text-brand-dark">{errorMsg}</p>}
+
+            <button onClick={handleFinalize} disabled={submitting} className="btn-primary mt-5 w-full">
+              {submitting ? 'Procesando…' : pricing.total === 0 ? 'Publicar gratis' : 'Proceder al pago'}
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -74,12 +74,21 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const items: CartItemInput[] = body.items ?? [];
     if (items.length === 0) return json({ error: 'El carrito está vacío' }, 400);
 
-    // RLS ya protege el update final, pero cortamos acá si mandaron ids ajenos.
-    const { data: ownPromos } = await locals.supabase
-      .from('promos')
+    // Obtener comercios del vendedor
+    const { data: comercios } = await locals.supabase
+      .from('comercio')
       .select('id')
-      .eq('seller_id', seller.id)
+      .eq('id_vendedor', seller.owner_id);
+    
+    const comercioIds = (comercios ?? []).map(c => c.id);
+
+    // Verificar que todas las promos del carrito pertenezcan a comercios del vendedor
+    const { data: ownPromos } = await locals.supabase
+      .from('promo')
+      .select('id')
+      .in('id_comercio', comercioIds)
       .in('id', items.map((i) => i.promo_id));
+    
     const ownIds = new Set((ownPromos ?? []).map((p: any) => p.id));
     if (items.some((i) => !ownIds.has(i.promo_id))) {
       return json({ error: 'Alguna promo del carrito no te pertenece' }, 403);
@@ -99,35 +108,50 @@ export const POST: APIRoute = async ({ request, locals }) => {
     );
   }
 
+  const subtotal = orderItemsPayload
+    .filter(it => it.item_type.startsWith('promo_') || it.item_type === 'gold' || it.item_type === 'highlight_home' || it.item_type === 'highlight_instagram')
+    .reduce((acc, it) => acc + it.subtotal, 0);
+  
+  const descuento = orderItemsPayload
+    .filter(it => it.item_type === 'discount')
+    .reduce((acc, it) => acc + Math.abs(it.subtotal), 0);
+
   const { data: order, error: orderError } = await locals.supabase
-    .from('orders')
-    .insert({ seller_id: seller.id, status: 'pending', total_amount: total })
+    .from('orden')
+    .insert({ 
+      id_vendedor: seller.owner_id, 
+      estado: 'PENDING', 
+      subtotal,
+      descuento,
+      total 
+    })
     .select()
     .single();
   if (orderError) return json({ error: orderError.message }, 500);
 
   await locals.supabase
-    .from('order_items')
-    .insert(orderItemsPayload.map((it) => ({ order_id: order.id, quantity: 1, ...it })));
+    .from('orden_item')
+    .insert(orderItemsPayload.map((it) => ({ id_orden: order.id, cantidad: 1, precio_unitario: it.unit_price, subtotal: it.subtotal, id_promo: it.promo_id, descripcion: it.item_type })));
 
   const siteUrl = import.meta.env.PUBLIC_SITE_URL || new URL(request.url).origin;
+  const isProduction = import.meta.env.PROD;
+
+  const back_urls = {
+    success: `${siteUrl}/checkout/resultado?estado=success&order=${order.id}`,
+    failure: `${siteUrl}/checkout/resultado?estado=failure&order=${order.id}`,
+    pending: `${siteUrl}/checkout/resultado?estado=pending&order=${order.id}`,
+  };
 
   try {
     const preference = await getPreferenceClient().create({
       body: {
         items: [{ id: order.id, title: mpTitle, quantity: 1, unit_price: total, currency_id: 'ARS' }],
         external_reference: order.id,
-        back_urls: {
-          success: `${siteUrl}/checkout/resultado?estado=success&order=${order.id}`,
-          failure: `${siteUrl}/checkout/resultado?estado=failure&order=${order.id}`,
-          pending: `${siteUrl}/checkout/resultado?estado=pending&order=${order.id}`,
-        },
-        auto_return: 'approved',
+        back_urls,
+        ...(isProduction && { auto_return: 'approved' }),
         notification_url: `${siteUrl}/api/checkout/webhook`,
       },
     });
-
-    await locals.supabase.from('orders').update({ mp_preference_id: preference.id }).eq('id', order.id);
 
     return json({ init_point: preference.init_point, order_id: order.id });
   } catch (err: any) {

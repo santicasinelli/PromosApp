@@ -1,0 +1,20 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Header from '../../components/Header.astro';
+import PlanProContent from '../../components/PlanProContent.tsx';
+import { getOwnSeller } from '../../lib/sellerAuth';
+
+const { user, supabase } = Astro.locals;
+const seller = await getOwnSeller(supabase, user!.id);
+
+if (!seller) {
+  return Astro.redirect('/seller/nuevo-comercio');
+}
+---
+
+<Layout title="Plan Pro — PromosApp">
+  <Header />
+  <main class="flex-1 bg-sand-50">
+    <PlanProContent client:load isPro={seller.is_pro} comercioId={seller.id} />
+  </main>
+</Layout>

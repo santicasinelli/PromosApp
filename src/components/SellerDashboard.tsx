@@ -21,7 +21,13 @@ const TABS: { key: Estado; label: string }[] = [
 const fmt = (n: number) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
 
-export default function SellerDashboard({ isPro }: { isPro: boolean }) {
+interface Props {
+  isPro: boolean;
+  comercioId: string;
+  onboardingComplete: boolean;
+}
+
+export default function SellerDashboard({ isPro, comercioId, onboardingComplete }: Props) {
   const [tab, setTab] = useState<Estado>('DRAFT');
   const [promos, setPromos] = useState<SellerPromo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,9 +50,40 @@ export default function SellerDashboard({ isPro }: { isPro: boolean }) {
 
   const visible = promos.filter((p) => p.estado === tab);
   const activeCount = promos.filter((p) => p.estado === 'ACTIVE').length;
+  const hasNoPromos = promos.length === 0;
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
+      {!onboardingComplete && (
+        <div className="mb-6 rounded-lg bg-amber-50 border border-amber-200 p-4 flex items-center justify-between">
+          <div>
+            <h3 className="font-medium text-amber-900">Tu perfil de comercio está incompleto</h3>
+            <p className="text-sm text-amber-700 mt-1">Completá la información para que tus clientes te encuentren más fácil.</p>
+          </div>
+          <a href="/seller/onboarding" className="btn-primary shrink-0 ml-4">Completar</a>
+        </div>
+      )}
+
+      {!isPro && (
+        <div className="mb-6 rounded-lg bg-purple-50 border border-purple-200 p-4 flex items-center justify-between">
+          <div>
+            <h3 className="font-medium text-purple-900">Potenciá tu comercio con Plan Pro</h3>
+            <p className="text-sm text-purple-700 mt-1">Promociones destacadas, analytics avanzados y más visibilidad.</p>
+          </div>
+          <a href="/seller/plan-pro" className="btn-primary bg-purple-600 hover:bg-purple-700 shrink-0 ml-4">Conocer más</a>
+        </div>
+      )}
+
+      {hasNoPromos && onboardingComplete && (
+        <div className="mb-6 rounded-lg bg-green-50 border border-green-200 p-6 text-center">
+          <h3 className="text-xl font-bold text-green-900">¡Tu comercio está listo para empezar!</h3>
+          <p className="text-green-700 mt-2">Creá tu primera promoción y empezá a atraer clientes.</p>
+          <a href={`/seller/promo/nuevo?comercio=${comercioId}`} className="btn-primary mt-4 inline-block">
+            Crear mi primera promoción
+          </a>
+        </div>
+      )}
+
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold">Mis promociones</h1>
@@ -56,7 +93,7 @@ export default function SellerDashboard({ isPro }: { isPro: boolean }) {
             </p>
           )}
         </div>
-        <a href="/seller/promo/nuevo" className="btn-primary">
+        <a href={`/seller/promo/nuevo?comercio=${comercioId}`} className="btn-primary">
           + Crear Publicación
         </a>
       </div>

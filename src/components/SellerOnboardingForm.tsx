@@ -99,13 +99,15 @@ export default function SellerOnboardingForm() {
         if (!nombre.trim() || !apellido.trim()) {
           throw new Error('Completá tu nombre y apellido.');
         }
+        // tipo y fecha_creacion tienen defaults en la tabla y además el rol
+        // `authenticated` no tiene permiso de columna sobre ellas (solo el
+        // trigger `handle_new_user` y el RPC `registrar_comercio` pueden
+        // tocarlas); solo insertamos las columnas permitidas.
         const { error: usuarioError } = await supabase.from('usuario').insert({
           id: user.id,
           nombre: nombre.trim(),
           apellido: apellido.trim(),
           mail: user.email,
-          tipo: 'C',
-          fecha_creacion: new Date().toISOString(),
         });
         if (usuarioError) throw usuarioError;
       }

@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "mercadopago-mcp-server": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "https://mcp.mercadopago.com/mcp",
+        "--header",
+        "Authorization:${AUTH_HEADER}"
+      ],
+      "env": {
+        "AUTH_HEADER": "Bearer APP_USR-2052834484472548-091322-6f94fd26ff6e1279a0bf13062357b0dc-3599170448"
+      }
+    }
+  }
+}

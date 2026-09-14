@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import PromoCardReact from './PromoCardReact';
+import { getSupabaseBrowserClient } from '../lib/supabaseBrowser';
+
+const supabase = getSupabaseBrowserClient();
 
 interface Category {
   id: string;
@@ -35,6 +38,9 @@ const EMPTY_FORM: PromoForm = {
   codigo: '',
 };
 
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
 export default function PromoEditor({
@@ -50,6 +56,9 @@ export default function PromoEditor({
   const [ofertas, setOfertas] = useState<Oferta[]>([]);
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [ready, setReady] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const dirtyRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -161,6 +170,46 @@ export default function PromoEditor({
     setForm((f) => ({ ...f, [key]: value }));
   }
 
+  const handleImageUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setUploadError(null);
+
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      setUploadError('Formato no permitido. Usá JPG, PNG o WebP.');
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      setUploadError('La imagen supera los 5 MB.');
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const ext = file.name.split('.').pop() || 'jpg';
+      const fileName = `${promoId || 'temp'}_${Date.now()}.${ext}`;
+      const filePath = `promos/${fileName}`;
+
+      const { data, error } = await supabase.storage
+        .from('promo-images')
+        .upload(filePath, file, { contentType: file.type });
+
+      if (error) throw error;
+
+      const { data: urlData } = supabase.storage
+        .from('promo-images')
+        .getPublicUrl(filePath);
+
+      update('image_url', urlData.publicUrl);
+    } catch (err: any) {
+      setUploadError(err.message || 'Error al subir la imagen');
+    } finally {
+      setUploading(false);
+    }
+  }, [promoId]);
+
   const previewPromo = {
     id: promoId ?? 'preview',
     title: form.nombre || 'Título de tu promoción',
@@ -213,16 +262,54 @@ export default function PromoEditor({
           </div>
 
           <div>
-            <label htmlFor="image_url" className="mb-1 block text-sm font-medium">
-              URL de la imagen
+            <label className="mb-1 block text-sm font-medium">
+              Imagen de la promo
             </label>
             <input
-              id="image_url"
-              value={form.image_url}
-              onChange={(e) => update('image_url', e.target.value)}
-              className="input-field"
-              placeholder="https://..."
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleImageUpload}
+              className="hidden"
             />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              className="input-field flex w-full items-center justify-center gap-2"
+            >
+              {uploading ? (
+                <>
+                  <svg className="h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  Subiendo...
+                </>
+              ) : (
+                <>
+                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                  </svg>
+                  {form.image_url ? 'Cambiar imagen' : 'Subir imagen'}
+                </>
+              )}
+            </button>
+            {uploadError && (
+              <p className="mt-1 text-xs text-red-600">{uploadError}</p>
+            )}
+            <p className="mt-1 text-xs text-ink-soft">
+              JPG, PNG o WebP. Máximo 5 MB.
+            </p>
+            {form.image_url && (
+              <div className="mt-2">
+                <img
+                  src={form.image_url}
+                  alt="Preview"
+                  className="h-32 w-32 rounded-lg object-cover"
+                />
+              </div>
+            )}
           </div>
 
           <div>

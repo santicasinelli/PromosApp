@@ -5,18 +5,6 @@ import { DURATION_DAYS, type Duration } from '../../../lib/pricing';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/**
- * Notificación de Mercado Pago. Siempre respondemos 200 (incluso en errores
- * ya logueados) para que MP no reintente indefinidamente; los reintentos
- * agresivos de MP ante cualquier 4xx/5xx son más ruido que ayuda acá.
- *
- * Nota de seguridad: nunca confiamos en el `status` que venga en el body del
- * webhook (alguien podría falsificarlo). Solo tomamos el `id` del pago y
- * pedimos el estado real a la API de Mercado Pago con nuestro propio
- * access token — la fuente de verdad siempre es esa llamada, no el POST
- * entrante. Para producción, además conviene validar el header
- * `x-signature` (ver docs de Mercado Pago) antes de esto.
- */
 export const POST: APIRoute = async ({ request, url }) => {
   const body = await request.json().catch(() => ({}));
   const paymentId = body?.data?.id ?? url.searchParams.get('data.id') ?? url.searchParams.get('id');
@@ -30,72 +18,77 @@ export const POST: APIRoute = async ({ request, url }) => {
     const orderId = payment.external_reference;
     if (!orderId) return new Response('ok', { status: 200 });
 
-    const { data: order } = await supabase.from('orders').select('*').eq('id', orderId).maybeSingle();
+    const { data: order } = await supabase.from('orden').select('*').eq('id', orderId).maybeSingle();
     if (!order) return new Response('ok', { status: 200 });
 
-    // Ya procesado (MP reenvía notificaciones); no duplicar la activación.
-    if (order.status === 'paid') return new Response('ok', { status: 200 });
+    if (order.estado === 'PAID') return new Response('ok', { status: 200 });
 
-    const newStatus =
-      payment.status === 'approved' ? 'paid' : payment.status === 'rejected' ? 'rejected' : order.status;
+    const newEstado =
+      payment.status === 'approved' ? 'PAID' : payment.status === 'rejected' ? 'REJECTED' : order.estado;
 
     await supabase
-      .from('orders')
-      .update({ status: newStatus, mp_payment_id: String(payment.id), updated_at: new Date().toISOString() })
+      .from('orden')
+      .update({ estado: newEstado })
       .eq('id', orderId);
 
-    if (newStatus === 'paid') {
-      const { data: items } = await supabase.from('order_items').select('*').eq('order_id', orderId);
+    if (newEstado === 'PAID') {
+      const { data: items } = await supabase.from('orden_item').select('*').eq('id_orden', orderId);
       const now = new Date();
 
-      // Agrupamos por promo_id porque cada promo puede tener varias filas
-      // (precio base + gold/highlight por separado, ver create-preference.ts).
       const byPromo = new Map<string, typeof items>();
       for (const item of items ?? []) {
-        if (item.item_type === 'pro_subscription') continue;
-        const list = byPromo.get(item.promo_id) ?? [];
+        if (item.descripcion === 'pro_subscription') continue;
+        if (!item.id_promo) continue;
+        const list = byPromo.get(item.id_promo) ?? [];
         list.push(item);
-        byPromo.set(item.promo_id, list);
+        byPromo.set(item.id_promo, list);
       }
 
       for (const [promoId, promoItems] of byPromo) {
-        const baseRow = promoItems!.find((i: any) => i.item_type.startsWith('promo_'));
-        const duration = (baseRow?.item_type.replace('promo_', '') as Duration) ?? '1d';
+        const baseRow = promoItems!.find((i: any) => i.descripcion?.startsWith('promo_'));
+        const duration = (baseRow?.descripcion?.replace('promo_', '') as Duration) ?? '1d';
         const days = DURATION_DAYS[duration] ?? 1;
         const endsAt = new Date(now.getTime() + days * DAY_MS);
 
-        const isGold = promoItems!.some((i: any) => i.item_type === 'gold');
-        const hasHome = promoItems!.some((i: any) => i.item_type === 'highlight_home');
-        const hasInstagram = promoItems!.some((i: any) => i.item_type === 'highlight_instagram');
+        const isGold = promoItems!.some((i: any) => i.descripcion === 'gold');
+        const hasHome = promoItems!.some((i: any) => i.descripcion === 'highlight_home');
+        const hasInstagram = promoItems!.some((i: any) => i.descripcion === 'highlight_instagram');
 
         await supabase
-          .from('promos')
-          .update({
-            status: 'active',
-            duration,
-            starts_at: now.toISOString(),
-            ends_at: endsAt.toISOString(),
-            is_gold: isGold,
-            highlight_home: isGold || hasHome,
-            highlight_instagram: isGold || hasInstagram,
-            updated_at: now.toISOString(),
-          })
+          .from('promo')
+          .update({ estado: 'ACTIVE', updated_at: now.toISOString() })
           .eq('id', promoId);
+
+        await supabase.from('promo_publicacion').insert({
+          id_promo: promoId,
+          inicio: now.toISOString(),
+          fin: endsAt.toISOString(),
+          destacar: isGold || hasHome,
+          publicar_instagram: isGold || hasInstagram,
+          precio_base: baseRow?.subtotal ?? 0,
+          precio_total: promoItems!.reduce((acc: number, i: any) => acc + (i.subtotal ?? 0), 0),
+          estado: 'ACTIVE',
+        });
       }
 
-      const hasSubscription = (items ?? []).some((i: any) => i.item_type === 'pro_subscription');
+      const hasSubscription = (items ?? []).some((i: any) => i.descripcion === 'pro_subscription');
       if (hasSubscription) {
-        const periodEnd = new Date(now.getTime() + 30 * DAY_MS);
-        await supabase
-          .from('sellers')
-          .update({ is_pro: true, pro_active_until: periodEnd.toISOString() })
-          .eq('id', order.seller_id);
-        await supabase
-          .from('subscriptions')
-          .upsert(
-            { seller_id: order.seller_id, status: 'active', current_period_end: periodEnd.toISOString() },
-            { onConflict: 'seller_id' },
-          );
+        const { data: proPlan } = await supabase
+          .from('plan')
+          .select('id')
+          .eq('tipo', 'PRO')
+          .single();
+
+        if (proPlan) {
+          const periodEnd = new Date(now.getTime() + 30 * DAY_MS);
+          await supabase.from('suscripcion').insert({
+            id_vendedor: order.id_vendedor,
+            id_plan: proPlan.id,
+            estado: 'ACTIVE',
+            inicio: now.toISOString(),
+            fin: periodEnd.toISOString(),
+          });
+        }
       }
     }
 

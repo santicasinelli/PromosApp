@@ -23,11 +23,18 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return json({ error: 'Este carrito tiene costo (upsells). Usá /api/checkout/create-preference.' }, 400);
   }
 
+  const { data: comercios } = await locals.supabase
+    .from('comercio')
+    .select('id')
+    .eq('id_vendedor', seller.owner_id);
+  
+  const comercioIds = (comercios ?? []).map(c => c.id);
+
   const { count } = await locals.supabase
-    .from('promos')
+    .from('promo')
     .select('id', { count: 'exact', head: true })
-    .eq('seller_id', seller.id)
-    .eq('status', 'active');
+    .in('id_comercio', comercioIds)
+    .eq('estado', 'ACTIVE');
 
   if ((count ?? 0) + items.length > PRO_MAX_ACTIVE_PROMOS) {
     return json(
@@ -40,19 +47,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   for (const item of pricing.items) {
     await locals.supabase
-      .from('promos')
+      .from('promo')
       .update({
-        status: 'active',
-        duration: item.duration,
-        starts_at: now,
-        ends_at: null, // mientras el Plan Pro esté activo, no vence por duración
-        highlight_home: item.highlight_home,
-        highlight_instagram: item.highlight_instagram,
-        is_gold: item.is_gold,
+        estado: 'ACTIVE',
         updated_at: now,
       })
       .eq('id', item.promo_id)
-      .eq('seller_id', seller.id);
+      .in('id_comercio', comercioIds);
   }
 
   return json({ ok: true });

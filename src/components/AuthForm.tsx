@@ -78,39 +78,6 @@ export default function AuthForm({ mode, redirectTo = '/' }: Props) {
     if (error) throw error;
   }
 
-  async function registrarComercio() {
-    if (!selectedCity) {
-      throw new Error('Elegí la ciudad de tu comercio de la lista.');
-    }
-    if (!calle.trim()) {
-      throw new Error('Completá la calle de tu comercio.');
-    }
-
-    // Geocodificamos la dirección para poder usar PostGIS (ST_Distance) después.
-    const geoRes = await fetch(
-      `/api/geocode-forward?address=${encodeURIComponent(`${calle} ${nro}`.trim())}&city=${encodeURIComponent(selectedCity.nombre)}`,
-    );
-    const geo = await geoRes.json();
-    if (geo.lat == null || geo.lon == null) {
-      throw new Error(
-        'No pudimos ubicar esa dirección en el mapa. Revisá que esté bien escrita e incluya la ciudad.',
-      );
-    }
-
-    const { error } = await supabase.rpc('registrar_comercio', {
-      p_nombre: businessName.trim(),
-      p_descripcion: null,
-      p_id_ciudad: selectedCity.id,
-      p_calle: calle.trim(),
-      p_nro: nro.trim() || null,
-      p_codigo_postal: null,
-      p_lat: geo.lat,
-      p_lon: geo.lon,
-      p_online: false,
-    });
-    if (error) throw error;
-  }
-
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
@@ -123,6 +90,27 @@ export default function AuthForm({ mode, redirectTo = '/' }: Props) {
           throw new Error('Completá nombre del comercio, dirección y ciudad (elegida de la lista).');
         }
 
+        // Geocodificamos ANTES del signUp: como Supabase pide confirmación por
+        // email, `signUp()` no devuelve sesión acá y `registrar_comercio` (que
+        // depende de auth.uid()) no podría correrse. El alta del comercio la
+        // hace el trigger `handle_new_user` (SECURITY DEFINER) a partir de este
+        // metadata, dentro de la misma transacción que crea el auth user.
+        let geoLat: number | null = null;
+        let geoLon: number | null = null;
+        if (isSeller) {
+          const geoRes = await fetch(
+            `/api/geocode-forward?address=${encodeURIComponent(`${calle} ${nro}`.trim())}&city=${encodeURIComponent(selectedCity!.nombre)}`,
+          );
+          const geo = await geoRes.json();
+          if (geo.lat == null || geo.lon == null) {
+            throw new Error(
+              'No pudimos ubicar esa dirección en el mapa. Revisá que esté bien escrita e incluya la ciudad.',
+            );
+          }
+          geoLat = geo.lat;
+          geoLon = geo.lon;
+        }
+
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
@@ -131,19 +119,29 @@ export default function AuthForm({ mode, redirectTo = '/' }: Props) {
               nombre: nombre.trim(),
               apellido: apellido.trim(),
               full_name: `${nombre} ${apellido}`.trim(),
+              ...(isSeller
+                ? {
+                    es_vendedor: true,
+                    comercio_nombre: businessName.trim(),
+                    comercio_id_ciudad: selectedCity!.id,
+                    comercio_calle: calle.trim(),
+                    comercio_nro: nro.trim() || null,
+                    comercio_lat: geoLat,
+                    comercio_lon: geoLon,
+                  }
+                : {}),
             },
           },
         });
         if (error) throw error;
 
         if (!data.session) {
-          // Supabase está pidiendo confirmación por email antes de dar sesión;
-          // sin sesión activa no podemos crear las filas de `usuario`/`comercio`
-          // (dependen de auth.uid()). El vendedor completa el alta desde
-          // /seller/nuevo-comercio la primera vez que ingresa.
+          // Supabase pide confirmación por email antes de dar sesión. La fila de
+          // `usuario` (y `comercio` con tipo='V' si era vendedor) ya la creó el
+          // trigger `handle_new_user`; solo falta que confirme el email.
           setInfoMsg(
             isSeller
-              ? '¡Listo! Te enviamos un email para confirmar tu cuenta. Después de ingresar, terminá de registrar tu comercio.'
+              ? '¡Listo! Te enviamos un email para confirmar tu cuenta. Al confirmar, tu comercio queda dado de alta automáticamente.'
               : '¡Listo! Te enviamos un email para confirmar tu cuenta antes de poder ingresar.',
           );
           setLoading(false);
@@ -152,9 +150,6 @@ export default function AuthForm({ mode, redirectTo = '/' }: Props) {
 
         if (data.user) {
           await ensureUsuario(data.user.id);
-          if (isSeller) {
-            await registrarComercio();
-          }
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });

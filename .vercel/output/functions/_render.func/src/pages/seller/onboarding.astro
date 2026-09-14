@@ -1,0 +1,32 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Header from '../../components/Header.astro';
+import SellerOnboardingWizard from '../../components/SellerOnboardingWizard.tsx';
+import { getSupabaseServerClient } from '../../lib/supabaseServer';
+
+const { user } = Astro.locals;
+
+if (!user) {
+  return Astro.redirect('/login?redirect=/seller/onboarding');
+}
+
+const supabase = getSupabaseServerClient(Astro.cookies);
+
+const { data: comercio } = await supabase
+  .from('comercio')
+  .select('id')
+  .eq('id_vendedor', user.id)
+  .limit(1)
+  .maybeSingle();
+
+if (!comercio) {
+  return Astro.redirect('/seller/nuevo-comercio');
+}
+---
+
+<Layout title="Completá tu comercio — PromosApp">
+  <Header />
+  <main class="flex-1 bg-sand-50">
+    <SellerOnboardingWizard client:load comercioId={comercio.id} />
+  </main>
+</Layout>

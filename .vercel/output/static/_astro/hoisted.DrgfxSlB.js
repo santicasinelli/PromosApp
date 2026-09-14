@@ -1,0 +1,1 @@
+document.addEventListener("click",r=>{const t=r.target?.closest?.(".promo-card");if(!t)return;const o=t.getAttribute("data-promo");if(o)try{const e=JSON.parse(o);window.dispatchEvent(new CustomEvent("promosapp:open-promo",{detail:e}))}catch{}});

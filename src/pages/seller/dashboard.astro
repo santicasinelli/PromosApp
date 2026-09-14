@@ -3,6 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import Header from '../../components/Header.astro';
 import SellerDashboard from '../../components/SellerDashboard.tsx';
 import { getOwnSeller } from '../../lib/sellerAuth';
+import { getOnboardingStatus } from '../../lib/sellerOnboarding';
 
 const { user, supabase } = Astro.locals;
 const seller = await getOwnSeller(supabase, user!.id);
@@ -10,10 +11,21 @@ const seller = await getOwnSeller(supabase, user!.id);
 if (!seller) {
   return Astro.redirect('/seller/nuevo-comercio');
 }
+
+const onboarding = await getOnboardingStatus(supabase, seller.id);
 ---
 <Layout title="Mis promociones — PromosApp">
   <Header />
   <main class="flex-1">
-    <SellerDashboard client:load isPro={seller.is_pro} />
+    {!onboarding.isComplete && (
+      <a
+        href="/seller/onboarding"
+        class="block bg-amber-50 border-b border-amber-200 px-4 py-3 text-center text-sm text-amber-900 hover:bg-amber-100 transition-colors"
+      >
+        <span class="font-medium">Completá tu perfil de comercio ({onboarding.progress}% listo)</span>
+        <span class="text-amber-700"> →</span>
+      </a>
+    )}
+    <SellerDashboard client:load isPro={seller.is_pro} comercioId={seller.id} onboardingComplete={onboarding.isComplete} />
   </main>
 </Layout>

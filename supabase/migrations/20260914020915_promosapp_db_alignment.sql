@@ -228,7 +228,7 @@ begin
     )
     values (
       p_id_ciudad,
-      public.st_setsrid(public.st_makepoint(p_lon, p_lat), 4326)::geography,
+      public.st_setsrid(public.st_makepoint(p_lon, p_lat), 4326)::public.geography,
       nullif(trim(coalesce(p_codigo_postal, '')), ''),
       trim(p_calle),
       nullif(trim(coalesce(p_nro, '')), '')

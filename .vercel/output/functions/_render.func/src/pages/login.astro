@@ -1,0 +1,16 @@
+---
+import Layout from '../layouts/Layout.astro';
+import AuthForm from '../components/AuthForm.tsx';
+
+const redirectTo = Astro.url.searchParams.get('redirect') || '/';
+
+// Si ya hay sesión, no tiene sentido mostrar el login de nuevo.
+if (Astro.locals.user) {
+  return Astro.redirect(redirectTo);
+}
+---
+<Layout title="Ingresar — PromosApp">
+  <main class="flex flex-1 items-center justify-center px-4 py-12">
+    <AuthForm client:load mode="login" redirectTo={redirectTo} />
+  </main>
+</Layout>
