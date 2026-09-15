@@ -1,6 +1,6 @@
 import { renderers } from './renderers.mjs';
 import { c as createExports } from './chunks/entrypoint_Oljlj5fs.mjs';
-import { manifest } from './manifest_C1PzCdUg.mjs';
+import { manifest } from './manifest_DY-dXeYe.mjs';
 
 const _page0 = () => import('./pages/_image.astro.mjs');
 const _page1 = () => import('./pages/api/auth/callback.astro.mjs');
@@ -77,7 +77,7 @@ const _manifest = Object.assign(manifest, {
     middleware: () => import('./_astro-internal_middleware.mjs')
 });
 const _args = {
-    "middlewareSecret": "9dce7b1a-f351-471f-a804-94d56c99e113",
+    "middlewareSecret": "966ceaa7-2404-4c96-a589-05e0e66cc68c",
     "skewProtection": false
 };
 const _exports = createExports(_manifest, _args);

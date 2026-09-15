@@ -1,14 +1,14 @@
 import { c as createComponent, a as renderComponent, r as renderTemplate, b as createAstro, m as maybeRenderHead } from '../../chunks/astro/server_ntwdVc01.mjs';
 import 'kleur/colors';
-import { $ as $$Layout } from '../../chunks/Layout_R2K1juYd.mjs';
-import { $ as $$Header } from '../../chunks/Header_Te8iKkjd.mjs';
-import { jsxs, jsx } from 'react/jsx-runtime';
+import { $ as $$Layout } from '../../chunks/Layout_DcKm7pZ2.mjs';
+import { $ as $$Header } from '../../chunks/Header_DH2ZI1zK.mjs';
+import { jsxs, jsx, Fragment } from 'react/jsx-runtime';
 import { useState, useEffect } from 'react';
 import { g as getOwnSeller } from '../../chunks/sellerAuth_CuvYuoBl.mjs';
 export { renderers } from '../../renderers.mjs';
 
 const TABS = [
-  { key: "ACTIVE", label: "Activas" },
+  { key: "ACTIVE_PUBLISHED", label: "Publicadas" },
   { key: "DRAFT", label: "Borradores" },
   { key: "FINISHED", label: "Finalizadas" }
 ];
@@ -27,8 +27,8 @@ function SellerDashboard({ isPro, comercioId, onboardingComplete }) {
     await fetch(`/api/seller/promos/${id}`, { method: "DELETE" });
     setPromos((prev) => prev.filter((p) => p.id !== id));
   }
-  const visible = promos.filter((p) => p.estado === tab);
-  const activeCount = promos.filter((p) => p.estado === "ACTIVE").length;
+  const visible = tab === "ACTIVE_PUBLISHED" ? promos.filter((p) => p.estado === "PUBLISHED" || p.estado === "ACTIVE") : promos.filter((p) => p.estado === tab);
+  const activeCount = promos.filter((p) => p.estado === "PUBLISHED" || p.estado === "ACTIVE").length;
   const hasNoPromos = promos.length === 0;
   return /* @__PURE__ */ jsxs("div", { className: "mx-auto max-w-4xl px-4 py-8", children: [
     !onboardingComplete && /* @__PURE__ */ jsxs("div", { className: "mb-6 rounded-lg bg-amber-50 border border-amber-200 p-4 flex items-center justify-between", children: [
@@ -69,24 +69,38 @@ function SellerDashboard({ isPro, comercioId, onboardingComplete }) {
         children: [
           t.label,
           " ",
-          t.key === "ACTIVE" ? `(${activeCount})` : ""
+          t.key === "ACTIVE_PUBLISHED" ? `(${activeCount})` : ""
         ]
       },
       t.key
     )) }),
     loading ? /* @__PURE__ */ jsx("div", { className: "grid gap-3 sm:grid-cols-2", children: [0, 1].map((i) => /* @__PURE__ */ jsx("div", { className: "h-24 animate-pulse rounded-card bg-sand-200" }, i)) }) : visible.length === 0 ? /* @__PURE__ */ jsxs("p", { className: "text-sm text-ink-soft", children: [
       tab === "DRAFT" && "No tenés borradores. Arrancá una nueva publicación cuando quieras.",
-      tab === "ACTIVE" && "No tenés promos activas ahora mismo.",
+      tab === "ACTIVE_PUBLISHED" && "No tenés promos publicadas ahora mismo.",
       tab === "FINISHED" && "Todavía no se te finalizó ninguna promo."
     ] }) : /* @__PURE__ */ jsx("div", { className: "grid gap-3 sm:grid-cols-2", children: visible.map((p) => /* @__PURE__ */ jsxs("div", { className: "flex gap-3 rounded-card bg-white p-3 shadow-card", children: [
       /* @__PURE__ */ jsx("div", { className: "h-20 w-20 shrink-0 overflow-hidden rounded-card bg-sand-200", children: p.image_url && /* @__PURE__ */ jsx("img", { src: p.image_url, alt: "", className: "h-full w-full object-cover" }) }),
       /* @__PURE__ */ jsxs("div", { className: "min-w-0 flex-1", children: [
         /* @__PURE__ */ jsx("h3", { className: "truncate font-medium", children: p.nombre }),
         p.precio != null && /* @__PURE__ */ jsx("p", { className: "font-display font-bold text-brand", children: fmt(p.precio) }),
+        p.estado === "PUBLISHED" && /* @__PURE__ */ jsxs(Fragment, { children: [
+          /* @__PURE__ */ jsx("span", { className: "inline-block mt-0.5 rounded-full bg-brand-light/50 px-2 py-0.5 text-xs font-medium text-brand-dark", children: "Publicada" }),
+          p.fechas && p.fechas.length > 0 && /* @__PURE__ */ jsxs("p", { className: "text-xs text-ink-soft mt-0.5", children: [
+            "Días activos: ",
+            p.fechas.map((f) => {
+              const [y, m, d] = f.split("-").map(Number);
+              return `${d}/${m}`;
+            }).join(", ")
+          ] })
+        ] }),
         /* @__PURE__ */ jsxs("div", { className: "mt-1 flex gap-3 text-sm", children: [
-          /* @__PURE__ */ jsx("a", { href: `/seller/promo/${p.id}`, className: "font-medium text-brand hover:underline", children: p.estado === "DRAFT" ? "Continuar editando" : "Editar" }),
-          p.estado === "DRAFT" && /* @__PURE__ */ jsx("a", { href: `/checkout?promo=${p.id}`, className: "font-medium text-moss hover:underline", children: "Publicar" }),
-          /* @__PURE__ */ jsx("button", { onClick: () => handleDelete(p.id), className: "text-ink-soft hover:text-brand-dark", children: "Borrar" })
+          p.estado === "DRAFT" && /* @__PURE__ */ jsxs(Fragment, { children: [
+            /* @__PURE__ */ jsx("a", { href: `/seller/promo/${p.id}`, className: "font-medium text-brand hover:underline", children: "Continuar editando" }),
+            /* @__PURE__ */ jsx("a", { href: `/checkout?promo=${p.id}`, className: "font-medium text-moss hover:underline", children: "Publicar" }),
+            /* @__PURE__ */ jsx("button", { onClick: () => handleDelete(p.id), className: "text-ink-soft hover:text-brand-dark", children: "Borrar" })
+          ] }),
+          p.estado === "PUBLISHED" && /* @__PURE__ */ jsx("a", { href: `/seller/promo/${p.id}`, className: "font-medium text-brand hover:underline", children: "Ver detalle" }),
+          p.estado === "ACTIVE" && /* @__PURE__ */ jsx("a", { href: `/seller/promo/${p.id}`, className: "font-medium text-brand hover:underline", children: "Ver detalle" })
         ] })
       ] })
     ] }, p.id)) })

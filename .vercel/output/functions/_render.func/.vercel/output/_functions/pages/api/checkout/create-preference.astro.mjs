@@ -1,5 +1,5 @@
 import { g as getOwnSeller } from '../../../chunks/sellerAuth_CuvYuoBl.mjs';
-import { p as priceCart, a as PRO_PLAN_PRICE } from '../../../chunks/pricing_BG43dUPJ.mjs';
+import { p as priceCart, a as PRO_PLAN_PRICE } from '../../../chunks/pricing_C3lHRbFD.mjs';
 import { g as getPreferenceClient } from '../../../chunks/mercadopago_DOBweSdX.mjs';
 export { renderers } from '../../../renderers.mjs';
 
@@ -9,34 +9,29 @@ function json(body, status = 200) {
 function buildOrderItemsPayload(pricing) {
   const rows = [];
   for (const item of pricing.items) {
-    rows.push({
-      promo_id: item.promo_id,
-      item_type: `promo_${item.duration}`,
-      unit_price: item.base_price,
-      subtotal: item.base_price
-    });
+    const allDates = [...new Set(item.blocks.flatMap((b) => b.dates))].sort();
+    for (const block of item.blocks) {
+      const blockBase = item.base_price > 0 ? block.duration === "1d" ? 990 : block.duration === "3d" ? 2228 : 5198 : 0;
+      rows.push({
+        promo_id: item.promo_id,
+        item_type: `promo_${block.duration}`,
+        unit_price: blockBase,
+        subtotal: blockBase,
+        fechas: block.dates
+      });
+    }
     if (item.gold_cost > 0) {
-      rows.push({ promo_id: item.promo_id, item_type: "gold", unit_price: item.gold_cost, subtotal: item.gold_cost });
+      rows.push({ promo_id: item.promo_id, item_type: "gold", unit_price: item.gold_cost, subtotal: item.gold_cost, fechas: allDates });
     }
     if (item.home_cost > 0) {
-      rows.push({
-        promo_id: item.promo_id,
-        item_type: "highlight_home",
-        unit_price: item.home_cost,
-        subtotal: item.home_cost
-      });
+      rows.push({ promo_id: item.promo_id, item_type: "highlight_home", unit_price: item.home_cost, subtotal: item.home_cost, fechas: allDates });
     }
     if (item.instagram_cost > 0) {
-      rows.push({
-        promo_id: item.promo_id,
-        item_type: "highlight_instagram",
-        unit_price: item.instagram_cost,
-        subtotal: item.instagram_cost
-      });
+      rows.push({ promo_id: item.promo_id, item_type: "highlight_instagram", unit_price: item.instagram_cost, subtotal: item.instagram_cost, fechas: allDates });
     }
   }
   if (pricing.discount > 0) {
-    rows.push({ promo_id: null, item_type: "discount", unit_price: -pricing.discount, subtotal: -pricing.discount });
+    rows.push({ promo_id: null, item_type: "discount", unit_price: -pricing.discount, subtotal: -pricing.discount, fechas: null });
   }
   return rows;
 }
@@ -52,7 +47,7 @@ const POST = async ({ request, locals }) => {
   if (type === "subscription") {
     total = PRO_PLAN_PRICE;
     orderItemsPayload = [
-      { promo_id: null, item_type: "pro_subscription", unit_price: total, subtotal: total }
+      { promo_id: null, item_type: "pro_subscription", unit_price: total, subtotal: total, fechas: null }
     ];
     mpTitle = "PromosApp — Plan Pro (mensual)";
   } else {
@@ -86,7 +81,15 @@ const POST = async ({ request, locals }) => {
     total
   }).select().single();
   if (orderError) return json({ error: orderError.message }, 500);
-  await locals.supabase.from("orden_item").insert(orderItemsPayload.map((it) => ({ id_orden: order.id, cantidad: 1, precio_unitario: it.unit_price, subtotal: it.subtotal, id_promo: it.promo_id, descripcion: it.item_type })));
+  await locals.supabase.from("orden_item").insert(orderItemsPayload.map((it) => ({
+    id_orden: order.id,
+    cantidad: 1,
+    precio_unitario: it.unit_price,
+    subtotal: it.subtotal,
+    id_promo: it.promo_id,
+    descripcion: it.item_type,
+    fechas: it.fechas
+  })));
   const siteUrl = "http://localhost:4321";
   const isProduction = true;
   const back_urls = {

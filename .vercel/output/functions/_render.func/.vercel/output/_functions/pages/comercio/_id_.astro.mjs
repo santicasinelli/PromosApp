@@ -1,7 +1,7 @@
 import { c as createComponent, m as maybeRenderHead, d as addAttribute, r as renderTemplate, b as createAstro, a as renderComponent } from '../../chunks/astro/server_ntwdVc01.mjs';
 import 'kleur/colors';
-import { $ as $$Layout } from '../../chunks/Layout_R2K1juYd.mjs';
-import { $ as $$Header } from '../../chunks/Header_Te8iKkjd.mjs';
+import { $ as $$Layout } from '../../chunks/Layout_DcKm7pZ2.mjs';
+import { $ as $$Header } from '../../chunks/Header_DH2ZI1zK.mjs';
 import 'clsx';
 import { p as publicCacheHeaders } from '../../chunks/cache_Dgh2hvvp.mjs';
 import { m as mapEmbeddedPromo } from '../../chunks/promos_BzZZS8yc.mjs';

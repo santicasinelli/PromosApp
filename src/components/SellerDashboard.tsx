@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 // Estados de `promo.estado` (enum `promo_estado`, ver PromosApp_base_de_datos.md §9.1).
-type Estado = 'DRAFT' | 'PENDING' | 'ACTIVE' | 'FINISHED' | 'CANCELLED';
+type Estado = 'DRAFT' | 'PENDING' | 'ACTIVE' | 'PUBLISHED' | 'FINISHED' | 'CANCELLED';
 
 interface SellerPromo {
   id: string;
@@ -10,10 +10,13 @@ interface SellerPromo {
   precio: number | null;
   estado: Estado;
   created_at: string;
+  fechas: string[] | null;
+  pub_inicio: string | null;
+  pub_fin: string | null;
 }
 
-const TABS: { key: Estado; label: string }[] = [
-  { key: 'ACTIVE', label: 'Activas' },
+const TABS: { key: Estado | 'ACTIVE_PUBLISHED'; label: string }[] = [
+  { key: 'ACTIVE_PUBLISHED', label: 'Publicadas' },
   { key: 'DRAFT', label: 'Borradores' },
   { key: 'FINISHED', label: 'Finalizadas' },
 ];
@@ -28,7 +31,7 @@ interface Props {
 }
 
 export default function SellerDashboard({ isPro, comercioId, onboardingComplete }: Props) {
-  const [tab, setTab] = useState<Estado>('DRAFT');
+  const [tab, setTab] = useState<Estado | 'ACTIVE_PUBLISHED'>('DRAFT');
   const [promos, setPromos] = useState<SellerPromo[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -48,8 +51,10 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
     setPromos((prev) => prev.filter((p) => p.id !== id));
   }
 
-  const visible = promos.filter((p) => p.estado === tab);
-  const activeCount = promos.filter((p) => p.estado === 'ACTIVE').length;
+  const visible = tab === 'ACTIVE_PUBLISHED'
+    ? promos.filter((p) => p.estado === 'PUBLISHED' || p.estado === 'ACTIVE')
+    : promos.filter((p) => p.estado === tab);
+  const activeCount = promos.filter((p) => p.estado === 'PUBLISHED' || p.estado === 'ACTIVE').length;
   const hasNoPromos = promos.length === 0;
 
   return (
@@ -107,7 +112,7 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
               tab === t.key ? 'border-brand text-brand' : 'border-transparent text-ink-soft hover:text-ink'
             }`}
           >
-            {t.label} {t.key === 'ACTIVE' ? `(${activeCount})` : ''}
+            {t.label} {t.key === 'ACTIVE_PUBLISHED' ? `(${activeCount})` : ''}
           </button>
         ))}
       </div>
@@ -121,7 +126,7 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
       ) : visible.length === 0 ? (
         <p className="text-sm text-ink-soft">
           {tab === 'DRAFT' && 'No tenés borradores. Arrancá una nueva publicación cuando quieras.'}
-          {tab === 'ACTIVE' && 'No tenés promos activas ahora mismo.'}
+          {tab === 'ACTIVE_PUBLISHED' && 'No tenés promos publicadas ahora mismo.'}
           {tab === 'FINISHED' && 'Todavía no se te finalizó ninguna promo.'}
         </p>
       ) : (
@@ -134,18 +139,45 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
               <div className="min-w-0 flex-1">
                 <h3 className="truncate font-medium">{p.nombre}</h3>
                 {p.precio != null && <p className="font-display font-bold text-brand">{fmt(p.precio)}</p>}
+                {p.estado === 'PUBLISHED' && (
+                  <>
+                    <span className="inline-block mt-0.5 rounded-full bg-brand-light/50 px-2 py-0.5 text-xs font-medium text-brand-dark">
+                      Publicada
+                    </span>
+                    {p.fechas && p.fechas.length > 0 && (
+                      <p className="text-xs text-ink-soft mt-0.5">
+                        Días activos: {p.fechas.map((f) => {
+                          const [y, m, d] = f.split('-').map(Number);
+                          return `${d}/${m}`;
+                        }).join(', ')}
+                      </p>
+                    )}
+                  </>
+                )}
                 <div className="mt-1 flex gap-3 text-sm">
-                  <a href={`/seller/promo/${p.id}`} className="font-medium text-brand hover:underline">
-                    {p.estado === 'DRAFT' ? 'Continuar editando' : 'Editar'}
-                  </a>
                   {p.estado === 'DRAFT' && (
-                    <a href={`/checkout?promo=${p.id}`} className="font-medium text-moss hover:underline">
-                      Publicar
+                    <>
+                      <a href={`/seller/promo/${p.id}`} className="font-medium text-brand hover:underline">
+                        Continuar editando
+                      </a>
+                      <a href={`/checkout?promo=${p.id}`} className="font-medium text-moss hover:underline">
+                        Publicar
+                      </a>
+                      <button onClick={() => handleDelete(p.id)} className="text-ink-soft hover:text-brand-dark">
+                        Borrar
+                      </button>
+                    </>
+                  )}
+                  {p.estado === 'PUBLISHED' && (
+                    <a href={`/seller/promo/${p.id}`} className="font-medium text-brand hover:underline">
+                      Ver detalle
                     </a>
                   )}
-                  <button onClick={() => handleDelete(p.id)} className="text-ink-soft hover:text-brand-dark">
-                    Borrar
-                  </button>
+                  {p.estado === 'ACTIVE' && (
+                    <a href={`/seller/promo/${p.id}`} className="font-medium text-brand hover:underline">
+                      Ver detalle
+                    </a>
+                  )}
                 </div>
               </div>
             </div>

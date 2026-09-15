@@ -1,6 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 type Status = 'idle' | 'manual' | 'resolving';
+
+interface CityOption {
+  id: string;
+  nombre: string;
+  provincia: string;
+  pais: string;
+}
 
 interface Props {
   /** Ciudad ya conocida por el server (cookie), si existe. */
@@ -17,8 +24,12 @@ interface Props {
 export default function CityGate({ initialCity }: Props) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status>('idle');
-  const [manualCity, setManualCity] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [cityQuery, setCityQuery] = useState('');
+  const [cityOptions, setCityOptions] = useState<CityOption[]>([]);
+  const [selectedCity, setSelectedCity] = useState<CityOption | null>(null);
+  const cityDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const cached = initialCity ?? localStorage.getItem('promosapp_city');
@@ -29,18 +40,44 @@ export default function CityGate({ initialCity }: Props) {
     return () => window.removeEventListener('promosapp:open-city-modal', openHandler);
   }, [initialCity]);
 
+  // Autocomplete de ciudad: solo permite seleccionar ciudades de la DB.
+  useEffect(() => {
+    setSelectedCity((prev) => (prev && prev.nombre === cityQuery ? prev : null));
+
+    if (cityDebounceRef.current) clearTimeout(cityDebounceRef.current);
+    if (cityQuery.trim().length < 2) {
+      setCityOptions([]);
+      return;
+    }
+    cityDebounceRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/ciudades?q=${encodeURIComponent(cityQuery.trim())}`);
+        const data = await res.json();
+        setCityOptions(Array.isArray(data) ? data : []);
+      } catch {
+        setCityOptions([]);
+      }
+    }, 250);
+  }, [cityQuery]);
+
+  function pickCity(option: CityOption) {
+    setSelectedCity(option);
+    setCityQuery(option.nombre);
+    setCityOptions([]);
+  }
+
   function persistCity(city: string, coords?: { lat: number; lon: number }) {
     localStorage.setItem('promosapp_city', city);
     document.cookie = `promosapp_city=${encodeURIComponent(city)}; path=/; max-age=${60 * 60 * 24 * 180}`;
     if (coords) {
-      // Se usa para la sección "Más cercanas a ti" (ST_Distance) sin pedir
-      // permiso de geolocalización de nuevo en cada visita.
       localStorage.setItem('promosapp_coords', JSON.stringify(coords));
     }
     window.dispatchEvent(new CustomEvent('promosapp:city-changed', { detail: { city } }));
     setOpen(false);
     setStatus('idle');
-    // Recarga para que la Home (islands) vuelva a pedir promos de la nueva ciudad.
+    setCityQuery('');
+    setSelectedCity(null);
+    setCityOptions([]);
     window.location.reload();
   }
 
@@ -72,7 +109,6 @@ export default function CityGate({ initialCity }: Props) {
         }
       },
       () => {
-        // Rechazó el permiso o falló: input manual obligatorio (flujo 1).
         setStatus('manual');
       },
       { enableHighAccuracy: false, timeout: 8000 },
@@ -81,9 +117,8 @@ export default function CityGate({ initialCity }: Props) {
 
   function submitManual(e: FormEvent) {
     e.preventDefault();
-    const trimmed = manualCity.trim();
-    if (trimmed.length < 2) return;
-    persistCity(trimmed);
+    if (!selectedCity) return;
+    persistCity(selectedCity.nombre);
   }
 
   if (!open) return null;
@@ -122,15 +157,33 @@ export default function CityGate({ initialCity }: Props) {
             <label htmlFor="manual-city" className="sr-only">
               Tu ciudad
             </label>
-            <input
-              id="manual-city"
-              autoFocus
-              value={manualCity}
-              onChange={(e) => setManualCity(e.target.value)}
-              placeholder="Ej: Tandil"
-              className="input-field"
-            />
-            <button type="submit" className="btn-primary w-full">
+            <div className="relative">
+              <input
+                id="manual-city"
+                autoFocus
+                value={cityQuery}
+                onChange={(e) => setCityQuery(e.target.value)}
+                placeholder="Ej: Tandil"
+                className="input-field"
+                autoComplete="off"
+              />
+              {cityOptions.length > 0 && !selectedCity && (
+                <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-auto rounded-card border border-ink-soft/20 bg-white text-sm shadow-lg">
+                  {cityOptions.map((opt) => (
+                    <li key={opt.id}>
+                      <button
+                        type="button"
+                        onClick={() => pickCity(opt)}
+                        className="w-full px-3 py-2 text-left hover:bg-ink-soft/10"
+                      >
+                        {opt.nombre}, {opt.provincia}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <button type="submit" className="btn-primary w-full" disabled={!selectedCity}>
               Confirmar ciudad
             </button>
           </form>

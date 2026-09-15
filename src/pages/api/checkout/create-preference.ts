@@ -7,45 +7,46 @@ function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
-/**
- * Arma las filas de order_items desglosadas: una fila por el precio base de
- * cada promo y una fila extra por cada upsell elegido (gold / highlight_home /
- * highlight_instagram). Así el historial queda legible y el webhook no tiene
- * que parsear nada de un string compuesto.
- */
+interface OrderItemPayload {
+  promo_id: string | null;
+  item_type: string;
+  unit_price: number;
+  subtotal: number;
+  fechas: string[] | null;
+}
+
 function buildOrderItemsPayload(pricing: ReturnType<typeof priceCart>) {
-  const rows: { promo_id: string | null; item_type: string; unit_price: number; subtotal: number }[] = [];
+  const rows: OrderItemPayload[] = [];
 
   for (const item of pricing.items) {
-    rows.push({
-      promo_id: item.promo_id,
-      item_type: `promo_${item.duration}`,
-      unit_price: item.base_price,
-      subtotal: item.base_price,
-    });
+    const allDates = [...new Set(item.blocks.flatMap((b) => b.dates))].sort();
+
+    for (const block of item.blocks) {
+      const blockBase = item.base_price > 0
+        ? (block.duration === '1d' ? 990 : block.duration === '3d' ? 2228 : 5198)
+        : 0;
+      rows.push({
+        promo_id: item.promo_id,
+        item_type: `promo_${block.duration}`,
+        unit_price: blockBase,
+        subtotal: blockBase,
+        fechas: block.dates,
+      });
+    }
+
     if (item.gold_cost > 0) {
-      rows.push({ promo_id: item.promo_id, item_type: 'gold', unit_price: item.gold_cost, subtotal: item.gold_cost });
+      rows.push({ promo_id: item.promo_id, item_type: 'gold', unit_price: item.gold_cost, subtotal: item.gold_cost, fechas: allDates });
     }
     if (item.home_cost > 0) {
-      rows.push({
-        promo_id: item.promo_id,
-        item_type: 'highlight_home',
-        unit_price: item.home_cost,
-        subtotal: item.home_cost,
-      });
+      rows.push({ promo_id: item.promo_id, item_type: 'highlight_home', unit_price: item.home_cost, subtotal: item.home_cost, fechas: allDates });
     }
     if (item.instagram_cost > 0) {
-      rows.push({
-        promo_id: item.promo_id,
-        item_type: 'highlight_instagram',
-        unit_price: item.instagram_cost,
-        subtotal: item.instagram_cost,
-      });
+      rows.push({ promo_id: item.promo_id, item_type: 'highlight_instagram', unit_price: item.instagram_cost, subtotal: item.instagram_cost, fechas: allDates });
     }
   }
 
   if (pricing.discount > 0) {
-    rows.push({ promo_id: null, item_type: 'discount', unit_price: -pricing.discount, subtotal: -pricing.discount });
+    rows.push({ promo_id: null, item_type: 'discount', unit_price: -pricing.discount, subtotal: -pricing.discount, fechas: null });
   }
 
   return rows;
@@ -61,20 +62,19 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const type: 'promos' | 'subscription' = body.type;
 
   let total = 0;
-  let orderItemsPayload: ReturnType<typeof buildOrderItemsPayload> = [];
+  let orderItemsPayload: OrderItemPayload[] = [];
   let mpTitle = '';
 
   if (type === 'subscription') {
     total = PRO_PLAN_PRICE;
     orderItemsPayload = [
-      { promo_id: null, item_type: 'pro_subscription', unit_price: total, subtotal: total },
+      { promo_id: null, item_type: 'pro_subscription', unit_price: total, subtotal: total, fechas: null },
     ];
     mpTitle = 'PromosApp — Plan Pro (mensual)';
   } else {
     const items: CartItemInput[] = body.items ?? [];
     if (items.length === 0) return json({ error: 'El carrito está vacío' }, 400);
 
-    // Obtener comercios del vendedor
     const { data: comercios } = await locals.supabase
       .from('comercio')
       .select('id')
@@ -82,7 +82,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
     
     const comercioIds = (comercios ?? []).map(c => c.id);
 
-    // Verificar que todas las promos del carrito pertenezcan a comercios del vendedor
     const { data: ownPromos } = await locals.supabase
       .from('promo')
       .select('id')
@@ -131,7 +130,15 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   await locals.supabase
     .from('orden_item')
-    .insert(orderItemsPayload.map((it) => ({ id_orden: order.id, cantidad: 1, precio_unitario: it.unit_price, subtotal: it.subtotal, id_promo: it.promo_id, descripcion: it.item_type })));
+    .insert(orderItemsPayload.map((it) => ({
+      id_orden: order.id,
+      cantidad: 1,
+      precio_unitario: it.unit_price,
+      subtotal: it.subtotal,
+      id_promo: it.promo_id,
+      descripcion: it.item_type,
+      fechas: it.fechas,
+    })));
 
   const siteUrl = import.meta.env.PUBLIC_SITE_URL || new URL(request.url).origin;
   const isProduction = import.meta.env.PROD;

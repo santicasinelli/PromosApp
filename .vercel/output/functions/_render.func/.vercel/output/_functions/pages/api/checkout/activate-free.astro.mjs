@@ -1,5 +1,5 @@
 import { g as getOwnSeller } from '../../../chunks/sellerAuth_CuvYuoBl.mjs';
-import { p as priceCart, P as PRO_MAX_ACTIVE_PROMOS } from '../../../chunks/pricing_BG43dUPJ.mjs';
+import { p as priceCart, P as PRO_MAX_ACTIVE_PROMOS } from '../../../chunks/pricing_C3lHRbFD.mjs';
 export { renderers } from '../../../renderers.mjs';
 
 function json(body, status = 200) {
@@ -20,7 +20,7 @@ const POST = async ({ request, locals }) => {
   }
   const { data: comercios } = await locals.supabase.from("comercio").select("id").eq("id_vendedor", seller.owner_id);
   const comercioIds = (comercios ?? []).map((c) => c.id);
-  const { count } = await locals.supabase.from("promo").select("id", { count: "exact", head: true }).in("id_comercio", comercioIds).eq("estado", "ACTIVE");
+  const { count } = await locals.supabase.from("promo").select("id", { count: "exact", head: true }).in("id_comercio", comercioIds).in("estado", ["PUBLISHED", "ACTIVE"]);
   if ((count ?? 0) + items.length > PRO_MAX_ACTIVE_PROMOS) {
     return json(
       { error: `Con Plan Pro podés tener hasta ${PRO_MAX_ACTIVE_PROMOS} promos activas al mismo tiempo.` },
@@ -30,9 +30,30 @@ const POST = async ({ request, locals }) => {
   const now = (/* @__PURE__ */ new Date()).toISOString();
   for (const item of pricing.items) {
     await locals.supabase.from("promo").update({
-      estado: "ACTIVE",
+      estado: "PUBLISHED",
       updated_at: now
     }).eq("id", item.promo_id).in("id_comercio", comercioIds);
+    const allDates = [...new Set(item.blocks.flatMap((b) => b.dates))].sort();
+    if (allDates.length === 0) continue;
+    const inicio = allDates[0] + "T00:00:00Z";
+    const lastDate = allDates[allDates.length - 1];
+    const finDate = /* @__PURE__ */ new Date(lastDate + "T00:00:00");
+    finDate.setDate(finDate.getDate() + 1);
+    const fin = finDate.toISOString();
+    const isGold = item.is_gold;
+    const hasHome = item.highlight_home;
+    const hasInstagram = item.highlight_instagram;
+    await locals.supabase.from("promo_publicacion").insert({
+      id_promo: item.promo_id,
+      inicio,
+      fin,
+      fechas: allDates,
+      destacar: isGold || hasHome,
+      publicar_instagram: isGold || hasInstagram,
+      precio_base: 0,
+      precio_total: 0,
+      estado: "CONFIRMED"
+    });
   }
   return json({ ok: true });
 };

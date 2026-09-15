@@ -34,7 +34,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     .from('promo')
     .select('id', { count: 'exact', head: true })
     .in('id_comercio', comercioIds)
-    .eq('estado', 'ACTIVE');
+    .in('estado', ['PUBLISHED', 'ACTIVE']);
 
   if ((count ?? 0) + items.length > PRO_MAX_ACTIVE_PROMOS) {
     return json(
@@ -49,11 +49,36 @@ export const POST: APIRoute = async ({ request, locals }) => {
     await locals.supabase
       .from('promo')
       .update({
-        estado: 'ACTIVE',
+        estado: 'PUBLISHED',
         updated_at: now,
       })
       .eq('id', item.promo_id)
       .in('id_comercio', comercioIds);
+
+    const allDates = [...new Set(item.blocks.flatMap((b) => b.dates))].sort();
+    if (allDates.length === 0) continue;
+
+    const inicio = allDates[0] + 'T00:00:00Z';
+    const lastDate = allDates[allDates.length - 1];
+    const finDate = new Date(lastDate + 'T00:00:00');
+    finDate.setDate(finDate.getDate() + 1);
+    const fin = finDate.toISOString();
+
+    const isGold = item.is_gold;
+    const hasHome = item.highlight_home;
+    const hasInstagram = item.highlight_instagram;
+
+    await locals.supabase.from('promo_publicacion').insert({
+      id_promo: item.promo_id,
+      inicio,
+      fin,
+      fechas: allDates,
+      destacar: isGold || hasHome,
+      publicar_instagram: isGold || hasInstagram,
+      precio_base: 0,
+      precio_total: 0,
+      estado: 'CONFIRMED',
+    });
   }
 
   return json({ ok: true });

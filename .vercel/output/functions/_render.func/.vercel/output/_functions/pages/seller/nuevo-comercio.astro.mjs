@@ -1,7 +1,7 @@
 import { c as createComponent, a as renderComponent, r as renderTemplate, b as createAstro, m as maybeRenderHead } from '../../chunks/astro/server_ntwdVc01.mjs';
 import 'kleur/colors';
-import { $ as $$Layout } from '../../chunks/Layout_R2K1juYd.mjs';
-import { $ as $$Header } from '../../chunks/Header_Te8iKkjd.mjs';
+import { $ as $$Layout } from '../../chunks/Layout_DcKm7pZ2.mjs';
+import { $ as $$Header } from '../../chunks/Header_DH2ZI1zK.mjs';
 import { jsxs, jsx } from 'react/jsx-runtime';
 import { useState, useRef, useEffect } from 'react';
 import { g as getSupabaseBrowserClient } from '../../chunks/supabaseBrowser_C9DIWmla.mjs';

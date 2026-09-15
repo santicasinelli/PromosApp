@@ -1,7 +1,7 @@
 import { c as createComponent, m as maybeRenderHead, r as renderTemplate, d as addAttribute, b as createAstro, a as renderComponent } from '../chunks/astro/server_ntwdVc01.mjs';
 import 'kleur/colors';
-import { $ as $$Layout } from '../chunks/Layout_R2K1juYd.mjs';
-import { $ as $$Header } from '../chunks/Header_Te8iKkjd.mjs';
+import { $ as $$Layout } from '../chunks/Layout_DcKm7pZ2.mjs';
+import { $ as $$Header } from '../chunks/Header_DH2ZI1zK.mjs';
 import 'clsx';
 import { jsx, jsxs, Fragment } from 'react/jsx-runtime';
 import { useState, useEffect } from 'react';

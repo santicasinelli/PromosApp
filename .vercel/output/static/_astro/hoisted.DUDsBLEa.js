@@ -1,1 +1,0 @@
-import"./hoisted.DrgfxSlB.js";document.getElementById("city-button")?.addEventListener("click",()=>{window.dispatchEvent(new CustomEvent("promosapp:open-city-modal"))});window.addEventListener("promosapp:city-changed",n=>{const t=n.detail,e=document.getElementById("city-button-label");e&&t?.city&&(e.textContent=t.city)});

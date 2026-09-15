@@ -9,12 +9,20 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), {
 const SELLER_PROMO_FIELDS = `
   id, nombre, descripcion, precio, estado, exclusiva, codigo,
   id_categoria, id_oferta, oferta_personalizada, created_at,
-  promo_imagen ( path, orden )
+  promo_imagen ( path, orden ),
+  promo_publicacion ( fechas, inicio, fin, estado )
 `;
 function withImageUrl(row) {
   const images = [...row.promo_imagen ?? []].sort((a, b) => a.orden - b.orden);
-  const { promo_imagen, ...rest } = row;
-  return { ...rest, image_url: images[0]?.path ?? null };
+  const { promo_imagen, promo_publicacion, ...rest } = row;
+  const activePub = (promo_publicacion ?? []).filter((pp) => pp.estado === "ACTIVE" || pp.estado === "CONFIRMED").sort((a, b) => new Date(b.created_at ?? b.inicio).getTime() - new Date(a.created_at ?? a.inicio).getTime())[0];
+  return {
+    ...rest,
+    image_url: images[0]?.path ?? null,
+    fechas: activePub?.fechas ?? null,
+    pub_inicio: activePub?.inicio ?? null,
+    pub_fin: activePub?.fin ?? null
+  };
 }
 const GET = async ({ locals }) => {
   if (!locals.user) return json({ error: "No autenticado" }, 401);

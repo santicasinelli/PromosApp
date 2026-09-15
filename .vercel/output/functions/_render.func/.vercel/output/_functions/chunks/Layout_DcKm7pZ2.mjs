@@ -3,7 +3,7 @@ import 'kleur/colors';
 /* empty css                          */
 import 'clsx';
 import { jsx, jsxs } from 'react/jsx-runtime';
-import { useState, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 
 const $$Footer = createComponent(($$result, $$props, $$slots) => {
   return renderTemplate`${maybeRenderHead()}<footer class="mt-auto border-t border-sand-300 bg-white"> <div class="mx-auto flex max-w-6xl flex-col items-center gap-2 px-6 py-8 text-sm text-ink-soft sm:flex-row sm:justify-between"> <p>Creado por Reinnovar</p> <div class="flex items-center gap-4"> <a href="https://instagram.com/promosapp.ar" target="_blank" rel="noopener noreferrer" class="hover:text-brand">
@@ -16,8 +16,11 @@ promosappcontact@gmail.com
 function CityGate({ initialCity }) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState("idle");
-  const [manualCity, setManualCity] = useState("");
   const [errorMsg, setErrorMsg] = useState(null);
+  const [cityQuery, setCityQuery] = useState("");
+  const [cityOptions, setCityOptions] = useState([]);
+  const [selectedCity, setSelectedCity] = useState(null);
+  const cityDebounceRef = useRef(null);
   useEffect(() => {
     const cached = initialCity ?? localStorage.getItem("promosapp_city");
     if (!cached) setOpen(true);
@@ -25,6 +28,28 @@ function CityGate({ initialCity }) {
     window.addEventListener("promosapp:open-city-modal", openHandler);
     return () => window.removeEventListener("promosapp:open-city-modal", openHandler);
   }, [initialCity]);
+  useEffect(() => {
+    setSelectedCity((prev) => prev && prev.nombre === cityQuery ? prev : null);
+    if (cityDebounceRef.current) clearTimeout(cityDebounceRef.current);
+    if (cityQuery.trim().length < 2) {
+      setCityOptions([]);
+      return;
+    }
+    cityDebounceRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/ciudades?q=${encodeURIComponent(cityQuery.trim())}`);
+        const data = await res.json();
+        setCityOptions(Array.isArray(data) ? data : []);
+      } catch {
+        setCityOptions([]);
+      }
+    }, 250);
+  }, [cityQuery]);
+  function pickCity(option) {
+    setSelectedCity(option);
+    setCityQuery(option.nombre);
+    setCityOptions([]);
+  }
   function persistCity(city, coords) {
     localStorage.setItem("promosapp_city", city);
     document.cookie = `promosapp_city=${encodeURIComponent(city)}; path=/; max-age=${60 * 60 * 24 * 180}`;
@@ -34,6 +59,9 @@ function CityGate({ initialCity }) {
     window.dispatchEvent(new CustomEvent("promosapp:city-changed", { detail: { city } }));
     setOpen(false);
     setStatus("idle");
+    setCityQuery("");
+    setSelectedCity(null);
+    setCityOptions([]);
     window.location.reload();
   }
   function detectLocation() {
@@ -69,9 +97,8 @@ function CityGate({ initialCity }) {
   }
   function submitManual(e) {
     e.preventDefault();
-    const trimmed = manualCity.trim();
-    if (trimmed.length < 2) return;
-    persistCity(trimmed);
+    if (!selectedCity) return;
+    persistCity(selectedCity.nombre);
   }
   if (!open) return null;
   return /* @__PURE__ */ jsx(
@@ -98,18 +125,34 @@ function CityGate({ initialCity }) {
         ] }) : /* @__PURE__ */ jsxs("form", { onSubmit: submitManual, className: "mt-5 flex flex-col gap-2", children: [
           errorMsg && /* @__PURE__ */ jsx("p", { className: "text-sm text-brand-dark", children: errorMsg }),
           /* @__PURE__ */ jsx("label", { htmlFor: "manual-city", className: "sr-only", children: "Tu ciudad" }),
-          /* @__PURE__ */ jsx(
-            "input",
-            {
-              id: "manual-city",
-              autoFocus: true,
-              value: manualCity,
-              onChange: (e) => setManualCity(e.target.value),
-              placeholder: "Ej: Tandil",
-              className: "input-field"
-            }
-          ),
-          /* @__PURE__ */ jsx("button", { type: "submit", className: "btn-primary w-full", children: "Confirmar ciudad" })
+          /* @__PURE__ */ jsxs("div", { className: "relative", children: [
+            /* @__PURE__ */ jsx(
+              "input",
+              {
+                id: "manual-city",
+                autoFocus: true,
+                value: cityQuery,
+                onChange: (e) => setCityQuery(e.target.value),
+                placeholder: "Ej: Tandil",
+                className: "input-field",
+                autoComplete: "off"
+              }
+            ),
+            cityOptions.length > 0 && !selectedCity && /* @__PURE__ */ jsx("ul", { className: "absolute z-10 mt-1 max-h-48 w-full overflow-auto rounded-card border border-ink-soft/20 bg-white text-sm shadow-lg", children: cityOptions.map((opt) => /* @__PURE__ */ jsx("li", { children: /* @__PURE__ */ jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: () => pickCity(opt),
+                className: "w-full px-3 py-2 text-left hover:bg-ink-soft/10",
+                children: [
+                  opt.nombre,
+                  ", ",
+                  opt.provincia
+                ]
+              }
+            ) }, opt.id)) })
+          ] }),
+          /* @__PURE__ */ jsx("button", { type: "submit", className: "btn-primary w-full", disabled: !selectedCity, children: "Confirmar ciudad" })
         ] })
       ] })
     }

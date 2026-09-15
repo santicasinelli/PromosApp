@@ -7,7 +7,9 @@ import {
   priceCart,
   type Duration,
   type CartItemInput,
+  type DateBlock,
 } from '../lib/pricing';
+import DateCalendar from './DateCalendar';
 
 interface DraftPromo {
   id: string;
@@ -25,8 +27,6 @@ interface SellerInfo {
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
-
-const DURATIONS: Duration[] = ['1d', '3d', '7d'];
 
 export default function CheckoutCart({ initialPromoId }: { initialPromoId?: string }) {
   const [seller, setSeller] = useState<SellerInfo | null>(null);
@@ -50,6 +50,7 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
             [initialPromoId]: {
               promo_id: initialPromoId,
               duration: '1d',
+              blocks: [],
               highlight_home: false,
               highlight_instagram: false,
               is_gold: false,
@@ -72,7 +73,7 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
     if (!id) return;
     setCart((prev) => ({
       ...prev,
-      [id]: { promo_id: id, duration: '1d', highlight_home: false, highlight_instagram: false, is_gold: false },
+      [id]: { promo_id: id, duration: '1d', blocks: [], highlight_home: false, highlight_instagram: false, is_gold: false },
     }));
     setAddingId('');
   }
@@ -89,7 +90,22 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
     setCart((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
   }
 
+  function updateBlocks(id: string, blocks: DateBlock[]) {
+    setCart((prev) => ({ ...prev, [id]: { ...prev[id], blocks } }));
+  }
+
+  function updateDuration(id: string, duration: Duration) {
+    setCart((prev) => ({ ...prev, [id]: { ...prev[id], duration } }));
+  }
+
+  const hasItems = cartItems.length > 0;
+  const allHaveDates = cartItems.every((item) => item.blocks.length > 0);
+
   async function handleFinalize() {
+    if (!allHaveDates) {
+      setErrorMsg('Seleccioná al menos un día de publicación para cada promo.');
+      return;
+    }
     setSubmitting(true);
     setErrorMsg(null);
     try {
@@ -140,7 +156,6 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
           const item = cart[id];
           return (
             <div key={id} className="card p-5">
-              {/* Promo details */}
               <div className="mb-4 flex items-start gap-4">
                 <div className="h-24 w-24 shrink-0 overflow-hidden rounded-card bg-sand-200">
                   {draft?.image_url && (
@@ -166,35 +181,15 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                 </div>
               </div>
 
-              {/* Duration selector */}
-              <div className="mb-4 border-t border-sand-300 pt-4">
-                <p className="mb-2 text-sm font-medium">Duración de la publicación</p>
-                <div className="grid grid-cols-3 gap-2">
-                  {DURATIONS.map((d) => (
-                    <label
-                      key={d}
-                      className={`cursor-pointer rounded-card border p-3 text-center text-sm transition-colors ${
-                        item.duration === d ? 'border-brand bg-brand-light/40' : 'border-sand-300 hover:border-brand/50'
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name={`duration-${id}`}
-                        className="sr-only"
-                        checked={item.duration === d}
-                        onChange={() => updateItem(id, { duration: d })}
-                      />
-                      <span className="block font-medium">{DURATION_LABELS[d]}</span>
-                      <span className="block text-ink-soft">
-                        {seller?.is_pro ? 'Gratis' : fmt(DURATION_PRICE[d])}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              </div>
+              <DateCalendar
+                blocks={item.blocks}
+                onBlocksChange={(blocks) => updateBlocks(id, blocks)}
+                selectedDuration={item.duration}
+                onDurationChange={(d) => updateDuration(id, d)}
+                isPro={seller?.is_pro ?? false}
+              />
 
-              {/* Upsells */}
-              <div className="border-t border-sand-300 pt-4">
+              <div className="border-t border-sand-300 pt-4 mt-4">
                 <p className="mb-2 text-sm font-medium">Opciones adicionales</p>
                 <div className="flex flex-col gap-2 text-sm">
                   <label className="flex items-center gap-2">
@@ -264,15 +259,25 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
           </div>
         )}
 
-        {cartItems.length > 0 && (
+        {hasItems && (
           <div className="card p-5">
             <h3 className="mb-3 font-display text-lg font-bold">Resumen de la orden</h3>
             <div className="flex flex-col gap-2">
               {pricing.items.map((item) => {
                 const draft = drafts.find((d) => d.id === item.promo_id);
+                const totalDays = item.total_days;
+                const blocksLabel = item.blocks
+                  .map((b) => {
+                    const dates = b.dates.map((d) => {
+                      const dt = new Date(d + 'T12:00:00');
+                      return `${dt.getDate()}/${dt.getMonth() + 1}`;
+                    }).join(', ');
+                    return `${b.duration === '1d' ? '1d' : b.duration === '3d' ? '3d' : '7d'} (${dates})`;
+                  })
+                  .join(' + ');
                 return (
                   <div key={item.promo_id} className="flex justify-between text-sm">
-                    <span className="text-ink-soft">{draft?.nombre ?? 'Publicación'} — {DURATION_LABELS[item.duration]}</span>
+                    <span className="text-ink-soft">{draft?.nombre ?? 'Publicación'} — {blocksLabel}</span>
                     <span>{item.base_price === 0 ? 'Gratis' : fmt(item.base_price)}</span>
                   </div>
                 );
@@ -288,7 +293,7 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                       return (
                         <div key={`upsell-${item.promo_id}`} className="flex justify-between text-sm">
                           <span className="text-ink-soft">
-                            {draft?.nombre} — upsells
+                            {draft?.nombre} — upsells ({item.total_days} días)
                           </span>
                           <span>{fmt(item.upsell_price)}</span>
                         </div>
@@ -313,7 +318,7 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
 
             {errorMsg && <p className="mt-3 text-sm text-brand-dark">{errorMsg}</p>}
 
-            <button onClick={handleFinalize} disabled={submitting} className="btn-primary mt-5 w-full">
+            <button onClick={handleFinalize} disabled={submitting || !allHaveDates} className="btn-primary mt-5 w-full">
               {submitting ? 'Procesando…' : pricing.total === 0 ? 'Publicar gratis' : 'Proceder al pago'}
             </button>
           </div>

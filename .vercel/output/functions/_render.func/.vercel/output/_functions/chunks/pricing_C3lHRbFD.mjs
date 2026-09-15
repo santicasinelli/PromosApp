@@ -18,17 +18,21 @@ const GOLD_DAILY_PRICE = 1485;
 const PRO_PLAN_PRICE = 24900;
 const PRO_MAX_ACTIVE_PROMOS = 10;
 const MULTI_PROMO_DISCOUNT = 0.1;
+function uniqueDates(blocks) {
+  return [...new Set(blocks.flatMap((b) => b.dates))].sort();
+}
 function priceItem(item, isPro) {
-  const days = DURATION_DAYS[item.duration];
-  const base_price = isPro ? 0 : DURATION_PRICE[item.duration];
+  const allDates = uniqueDates(item.blocks);
+  const total_days = allDates.length;
+  const base_price = isPro ? 0 : item.blocks.reduce((acc, b) => acc + DURATION_PRICE[b.duration], 0);
   let gold_cost = 0;
   let home_cost = 0;
   let instagram_cost = 0;
   if (item.is_gold) {
-    gold_cost = GOLD_DAILY_PRICE * days;
+    gold_cost = GOLD_DAILY_PRICE * total_days;
   } else {
-    if (item.highlight_home) home_cost = UPSELL_DAILY_PRICE * days;
-    if (item.highlight_instagram) instagram_cost = UPSELL_DAILY_PRICE * days;
+    if (item.highlight_home) home_cost = UPSELL_DAILY_PRICE * total_days;
+    if (item.highlight_instagram) instagram_cost = UPSELL_DAILY_PRICE * total_days;
   }
   const upsell_price = gold_cost + home_cost + instagram_cost;
   return {
@@ -38,6 +42,7 @@ function priceItem(item, isPro) {
     gold_cost,
     home_cost,
     instagram_cost,
+    total_days,
     subtotal: base_price + upsell_price
   };
 }
@@ -52,4 +57,4 @@ function priceCart(items, isPro) {
   return { items: priced, subtotal, discount, total: subtotal - discount };
 }
 
-export { DURATION_DAYS as D, GOLD_DAILY_PRICE as G, PRO_MAX_ACTIVE_PROMOS as P, UPSELL_DAILY_PRICE as U, PRO_PLAN_PRICE as a, DURATION_LABELS as b, DURATION_PRICE as c, priceCart as p };
+export { DURATION_LABELS as D, GOLD_DAILY_PRICE as G, PRO_MAX_ACTIVE_PROMOS as P, UPSELL_DAILY_PRICE as U, PRO_PLAN_PRICE as a, DURATION_DAYS as b, DURATION_PRICE as c, priceCart as p };
