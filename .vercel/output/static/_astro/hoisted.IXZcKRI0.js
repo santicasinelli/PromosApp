@@ -1,1 +1,0 @@
-import{g as t}from"./supabaseBrowser.D9jUEz80.js";import"./hoisted.DrgfxSlB.js";import"./hoisted.nXF40Ryb.js";const e=t();document.getElementById("logout-btn")?.addEventListener("click",async()=>{await e.auth.signOut(),window.location.href="/"});
