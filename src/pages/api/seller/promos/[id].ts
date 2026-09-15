@@ -34,6 +34,7 @@ function withImageUrl(row: any) {
 
 export const GET: APIRoute = async ({ params, locals }) => {
   if (!locals.user) return json({ error: 'No autenticado' }, 401);
+  if (!params.id) return json({ error: 'Falta id' }, 400);
 
   const { data, error } = await locals.supabase
     .from('promo')
@@ -48,6 +49,7 @@ export const GET: APIRoute = async ({ params, locals }) => {
 
 export const PATCH: APIRoute = async ({ params, request, locals }) => {
   if (!locals.user) return json({ error: 'No autenticado' }, 401);
+  if (!params.id) return json({ error: 'Falta id' }, 400);
 
   const body = await request.json();
   const updates: Record<string, unknown> = {};
@@ -76,7 +78,7 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
       await locals.supabase
         .from('promo_imagen')
         .upsert(
-          { id_promo: params.id as string, path: body.image_url, orden: 0 },
+          { id_promo: params.id, path: body.image_url, orden: 0 },
           { onConflict: 'id_promo,orden' },
         );
     } else {
@@ -95,6 +97,7 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
 
 export const DELETE: APIRoute = async ({ params, locals }) => {
   if (!locals.user) return json({ error: 'No autenticado' }, 401);
+  if (!params.id) return json({ error: 'Falta id' }, 400);
 
   const { error } = await locals.supabase.from('promo').delete().eq('id', params.id);
   if (error) return json({ error: error.message }, 500);
