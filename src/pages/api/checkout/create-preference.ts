@@ -140,7 +140,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       fechas: it.fechas,
     })));
 
-  const siteUrl = import.meta.env.PUBLIC_SITE_URL || new URL(request.url).origin;
+  const siteUrl = 'https://promosapp.ar';
   const isProduction = import.meta.env.PROD;
 
   const back_urls = {
