@@ -27,5 +27,8 @@ agent/
 .claude/
 skills-lock.json
 
+# Vercel
+.vercel/
+
 # Supabase CLI
 supabase/.temp/
