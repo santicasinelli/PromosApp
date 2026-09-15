@@ -154,8 +154,9 @@ export default function DateCalendar({ blocks, onBlocksChange, selectedDuration,
               checked={selectedDuration === d}
               onChange={() => onDurationChange(d)}
             />
-            <span className="block font-medium">{d === '1d' ? '1 día' : d === '3d' ? '3 días' : '7 días'}</span>
+            <span className="block font-medium">{d === '1d' ? 'Relámpago (1 día)' : d === '3d' ? 'Fin de semana (3 días)' : 'Semanal (7 días)'}</span>
             <span className="block text-ink-soft">{isPro ? 'Gratis' : fmt(DURATION_PRICE[d])}</span>
+            {!isPro && <span className="block text-xs font-semibold text-blue-600">$0 con Pro</span>}
           </label>
         ))}
       </div>

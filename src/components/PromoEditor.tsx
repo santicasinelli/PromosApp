@@ -226,11 +226,6 @@ export default function PromoEditor({
       <div>
         <div className="mb-4 flex items-center justify-between">
           <h1 className="font-display text-xl font-bold">Crear publicación</h1>
-          <span className="text-xs text-ink-soft">
-            {saveState === 'saving' && 'Guardando…'}
-            {saveState === 'saved' && 'Guardado en Borradores ✓'}
-            {saveState === 'error' && 'Error al guardar, reintentando…'}
-          </span>
         </div>
 
         <div className="flex flex-col gap-3">

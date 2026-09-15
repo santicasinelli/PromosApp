@@ -75,6 +75,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const items: CartItemInput[] = body.items ?? [];
     if (items.length === 0) return json({ error: 'El carrito está vacío' }, 400);
 
+    for (const item of items) {
+      const allDates = item.blocks.flatMap((b) => b.dates);
+      if (allDates.length === 0) {
+        return json({ error: `La promo ${item.promo_id} no tiene días de publicación seleccionados.` }, 400);
+      }
+    }
+
     const { data: comercios } = await locals.supabase
       .from('comercio')
       .select('id')

@@ -18,6 +18,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const items: CartItemInput[] = (await request.json())?.items ?? [];
   if (items.length === 0) return json({ error: 'El carrito está vacío' }, 400);
 
+  for (const item of items) {
+    const allDates = item.blocks.flatMap((b) => b.dates);
+    if (allDates.length === 0) {
+      return json({ error: `La promo ${item.promo_id} no tiene días de publicación seleccionados.` }, 400);
+    }
+  }
+
   const pricing = priceCart(items, true);
   if (pricing.total !== 0) {
     return json({ error: 'Este carrito tiene costo (upsells). Usá /api/checkout/create-preference.' }, 400);
@@ -42,6 +49,16 @@ export const POST: APIRoute = async ({ request, locals }) => {
       400,
     );
   }
+
+  // Look up the seller's active Pro subscription
+  const { data: activeSub } = await locals.supabase
+    .from('suscripcion')
+    .select('id')
+    .eq('id_vendedor', seller.owner_id)
+    .eq('estado', 'ACTIVE')
+    .order('inicio', { ascending: false })
+    .limit(1)
+    .maybeSingle();
 
   const now = new Date().toISOString();
 
@@ -70,6 +87,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     await locals.supabase.from('promo_publicacion').insert({
       id_promo: item.promo_id,
+      id_suscripcion: activeSub?.id ?? null,
       inicio,
       fin,
       fechas: allDates,

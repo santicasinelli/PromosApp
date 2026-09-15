@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getPaymentClient } from '../../../lib/mercadopago';
 import { getSupabaseServiceClient } from '../../../lib/supabaseServer';
+import { DURATION_DAYS, type Duration } from '../../../lib/pricing';
 
 export const POST: APIRoute = async ({ request, url }) => {
   const body = await request.json().catch(() => ({}));
@@ -32,6 +33,16 @@ export const POST: APIRoute = async ({ request, url }) => {
       const { data: items } = await supabase.from('orden_item').select('*').eq('id_orden', orderId);
       const now = new Date();
 
+      // Pre-fetch all plan_publicacion rows for lookup
+      const { data: plans } = await supabase
+        .from('plan_publicacion')
+        .select('id, duracion_dias')
+        .eq('activo', true);
+      const planByDays = new Map<number, string>();
+      for (const p of plans ?? []) {
+        planByDays.set(p.duracion_dias, p.id);
+      }
+
       const byPromo = new Map<string, typeof items>();
       for (const item of items ?? []) {
         if (item.descripcion === 'pro_subscription') continue;
@@ -51,6 +62,8 @@ export const POST: APIRoute = async ({ request, url }) => {
         }
         const uniqueDates = [...new Set(allDates)].sort();
 
+        if (uniqueDates.length === 0) continue;
+
         const isGold = promoItems!.some((i: any) => i.descripcion === 'gold');
         const hasHome = promoItems!.some((i: any) => i.descripcion === 'highlight_home');
         const hasInstagram = promoItems!.some((i: any) => i.descripcion === 'highlight_instagram');
@@ -58,30 +71,33 @@ export const POST: APIRoute = async ({ request, url }) => {
         const basePrice = promoRows.reduce((acc: number, i: any) => acc + (i.subtotal ?? 0), 0);
         const totalPrice = promoItems!.reduce((acc: number, i: any) => acc + (i.subtotal ?? 0), 0);
 
+        const inicio = uniqueDates[0] + 'T00:00:00Z';
+        const lastDate = uniqueDates[uniqueDates.length - 1];
+        const finDate = new Date(lastDate + 'T00:00:00');
+        finDate.setDate(finDate.getDate() + 1);
+        const fin = finDate.toISOString();
+
+        // Determine the plan_publicacion based on total unique days
+        const totalDays = uniqueDates.length;
+        const planId = planByDays.get(totalDays) ?? null;
+
         await supabase
           .from('promo')
           .update({ estado: 'PUBLISHED', updated_at: now.toISOString() })
           .eq('id', promoId);
 
-        if (uniqueDates.length > 0) {
-          const inicio = uniqueDates[0] + 'T00:00:00Z';
-          const lastDate = uniqueDates[uniqueDates.length - 1];
-          const finDate = new Date(lastDate + 'T00:00:00');
-          finDate.setDate(finDate.getDate() + 1);
-          const fin = finDate.toISOString();
-
-          await supabase.from('promo_publicacion').insert({
-            id_promo: promoId,
-            inicio,
-            fin,
-            fechas: uniqueDates,
-            destacar: isGold || hasHome,
-            publicar_instagram: isGold || hasInstagram,
-            precio_base: basePrice,
-            precio_total: totalPrice,
-            estado: 'CONFIRMED',
-          });
-        }
+        await supabase.from('promo_publicacion').insert({
+          id_promo: promoId,
+          id_plan_publicacion: planId,
+          inicio,
+          fin,
+          fechas: uniqueDates,
+          destacar: isGold || hasHome,
+          publicar_instagram: isGold || hasInstagram,
+          precio_base: basePrice,
+          precio_total: totalPrice,
+          estado: 'CONFIRMED',
+        });
       }
 
       const hasSubscription = (items ?? []).some((i: any) => i.descripcion === 'pro_subscription');

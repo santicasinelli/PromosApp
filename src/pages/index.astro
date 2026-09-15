@@ -21,7 +21,7 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders(3600, 86400)['Cac
 const cityHint = Astro.cookies.get('promosapp_city')?.value ?? null;
 ---
 <Layout title="PromosApp — Promociones cerca tuyo">
-  <Header city={cityHint} />
+  <Header showSearch={true} />
   <FilterBar />
 
   <main class="flex-1">

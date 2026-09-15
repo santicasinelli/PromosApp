@@ -70,12 +70,12 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
       )}
 
       {!isPro && (
-        <div className="mb-6 rounded-lg bg-purple-50 border border-purple-200 p-4 flex items-center justify-between">
+        <div className="mb-6 rounded-lg bg-blue-50 border border-blue-200 p-4 flex items-center justify-between">
           <div>
-            <h3 className="font-medium text-purple-900">Potenciá tu comercio con Plan Pro</h3>
-            <p className="text-sm text-purple-700 mt-1">Promociones destacadas, analytics avanzados y más visibilidad.</p>
+            <h3 className="font-medium text-blue-900">Potenciá tu comercio con Plan Pro</h3>
+            <p className="text-sm text-blue-700 mt-1">Promociones destacadas, analytics avanzados y más visibilidad.</p>
           </div>
-          <a href="/seller/plan-pro" className="btn-primary bg-purple-600 hover:bg-purple-700 shrink-0 ml-4">Conocer más</a>
+          <a href="/seller/plan-pro" className="btn-primary bg-blue-600 hover:bg-blue-700 shrink-0 ml-4">Conocer más</a>
         </div>
       )}
 

@@ -31,6 +31,12 @@ export default function PlanProContent({ isPro, comercioId }: Props) {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-12">
+      <a href="/seller/dashboard" className="mb-6 inline-flex items-center gap-1 text-sm text-ink-soft hover:text-brand-dark">
+        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+        </svg>
+        Volver
+      </a>
       <div className="text-center mb-12">
         <h1 className="text-4xl font-bold text-gray-900 mb-4">
           Plan Pro para tu comercio
@@ -91,41 +97,41 @@ export default function PlanProContent({ isPro, comercioId }: Props) {
             </button>
           </div>
 
-          <div className="bg-white rounded-lg shadow-2xl p-8 border-2 border-purple-500 relative">
-            <div className="absolute -top-4 left-1/2 transform -translate-x-1/2 bg-purple-600 text-white px-4 py-1 rounded-full text-sm font-semibold">
+          <div className="bg-white rounded-lg shadow-2xl p-8 border-2 border-blue-500 relative">
+            <div className="absolute -top-4 left-1/2 transform -translate-x-1/2 bg-blue-600 text-white px-4 py-1 rounded-full text-sm font-semibold">
               RECOMENDADO
             </div>
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Plan Pro</h2>
-            <div className="text-4xl font-bold text-purple-600 mb-6">
+            <div className="text-4xl font-bold text-blue-600 mb-6">
               $24.999<span className="text-lg font-normal text-gray-600">/mes</span>
             </div>
             <ul className="space-y-3 mb-8">
               <li className="flex items-start">
-                <svg className="w-5 h-5 text-purple-500 mr-2 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-5 h-5 text-blue-500 mr-2 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
                 <span className="text-gray-700">Promociones sin costo</span>
               </li>
               <li className="flex items-start">
-                <svg className="w-5 h-5 text-purple-500 mr-2 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-5 h-5 text-blue-500 mr-2 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
                 <span className="text-gray-700"><strong>10 promociones</strong> activas simultáneas</span>
               </li>
               <li className="flex items-start">
-                <svg className="w-5 h-5 text-purple-500 mr-2 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-5 h-5 text-blue-500 mr-2 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
                 <span className="text-gray-700"><strong>Soporte prioritario</strong></span>
               </li>
               <li className="flex items-start">
-                <svg className="w-5 h-5 text-purple-500 mr-2 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-5 h-5 text-blue-500 mr-2 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
                 <span className="text-gray-700"><strong>Promociones destacadas</strong> en la home</span>
               </li>
               <li className="flex items-start">
-                <svg className="w-5 h-5 text-purple-500 mr-2 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-5 h-5 text-blue-500 mr-2 mt-0.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
                 <span className="text-gray-700"><strong>Publicación en Instagram</strong> automática</span>
@@ -134,7 +140,7 @@ export default function PlanProContent({ isPro, comercioId }: Props) {
             <button
               onClick={handleUpgrade}
               disabled={loading}
-              className="w-full py-3 px-4 bg-purple-600 text-white rounded-lg font-semibold hover:bg-purple-700 disabled:bg-gray-400 transition-colors"
+              className="w-full py-3 px-4 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 disabled:bg-gray-400 transition-colors"
             >
               {loading ? 'Procesando...' : 'Mejorar a Plan Pro'}
             </button>
@@ -179,12 +185,6 @@ export default function PlanProContent({ isPro, comercioId }: Props) {
             </p>
           </div>
         </div>
-      </div>
-
-      <div className="mt-8 text-center">
-        <a href="/seller/dashboard" className="text-gray-600 hover:text-gray-800">
-          ← Volver al dashboard
-        </a>
       </div>
     </div>
   );

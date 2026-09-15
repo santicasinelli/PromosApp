@@ -135,6 +135,12 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
+      <a href="/seller/dashboard" className="mb-4 inline-flex items-center gap-1 text-sm text-ink-soft hover:text-brand-dark">
+        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+        </svg>
+        Volver
+      </a>
       <h1 className="mb-1 font-display text-2xl font-bold">Finalizar publicación</h1>
       <p className="mb-6 text-sm text-ink-soft">
         Revisá los detalles de tu promoción y elegí las opciones de publicación.
