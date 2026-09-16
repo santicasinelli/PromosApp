@@ -16,7 +16,7 @@ Marketplace hiperlocal de promociones. Astro (SSR) + Supabase (PostGIS) + Tailwi
 - Login/Registro con Email+Password y Google OAuth, checkbox "Soy vendedor" que despliega alta de comercio (con geocoding automático de la dirección).
 - MapScreen con Leaflet, pines por ciudad, preview + "Ver más" que abre el Drawer.
 - Buscador por palabra clave o nombre de comercio, con filtro de categoría.
-- Perfil de comercio (`/comercio/[id]`) y ajustes de cuenta (`/cuenta/ajustes`) básicos, para que los links del resto de la app no queden rotos.
+- Perfil de comercio (`/comercio/[id]`) y perfil de usuario (`/cuenta/perfil`) básicos, para que los links del resto de la app no queden rotos.
 
 ### ✅ Fase 3 — Dashboard del vendedor
 - Alta de comercio para usuarios existentes que todavía no son vendedores (`/seller/nuevo-comercio`).

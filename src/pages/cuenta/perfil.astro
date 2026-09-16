@@ -1,0 +1,232 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Header from '../../components/Header.astro';
+
+const { user, supabase } = Astro.locals;
+
+const { data: usuario } = await supabase
+  .from('usuario')
+  .select('nombre, apellido, tipo, mail, telefono, dni, fecha_creacion, ciudad:ciudad ( nombre )')
+  .eq('id', user!.id)
+  .maybeSingle();
+
+const fullName = usuario ? `${usuario.nombre} ${usuario.apellido}`.trim() : null;
+const initials = usuario
+  ? `${usuario.nombre?.[0] ?? ''}${usuario.apellido?.[0] ?? ''}`.toUpperCase()
+  : '?';
+const isSeller = usuario?.tipo === 'V' || usuario?.tipo === 'A';
+const isAdmin = usuario?.tipo === 'A';
+const cityName = (usuario as any)?.ciudad?.nombre ?? null;
+
+const roleLabel = isAdmin ? 'Administrador' : isSeller ? 'Vendedor' : 'Cliente';
+
+const { count: favCount } = await supabase
+  .from('favorito')
+  .select('*', { count: 'exact', head: true })
+  .eq('id_usuario', user!.id);
+
+const joinDate = usuario?.fecha_creacion
+  ? new Date(usuario.fecha_creacion).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })
+  : null;
+
+const fmtPhone = (t: string | null) => {
+  if (!t) return null;
+  const d = t.replace(/\D/g, '');
+  if (d.length === 10) return `${d.slice(0, 2)}-${d.slice(2, 6)}-${d.slice(6)}`;
+  return t;
+};
+---
+<Layout title="Mi perfil — PromosApp">
+  <Header />
+  <a href="#contenido" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-card focus:bg-brand focus:px-4 focus:py-2 focus:text-white">
+    Saltar al contenido
+  </a>
+
+  <main id="contenido" class="mx-auto max-w-lg flex-1 px-4 pb-12 pt-6 sm:max-w-xl md:max-w-2xl lg:max-w-3xl">
+
+    <!-- Hero: avatar + nombre + role -->
+    <section class="flex flex-col items-center text-center">
+      <div class="relative">
+        <div class="profile-avatar flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-dark text-3xl font-display font-bold text-white shadow-lg">
+          {initials}
+        </div>
+        <div class:list={[
+          'absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white text-xs',
+          isSeller ? 'bg-moss text-white' : 'bg-mustard text-ink',
+        ]} title={roleLabel}>
+          {isSeller ? (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="h-3.5 w-3.5">
+              <path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/><path d="m3 9 2.45-4.9A2 2 0 0 1 7.24 3h9.52a2 2 0 0 1 1.8 1.1L21 9"/><path d="M12 3v6"/>
+            </svg>
+          ) : (
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="h-3.5 w-3.5">
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+            </svg>
+          )}
+        </div>
+      </div>
+
+      <h1 class="mt-4 font-display text-2xl font-bold leading-tight">{fullName ?? 'Sin nombre'}</h1>
+      <p class="mt-0.5 text-sm text-ink-soft">{usuario?.mail}</p>
+
+      <div class="mt-3 flex items-center gap-2">
+        <span class:list={[
+          'inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium',
+          isSeller ? 'bg-moss-light text-moss' : 'bg-sand-200 text-ink-soft',
+        ]}>
+          {roleLabel}
+        </span>
+        {cityName && (
+          <span class="inline-flex items-center gap-1 rounded-full bg-sand-200 px-2.5 py-0.5 text-xs text-ink-soft">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3 w-3">
+              <path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/>
+            </svg>
+            {cityName}
+          </span>
+        )}
+      </div>
+
+      {isSeller && (
+        <a href="/seller/comercio" class="mt-4 inline-flex items-center gap-2 rounded-card bg-moss px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-moss/90">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4">
+            <path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/><path d="m3 9 2.45-4.9A2 2 0 0 1 7.24 3h9.52a2 2 0 0 1 1.8 1.1L21 9"/><path d="M12 3v6"/>
+          </svg>
+          Mi Comercio
+        </a>
+      )}
+    </section>
+
+    <!-- Stats row -->
+    <section class="mt-8 grid grid-cols-3 gap-3">
+      <div class="card flex flex-col items-center px-3 py-4">
+        <span class="font-display text-xl font-bold text-brand">{favCount ?? 0}</span>
+        <span class="mt-0.5 text-xs text-ink-soft">Favoritos</span>
+      </div>
+      <div class="card flex flex-col items-center px-3 py-4">
+        <span class="font-display text-xl font-bold text-mustard-dark">{isSeller ? 'PRO' : 'FREE'}</span>
+        <span class="mt-0.5 text-xs text-ink-soft">Plan</span>
+      </div>
+      <div class="card flex flex-col items-center px-3 py-4">
+        <span class="font-display text-xl font-bold text-ink">{joinDate?.split(' ')[1] ?? '—'}</span>
+        <span class="mt-0.5 text-xs text-ink-soft">Desde</span>
+      </div>
+    </section>
+
+    <!-- Quick actions -->
+    <section class="mt-6">
+      <h2 class="mb-3 font-display text-sm font-semibold text-ink-soft">Accesos rápidos</h2>
+      <div class="grid grid-cols-2 gap-3">
+        <a href="/" class="card group flex items-center gap-3 p-4 transition-colors hover:border-brand/30 hover:shadow-md">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/8 text-brand transition-colors group-hover:bg-brand group-hover:text-white">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5">
+              <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
+            </svg>
+          </div>
+          <div>
+            <span class="block text-sm font-medium">Favoritos</span>
+            <span class="text-xs text-ink-soft">{favCount ?? 0} guardados</span>
+          </div>
+        </a>
+
+        {isSeller && (
+          <a href="/seller/dashboard" class="card group flex items-center gap-3 p-4 transition-colors hover:border-brand/30 hover:shadow-md">
+            <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-moss-light text-moss transition-colors group-hover:bg-moss group-hover:text-white">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5">
+                <path d="M12 2 2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+              </svg>
+            </div>
+            <div>
+              <span class="block text-sm font-medium">Mis promociones</span>
+              <span class="text-xs text-ink-soft">Dashboard</span>
+            </div>
+          </a>
+        )}
+
+        <a href="/mapa" class="card group flex items-center gap-3 p-4 transition-colors hover:border-brand/30 hover:shadow-md">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-mustard/10 text-mustard-dark transition-colors group-hover:bg-mustard group-hover:text-white">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-5 w-5">
+              <path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/>
+            </svg>
+          </div>
+          <div>
+            <span class="block text-sm font-medium">Explorar mapa</span>
+            <span class="text-xs text-ink-soft">Cerca tuyo</span>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <!-- Account details -->
+    <section class="mt-8">
+      <h2 class="mb-3 font-display text-sm font-semibold text-ink-soft">Datos de cuenta</h2>
+      <div class="card divide-y divide-sand-200">
+        <div class="flex items-center gap-3 px-4 py-3.5">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 shrink-0 text-ink-soft/60">
+            <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+          </svg>
+          <div class="min-w-0 flex-1">
+            <span class="block text-xs text-ink-soft/70">Nombre</span>
+            <span class="block truncate text-sm font-medium">{fullName ?? '—'}</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-3 px-4 py-3.5">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 shrink-0 text-ink-soft/60">
+            <rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+          </svg>
+          <div class="min-w-0 flex-1">
+            <span class="block text-xs text-ink-soft/70">Email</span>
+            <span class="block truncate text-sm font-medium">{usuario?.mail ?? user!.email}</span>
+          </div>
+        </div>
+        {usuario?.telefono && (
+          <div class="flex items-center gap-3 px-4 py-3.5">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 shrink-0 text-ink-soft/60">
+              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+            </svg>
+            <div class="min-w-0 flex-1">
+              <span class="block text-xs text-ink-soft/70">Teléfono</span>
+              <span class="block text-sm font-medium">{fmtPhone(usuario.telefono)}</span>
+            </div>
+          </div>
+        )}
+        {usuario?.dni && (
+          <div class="flex items-center gap-3 px-4 py-3.5">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 shrink-0 text-ink-soft/60">
+              <rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/>
+            </svg>
+            <div class="min-w-0 flex-1">
+              <span class="block text-xs text-ink-soft/70">DNI</span>
+              <span class="block text-sm font-medium">{usuario.dni}</span>
+            </div>
+          </div>
+        )}
+        <div class="flex items-center gap-3 px-4 py-3.5">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 shrink-0 text-ink-soft/60">
+            <rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>
+          </svg>
+          <div class="min-w-0 flex-1">
+            <span class="block text-xs text-ink-soft/70">Miembro desde</span>
+            <span class="block text-sm font-medium capitalize">{joinDate ?? '—'}</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Logout -->
+    <div class="mt-8">
+      <button id="logout-btn" class="w-full rounded-card border border-sand-300 bg-white py-3 text-sm font-medium text-ink-soft transition-colors hover:border-brand/40 hover:text-brand">
+        Cerrar sesión
+      </button>
+    </div>
+  </main>
+
+  <script>
+    import { getSupabaseBrowserClient } from '../../lib/supabaseBrowser';
+    const supabase = getSupabaseBrowserClient();
+    document.getElementById('logout-btn')?.addEventListener('click', async () => {
+      if (!confirm('¿Seguro que querés cerrar sesión?')) return;
+      await supabase.auth.signOut();
+      window.location.href = '/';
+    });
+  </script>
+</Layout>

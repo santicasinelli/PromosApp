@@ -12,7 +12,7 @@ const { showSearch = false } = Astro.props;
 ---
 <header class="sticky top-0 z-30 text-white">
   <!-- Row 1: Logo, City, Menu -->
-  <div class="bg-brand">
+  <div class="bg-brand relative z-10">
     <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:gap-6">
       <a href="/" class="shrink-0">
         <img src="/logo.webp" alt="Promos" class="h-10 w-auto sm:h-12" />
@@ -44,8 +44,8 @@ const { showSearch = false } = Astro.props;
           </svg>
         </button>
         <div id="menu-dropdown" class="hidden absolute right-0 mt-2 w-56 rounded-card bg-white py-2 text-ink shadow-lg z-50">
-          <a href="/cuenta/ajustes" class="block px-4 py-2 text-sm hover:bg-ink-soft/10">Mi Perfil</a>
-          <a id="menu-comercio-link" href="/seller/dashboard" class="hidden block px-4 py-2 text-sm hover:bg-ink-soft/10">Mi Comercio</a>
+          <a href="/cuenta/perfil" class="block px-4 py-2 text-sm hover:bg-ink-soft/10">Mi Perfil</a>
+          <a id="menu-comercio-link" href="/seller/comercio" class="hidden block px-4 py-2 text-sm hover:bg-ink-soft/10">Mi Comercio</a>
           <a href="#" class="block px-4 py-2 text-sm hover:bg-ink-soft/10">Ayuda</a>
         </div>
       </div>
@@ -54,7 +54,7 @@ const { showSearch = false } = Astro.props;
 
   <!-- Row 2: Search bar (only on home) -->
   {showSearch && (
-    <div class="bg-brand-dark/30">
+    <div id="search-bar" class="bg-brand transition-transform duration-300 relative z-0">
       <form action="/buscar" method="get" class="mx-auto max-w-6xl px-4 py-2.5">
         <label for="q" class="sr-only">Buscar promociones o comercios</label>
         <div class="relative">
@@ -135,4 +135,22 @@ const { showSearch = false } = Astro.props;
   }
 
   loadMenuComercio();
+
+  // --- Scroll animation ---
+  let lastScrollY = 0;
+  const searchBar = document.getElementById('search-bar');
+  
+  window.addEventListener('scroll', () => {
+    const currentScrollY = window.scrollY;
+    
+    if (currentScrollY > lastScrollY && currentScrollY > 100) {
+      // Scrolling down - hide search bar
+      searchBar?.classList.add('-translate-y-full');
+    } else {
+      // Scrolling up - show search bar
+      searchBar?.classList.remove('-translate-y-full');
+    }
+    
+    lastScrollY = currentScrollY;
+  }, { passive: true });
 </script>
