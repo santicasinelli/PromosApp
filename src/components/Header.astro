@@ -30,25 +30,11 @@ const { showSearch = false } = Astro.props;
         <span id="city-button-label">Elegí tu ciudad</span>
       </button>
 
-      <div class="relative shrink-0 ml-auto">
-        <button
-          id="menu-button"
-          type="button"
-          class="rounded-card p-2 hover:bg-brand-dark/40"
-          aria-label="Menú"
-          aria-haspopup="true"
-          aria-expanded="false"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-5 w-5">
-            <path d="M4 6h16M4 12h16M4 18h16"/>
-          </svg>
-        </button>
-        <div id="menu-dropdown" class="hidden absolute right-0 mt-2 w-56 rounded-card bg-white py-2 text-ink shadow-lg z-50">
-          <a href="/cuenta/perfil" class="block px-4 py-2 text-sm hover:bg-ink-soft/10">Mi Perfil</a>
-          <a id="menu-comercio-link" href="/seller/comercio" class="hidden block px-4 py-2 text-sm hover:bg-ink-soft/10">Mi Comercio</a>
-          <a href="#" class="block px-4 py-2 text-sm hover:bg-ink-soft/10">Ayuda</a>
-        </div>
-      </div>
+      <a href="/cuenta/perfil" class="shrink-0 ml-auto rounded-card p-2 hover:bg-brand-dark/40" aria-label="Mi perfil">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5">
+          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+        </svg>
+      </a>
     </div>
   </div>
 
@@ -75,8 +61,6 @@ const { showSearch = false } = Astro.props;
 </header>
 
 <script>
-  import { getSupabaseBrowserClient } from '../lib/supabaseBrowser';
-
   // Actualiza el label del botón de ciudad con el valor guardado.
   const label = document.getElementById('city-button-label');
   const cached = localStorage.getItem('promosapp_city');
@@ -93,48 +77,6 @@ const { showSearch = false } = Astro.props;
     const lbl = document.getElementById('city-button-label');
     if (lbl && detail?.city) lbl.textContent = detail.city;
   });
-
-  // --- Menú hamburguesa ---
-  const menuBtn = document.getElementById('menu-button');
-  const dropdown = document.getElementById('menu-dropdown');
-  const comercioLink = document.getElementById('menu-comercio-link');
-
-  menuBtn?.addEventListener('click', () => {
-    const expanded = menuBtn.getAttribute('aria-expanded') === 'true';
-    menuBtn.setAttribute('aria-expanded', String(!expanded));
-    dropdown?.classList.toggle('hidden');
-  });
-
-  // Cerrar el dropdown al hacer click afuera.
-  document.addEventListener('click', (e) => {
-    if (!menuBtn?.contains(e.target as Node) && !dropdown?.contains(e.target as Node)) {
-      menuBtn?.setAttribute('aria-expanded', 'false');
-      dropdown?.classList.add('hidden');
-    }
-  });
-
-  // Consultar si el usuario es vendedor y tiene comercio registrado.
-  async function loadMenuComercio() {
-    try {
-      const supabase = getSupabaseBrowserClient();
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-
-      const { data: usuario } = await supabase
-        .from('usuario')
-        .select('tipo')
-        .eq('id', user.id)
-        .maybeSingle();
-
-      const isSeller = usuario?.tipo === 'V' || usuario?.tipo === 'A';
-      if (!isSeller || !comercioLink) return;
-
-      // Si es vendedor, siempre lleva a /seller/dashboard (el server redirige a nuevo-comercio si no tiene).
-      comercioLink.classList.remove('hidden');
-    } catch { /* noop */ }
-  }
-
-  loadMenuComercio();
 
   // --- Scroll animation ---
   let lastScrollY = 0;
