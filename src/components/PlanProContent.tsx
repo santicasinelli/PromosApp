@@ -62,7 +62,7 @@ export default function PlanProContent({ isPro, comercioId }: Props) {
       ) : (
         <div className="grid md:grid-cols-2 gap-8">
           <div className="bg-white rounded-lg shadow-lg p-8 border-2 border-gray-200">
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Plan Gratuito</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Plan Inicial</h2>
             <div className="text-4xl font-bold text-gray-900 mb-6">
               $0<span className="text-lg font-normal text-gray-600">/mes</span>
             </div>

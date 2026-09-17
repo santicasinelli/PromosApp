@@ -9,8 +9,6 @@ interface HourSlot {
 
 interface SmartContactProps {
   groupedHours: Record<number, HourSlot[]>;
-  addressLine?: string | null;
-  cityName?: string | null;
 }
 
 const DAY_KEYS: DayKey[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -137,8 +135,6 @@ function formatHoursForDay(slots: HourSlot[]): string {
 
 export default function SmartContact({
   groupedHours,
-  addressLine,
-  cityName,
 }: SmartContactProps) {
   const [tick, setTick] = useState(0);
   const [expanded, setExpanded] = useState(false);
@@ -154,10 +150,6 @@ export default function SmartContact({
   const todayHours = useMemo(() => getTodayHours(groupedHours, dayIdx), [groupedHours, dayIdx]);
 
   const hasHours = Object.keys(groupedHours).length > 0;
-
-  const mapUrl = addressLine && cityName
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${addressLine}, ${cityName}`)}`
-    : null;
 
   return (
     <div className="rounded-xl border border-sand-200 bg-white p-4">
@@ -225,26 +217,6 @@ export default function SmartContact({
             </div>
           </div>
         </div>
-      )}
-
-      {/* Divider */}
-      {mapUrl && (
-        <div className="my-3 border-t border-sand-200" />
-      )}
-
-      {/* Directions link */}
-      {mapUrl && (
-        <a
-          href={mapUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 rounded-lg bg-sand-100 px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:bg-sand-200"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-4 w-4 shrink-0">
-            <path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11Z" /><circle cx="12" cy="10" r="2.5" />
-          </svg>
-          Cómo llegar
-        </a>
       )}
     </div>
   );

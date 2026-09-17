@@ -56,9 +56,9 @@ export default function Preloader() {
         <img
           src="/logoIcono.webp"
           alt="PromosApp"
-          className="relative z-10 h-20 w-20 object-contain"
+          className="relative z-10 h-32 w-32 object-contain"
         />
-        <span className="absolute inset-0 -m-2.5 rounded-full border-[3px] border-brand/40 motion-safe:animate-ping">
+        <span className="absolute inset-0 -m-4 rounded-full border-[3px] border-brand/40 motion-safe:animate-ping">
           <span className="sr-only">Cargando</span>
         </span>
       </div>

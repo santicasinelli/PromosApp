@@ -3,15 +3,8 @@
 // se resuelve server-side (quedaría "pegado" para todos los visitantes
 // dentro de la ventana de caché). Siempre arranca con el texto default y
 // el script de abajo lo corrige en el cliente con el dato real.
-
-interface Props {
-  showSearch?: boolean;
-}
-
-const { showSearch = false } = Astro.props;
 ---
 <header class="sticky top-0 z-30 text-white">
-  <!-- Row 1: Logo, City, Menu -->
   <div class="bg-brand relative z-10">
     <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:gap-6">
       <a href="/" class="shrink-0">
@@ -31,7 +24,7 @@ const { showSearch = false } = Astro.props;
       </button>
 
       <!-- Hamburger menu -->
-      <div class="ml-auto relative">
+      <div class="relative ml-auto">
         <button
           id="menu-toggle"
           type="button"
@@ -87,27 +80,6 @@ const { showSearch = false } = Astro.props;
       </div>
     </div>
   </div>
-
-  <!-- Row 2: Search bar (only on home) -->
-  {showSearch && (
-    <div id="search-bar" class="bg-brand transition-transform duration-300 relative z-0">
-      <form action="/buscar" method="get" class="mx-auto max-w-6xl px-4 py-2.5">
-        <label for="q" class="sr-only">Buscar promociones o comercios</label>
-        <div class="relative">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft">
-            <circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>
-          </svg>
-          <input
-            id="q"
-            name="q"
-            type="search"
-            placeholder="Pizza, cerveza, nombre del local..."
-            class="w-full rounded-card border-0 bg-white py-3 pl-9 pr-3 text-ink placeholder:text-ink-soft/70 focus:ring-2 focus:ring-white sm:py-2.5"
-          />
-        </div>
-      </form>
-    </div>
-  )}
 </header>
 
 <script>
@@ -164,22 +136,4 @@ const { showSearch = false } = Astro.props;
       })
       .catch(() => {});
   }
-
-  // --- Scroll animation ---
-  let lastScrollY = 0;
-  const searchBar = document.getElementById('search-bar');
-  
-  window.addEventListener('scroll', () => {
-    const currentScrollY = window.scrollY;
-    
-    if (currentScrollY > lastScrollY && currentScrollY > 100) {
-      // Scrolling down - hide search bar
-      searchBar?.classList.add('-translate-y-full');
-    } else {
-      // Scrolling up - show search bar
-      searchBar?.classList.remove('-translate-y-full');
-    }
-    
-    lastScrollY = currentScrollY;
-  }, { passive: true });
 </script>
