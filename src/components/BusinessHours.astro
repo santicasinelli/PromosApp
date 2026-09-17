@@ -1,0 +1,72 @@
+---
+interface HourSlot {
+  apertura: string;
+  cierre: string;
+}
+
+interface Props {
+  groupedHours: Record<number, HourSlot[]>;
+}
+
+const { groupedHours } = Astro.props;
+
+const dayLabels = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+
+const formatTime = (t: string) => {
+  const [h, m] = t.split(':');
+  return `${h}:${m}`;
+};
+
+const buildSlots = () => {
+  return dayLabels.map((label, i) => {
+    const dayNum = i === 0 ? 7 : i;
+    const slots = groupedHours[dayNum];
+    const hours = slots
+      ? slots.map(s => `${formatTime(s.apertura)}–${formatTime(s.cierre)}`).join(' / ')
+      : null;
+    return { dayNum, label, hours };
+  });
+};
+
+const slots = buildSlots();
+---
+
+<div class="card mt-5 overflow-hidden p-0">
+  <h2 class="flex items-center gap-2 px-5 pt-5 pb-1 text-sm font-semibold text-ink">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 text-brand">
+      <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+    </svg>
+    Horarios
+  </h2>
+
+  <div class="px-3 pb-3 pt-2" id="business-hours">
+    {slots.map((slot) => (
+      <div
+        class:list={[
+          'flex items-center justify-between rounded-lg px-3 py-2.5 transition-colors',
+          slot.hours ? 'hour-row' : 'hour-row opacity-40',
+        ]}
+        data-day={slot.dayNum}
+      >
+        <span class="text-sm font-medium text-ink">{slot.label}</span>
+        <span class:list={['text-sm', slot.hours ? 'text-ink-soft' : 'text-ink-soft/60 italic']}>
+          {slot.hours ?? 'Cerrado'}
+        </span>
+      </div>
+    ))}
+  </div>
+</div>
+
+<script>
+  const dayIdx = new Date().getDay();
+  const mappedDay = dayIdx === 0 ? 7 : dayIdx;
+
+  const rows = document.querySelectorAll('#business-hours .hour-row');
+  rows.forEach((row) => {
+    if ((row as HTMLElement).dataset.day === String(mappedDay)) {
+      row.classList.add('!bg-brand/8', '!opacity-100');
+      const label = row.querySelector('span:first-child');
+      if (label) label.classList.add('!font-semibold', '!text-brand');
+    }
+  });
+</script>

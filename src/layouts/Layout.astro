@@ -3,6 +3,7 @@ import '../styles/global.css';
 import Footer from '../components/Footer.astro';
 import CityGate from '../components/CityGate.tsx';
 import PromoDrawer from '../components/PromoDrawer.tsx';
+import Preloader from '../components/Preloader.tsx';
 
 interface Props {
   title?: string;
@@ -28,6 +29,7 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body class="min-h-screen flex flex-col">
+    <Preloader client:load />
     <slot />
     {!hideFooter && <Footer />}
     <CityGate client:load initialCity={initialCity} />

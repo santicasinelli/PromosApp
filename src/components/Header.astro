@@ -30,11 +30,61 @@ const { showSearch = false } = Astro.props;
         <span id="city-button-label">Elegí tu ciudad</span>
       </button>
 
-      <a href="/cuenta/perfil" class="shrink-0 ml-auto rounded-card p-2 hover:bg-brand-dark/40" aria-label="Mi perfil">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5">
-          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
-        </svg>
-      </a>
+      <!-- Hamburger menu -->
+      <div class="ml-auto relative">
+        <button
+          id="menu-toggle"
+          type="button"
+          class="shrink-0 rounded-card p-2 hover:bg-brand-dark/40"
+          aria-label="Menú"
+          aria-expanded="false"
+          aria-haspopup="true"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-5 w-5">
+            <line x1="4" x2="20" y1="6" y2="6"/>
+            <line x1="4" x2="20" y1="12" y2="12"/>
+            <line x1="4" x2="20" y1="18" y2="18"/>
+          </svg>
+        </button>
+
+        <!-- Dropdown -->
+        <div
+          id="menu-dropdown"
+          class="absolute right-0 top-full mt-2 w-52 overflow-hidden rounded-xl bg-white py-1.5 text-ink shadow-xl opacity-0 pointer-events-none transition-opacity duration-150"
+          role="menu"
+        >
+          <a href="/" class="flex items-center gap-3 px-4 py-2.5 text-sm font-medium hover:bg-sand-200" role="menuitem">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4 text-ink-soft">
+              <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>
+            </svg>
+            Inicio
+          </a>
+          <a href="/cuenta/perfil" class="flex items-center gap-3 px-4 py-2.5 text-sm font-medium hover:bg-sand-200" role="menuitem">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4 text-ink-soft">
+              <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+            </svg>
+            Mi perfil
+          </a>
+          <a
+            id="menu-seller-link"
+            href="/seller/comercio"
+            class="hidden flex items-center gap-3 px-4 py-2.5 text-sm font-medium hover:bg-sand-200"
+            role="menuitem"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4 text-ink-soft">
+              <path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z"/><path d="m3 9 2.45-4.9A2 2 0 0 1 7.24 3h9.52a2 2 0 0 1 1.8 1.1L21 9"/><path d="M12 3v6"/>
+            </svg>
+            Mi comercio
+          </a>
+          <div class="my-1.5 border-t border-sand-200"></div>
+          <a href="/ayuda" class="flex items-center gap-3 px-4 py-2.5 text-sm font-medium hover:bg-sand-200" role="menuitem">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4 text-ink-soft">
+              <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>
+            </svg>
+            Ayuda
+          </a>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -77,6 +127,43 @@ const { showSearch = false } = Astro.props;
     const lbl = document.getElementById('city-button-label');
     if (lbl && detail?.city) lbl.textContent = detail.city;
   });
+
+  // --- Menú hamburguesa ---
+  const menuToggle = document.getElementById('menu-toggle');
+  const menuDropdown = document.getElementById('menu-dropdown');
+  const menuSellerLink = document.getElementById('menu-seller-link');
+
+  menuToggle?.addEventListener('click', () => {
+    const isOpen = menuDropdown?.classList.contains('opacity-0');
+    if (isOpen) {
+      menuDropdown?.classList.remove('opacity-0', 'pointer-events-none');
+      menuDropdown?.classList.add('opacity-100', 'pointer-events-auto');
+      menuToggle?.setAttribute('aria-expanded', 'true');
+    } else {
+      menuDropdown?.classList.add('opacity-0', 'pointer-events-none');
+      menuDropdown?.classList.remove('opacity-100', 'pointer-events-auto');
+      menuToggle?.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  // Cerrar menú al hacer click fuera
+  document.addEventListener('click', (e) => {
+    if (!menuToggle?.contains(e.target as Node) && !menuDropdown?.contains(e.target as Node)) {
+      menuDropdown?.classList.add('opacity-0', 'pointer-events-none');
+      menuDropdown?.classList.remove('opacity-100', 'pointer-events-auto');
+      menuToggle?.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  // Mostrar link de comercio si el usuario es vendedor
+  if (menuSellerLink) {
+    fetch('/api/user-type', { headers: { Accept: 'application/json' } })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data?.isSeller) menuSellerLink.classList.remove('hidden');
+      })
+      .catch(() => {});
+  }
 
   // --- Scroll animation ---
   let lastScrollY = 0;

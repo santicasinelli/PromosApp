@@ -3,6 +3,11 @@ import type { PromoCardData } from '../lib/promos';
 const fmt = (n: number) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
 
+const formatDistance = (m: number) => {
+  if (m < 1000) return `${m} m`;
+  return `${(m / 1000).toFixed(1)} km`;
+};
+
 export default function PromoCardReact({ promo }: { promo: PromoCardData }) {
   const hasDiscount =
     promo.original_price != null && promo.promo_price != null && promo.original_price > promo.promo_price;
@@ -14,35 +19,70 @@ export default function PromoCardReact({ promo }: { promo: PromoCardData }) {
     <button
       type="button"
       onClick={() => window.dispatchEvent(new CustomEvent('promosapp:open-promo', { detail: promo }))}
-      className="w-full text-left rounded-card bg-white shadow-card transition-transform hover:-translate-y-0.5"
+      className="promo-card group w-full overflow-hidden rounded-card border border-sand-300 bg-white text-left shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_28px_rgba(35,31,26,0.13)]"
     >
-      <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-card bg-sand-200">
+      {/* Image area */}
+      <div className="relative h-40 w-full overflow-hidden bg-sand-200">
         {promo.image_url ? (
-          <img src={promo.image_url} alt={promo.title} className="h-full w-full object-cover" loading="lazy" />
+          <img
+            src={promo.image_url}
+            alt={promo.title}
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            loading="lazy"
+          />
         ) : (
           <div className="grid h-full place-items-center text-ink-soft/50">Sin imagen</div>
         )}
-        {promo.is_gold && (
-          <span className="absolute left-2 top-2 rounded-full bg-mustard px-2 py-0.5 text-xs font-semibold text-ink">
-            GOLD
-          </span>
-        )}
+
+        {/* Badges */}
+        <div className="absolute left-2.5 top-2.5 flex items-start gap-2">
+          {promo.is_gold && (
+            <span className="rounded-md bg-brand px-2.5 py-1 text-[11px] font-bold italic text-white shadow-sm">
+              GOLD
+            </span>
+          )}
+        </div>
+
         {discountPct && (
-          <span className="absolute right-2 top-2 rounded-full bg-brand px-2 py-0.5 text-xs font-semibold text-white">
+          <span className="absolute right-2.5 top-2.5 rounded-md bg-mustard px-2.5 py-1 text-sm font-extrabold italic text-ink shadow-sm">
             -{discountPct}%
           </span>
         )}
       </div>
-      <div className="p-3">
-        <p className="line-clamp-1 text-sm text-ink-soft">{promo.seller.business_name}</p>
-        <h3 className="line-clamp-2 font-display text-base font-semibold leading-snug">{promo.title}</h3>
-        <div className="mt-1.5 flex items-baseline gap-2">
-          {promo.promo_price != null && (
-            <span className="font-display text-lg font-bold text-brand">{fmt(promo.promo_price)}</span>
-          )}
-          {hasDiscount && (
-            <span className="text-sm text-ink-soft/70 line-through">{fmt(promo.original_price!)}</span>
-          )}
+
+      {/* Body */}
+      <div className="p-3.5">
+        <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-ink-soft/60">
+          {promo.seller.business_name}
+        </p>
+        <h3 className="line-clamp-2 font-display text-[15px] font-bold leading-snug text-ink">
+          {promo.title}
+        </h3>
+
+        <div className="mt-2.5 flex items-end justify-between">
+          <div className="flex flex-col gap-1">
+            {promo.promo_price != null && (
+              <div className="flex items-baseline gap-2">
+                <span className="font-display text-lg font-bold text-brand">{fmt(promo.promo_price)}</span>
+                {hasDiscount && (
+                  <span className="text-sm text-ink-soft/60 line-through">{fmt(promo.original_price!)}</span>
+                )}
+              </div>
+            )}
+            {promo.distance_m != null && (
+              <span className="flex items-center gap-1 text-xs text-ink-soft/60">
+                <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                  <circle cx="12" cy="10" r="3"></circle>
+                </svg>
+                {formatDistance(promo.distance_m)}
+              </span>
+            )}
+          </div>
+
+          <span className="rounded-lg bg-brand px-3 py-1.5 text-[11px] font-bold italic text-white transition-colors group-hover:bg-brand-dark">
+            Ver más
+          </span>
         </div>
       </div>
     </button>

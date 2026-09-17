@@ -35,6 +35,14 @@ const DIAS_SEMANA = [
 
 export default function SellerOnboardingWizard({ comercioId }: Props) {
   const supabase = getSupabaseBrowserClient();
+
+  const getLogoUrl = (path: string | null | undefined): string | null => {
+    if (!path) return null;
+    if (path.startsWith('http') || path.startsWith('data:')) return path;
+    const { data } = supabase.storage.from('logos').getPublicUrl(path);
+    return data.publicUrl;
+  };
+
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +71,7 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
 
       if (comercio) {
         setDescripcion(comercio.descripcion || '');
-        if (comercio.logo_path) setLogoPreview(comercio.logo_path);
+        if (comercio.logo_path) setLogoPreview(getLogoUrl(comercio.logo_path));
       }
 
       const { data: contactosData } = await supabase
@@ -260,7 +268,7 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
         </label>
         <div className="mt-1 flex items-center space-x-4">
           {logoPreview ? (
-            <img src={logoPreview} alt="Logo preview" className="h-20 w-20 rounded-lg object-cover" />
+            <img src={getLogoUrl(logoPreview) ?? logoPreview} alt="Logo preview" className="h-20 w-20 rounded-lg object-cover" />
           ) : (
             <div className="h-20 w-20 rounded-lg bg-gray-100 flex items-center justify-center">
               <svg className="h-8 w-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">

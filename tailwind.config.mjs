@@ -32,8 +32,8 @@ export default {
         },
       },
       fontFamily: {
-        display: ['"Space Grotesk"', 'sans-serif'],
-        body: ['"IBM Plex Sans"', 'sans-serif'],
+        display: ['"Google Sans Flex"', 'sans-serif'],
+        body: ['"Google Sans Flex"', 'sans-serif'],
       },
       borderRadius: {
         card: '14px',
