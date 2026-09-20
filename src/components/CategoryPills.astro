@@ -7,13 +7,30 @@ interface Props {
 const { categories } = Astro.props;
 ---
 <section aria-label="Categorías" class="mx-auto max-w-6xl px-4 py-4">
-  <div class="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+  <div class="flex gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
     {categories.map((c) => (
       <a
         href={`/buscar?categoria=${c.id}`}
-        class="shrink-0 rounded-full border border-sand-300 bg-white px-4 py-2 text-sm font-medium text-ink transition-colors hover:border-brand hover:text-brand"
+        title={c.nombre}
+        class="group w-24 shrink-0 overflow-hidden rounded-card border border-sand-200 bg-white text-center shadow-card transition-colors hover:border-brand"
       >
-        {c.nombre}
+        {c.image_url ? (
+          <img
+            src={c.image_url}
+            alt={c.nombre}
+            width={96}
+            height={96}
+            loading="lazy"
+            class="aspect-square w-full object-cover"
+          />
+        ) : (
+          <div class="flex aspect-square w-full items-center justify-center bg-sand-200 text-2xl font-medium text-ink-soft">
+            {c.nombre.charAt(0)}
+          </div>
+        )}
+        <span class="block px-1 py-2 text-xs font-medium leading-snug text-ink transition-colors group-hover:text-brand">
+          {c.nombre}
+        </span>
       </a>
     ))}
   </div>

@@ -19,15 +19,19 @@ export interface PromoCardData {
 export interface CategoryData {
   id: string;
   nombre: string;
+  image_url: string | null;
 }
 
 export async function getCategories(supabase: SupabaseClient): Promise<CategoryData[]> {
   const { data, error } = await supabase
     .from('categoria')
-    .select('id, nombre')
-    .order('nombre');
+    .select('id, nombre, imagen')
+    .order('orden');
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []).map((c) => {
+    const { data: urlData } = c.imagen ? supabase.storage.from('categorias').getPublicUrl(c.imagen) : { data: null };
+    return { id: c.id, nombre: c.nombre, image_url: urlData?.publicUrl ?? null };
+  });
 }
 
 /** Forma de una fila `promo` traída con embeds de PostgREST (ver favorites.ts
