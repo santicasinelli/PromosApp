@@ -1,6 +1,5 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import Header from '../../components/Header.astro';
 import { getOwnSeller } from '../../lib/sellerAuth';
 import SmartContact from '../../components/SmartContact.tsx';
 import ContactLogos from '../../components/ContactLogos.astro';
@@ -76,7 +75,6 @@ const fmtPrice = (n: number | null) =>
     : new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
 ---
 <Layout title={`${comercio?.nombre ?? 'Mi comercio'} — PromosApp`}>
-  <Header />
   <a href="#contenido" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-card focus:bg-brand focus:px-4 focus:py-2 focus:text-white">
     Saltar al contenido
   </a>

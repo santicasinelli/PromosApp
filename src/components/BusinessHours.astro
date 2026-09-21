@@ -58,15 +58,17 @@ const slots = buildSlots();
 </div>
 
 <script>
-  const dayIdx = new Date().getDay();
-  const mappedDay = dayIdx === 0 ? 7 : dayIdx;
+  document.addEventListener('astro:page-load', () => {
+    const dayIdx = new Date().getDay();
+    const mappedDay = dayIdx === 0 ? 7 : dayIdx;
 
-  const rows = document.querySelectorAll('#business-hours .hour-row');
-  rows.forEach((row) => {
-    if ((row as HTMLElement).dataset.day === String(mappedDay)) {
-      row.classList.add('!bg-brand/8', '!opacity-100');
-      const label = row.querySelector('span:first-child');
-      if (label) label.classList.add('!font-semibold', '!text-brand');
-    }
+    const rows = document.querySelectorAll('#business-hours .hour-row');
+    rows.forEach((row) => {
+      if ((row as HTMLElement).dataset.day === String(mappedDay)) {
+        row.classList.add('!bg-brand/8', '!opacity-100');
+        const label = row.querySelector('span:first-child');
+        if (label) label.classList.add('!font-semibold', '!text-brand');
+      }
+    });
   });
 </script>

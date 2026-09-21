@@ -1,20 +1,27 @@
 ---
+import { ViewTransitions } from 'astro:transitions';
 import '../styles/global.css';
+import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import CityGate from '../components/CityGate.tsx';
 import PromoDrawer from '../components/PromoDrawer.tsx';
 import Preloader from '../components/Preloader.tsx';
+import { ViewTransitions } from 'astro:transitions';
 
 interface Props {
   title?: string;
   description?: string;
   hideFooter?: boolean;
+  showHeader?: boolean;
+  showSearch?: boolean;
 }
 
 const {
   title = 'PromosApp — Promociones cerca tuyo',
   description = 'Encontrá las mejores promociones de comercios en tu ciudad, cerca tuyo.',
   hideFooter = false,
+  showHeader = true,
+  showSearch = false,
 } = Astro.props;
 
 const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
@@ -26,11 +33,15 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <title>{title}</title>
+    <ViewTransitions />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body class="min-h-screen flex flex-col">
-    <Preloader client:load />
-    <slot />
+    {showHeader && <Header showSearch={showSearch} />}
+    <div class="relative flex flex-1 flex-col">
+      <slot />
+      <Preloader client:load />
+    </div>
     {!hideFooter && <Footer />}
     <CityGate client:load initialCity={initialCity} />
     <PromoDrawer client:load />

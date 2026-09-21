@@ -1,6 +1,5 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import Header from '../../components/Header.astro';
 import SellerOnboardingForm from '../../components/SellerOnboardingForm.tsx';
 import { getOwnSeller } from '../../lib/sellerAuth';
 
@@ -11,7 +10,6 @@ if (existing) {
 }
 ---
 <Layout title="Registrar mi comercio — PromosApp">
-  <Header />
   <main class="flex-1 px-4 py-10">
     <h1 class="mb-6 text-center font-display text-2xl font-bold">Registrá tu comercio</h1>
     <SellerOnboardingForm client:load />

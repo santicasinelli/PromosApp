@@ -1,6 +1,5 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import Header from '../../components/Header.astro';
 import PromoCard from '../../components/PromoCard.astro';
 import { publicCacheHeaders } from '../../lib/cache';
 import { mapEmbeddedPromo, type EmbeddedPromoRow } from '../../lib/promos';
@@ -54,7 +53,6 @@ const promos = (promoRows ?? []).map((row) => mapEmbeddedPromo(row as unknown as
 Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control']);
 ---
 <Layout title={`${comercio.nombre} — PromosApp`}>
-  <Header />
   <main class="flex-1">
     <div class="relative h-40 w-full bg-sand-300 sm:h-56" />
 

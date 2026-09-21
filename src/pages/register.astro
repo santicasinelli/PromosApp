@@ -8,7 +8,7 @@ if (Astro.locals.user) {
   return Astro.redirect(redirectTo);
 }
 ---
-<Layout title="Crear cuenta — PromosApp">
+<Layout title="Crear cuenta — PromosApp" showHeader={false}>
   <main class="flex flex-1 items-center justify-center px-4 py-12">
     <AuthForm client:load mode="register" redirectTo={redirectTo} />
   </main>

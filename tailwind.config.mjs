@@ -17,10 +17,11 @@ export default {
           soft: '#5B564E',
         },
         sand: {
-          DEFAULT: '#FAF6EF',
+          50: 'rgba(35, 31, 26, 0.03)',
+          DEFAULT: 'rgba(35, 31, 26, 0.04)',
           100: '#FFFFFF',
-          200: '#F1ECE1',
-          300: '#E3DCCB',
+          200: 'rgba(35, 31, 26, 0.05)',
+          300: 'rgba(35, 31, 26, 0.10)',
         },
         mustard: {
           DEFAULT: '#E8A93B',

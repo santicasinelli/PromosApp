@@ -1,6 +1,5 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import Header from '../../components/Header.astro';
 
 const estado = Astro.url.searchParams.get('estado') ?? 'pending';
 
@@ -22,7 +21,6 @@ const copy: Record<string, { title: string; body: string }> = {
 const { title, body } = copy[estado] ?? copy.pending;
 ---
 <Layout title={`${title} — PromosApp`}>
-  <Header />
   <main class="mx-auto flex max-w-lg flex-1 flex-col items-center justify-center px-4 py-16 text-center sm:max-w-xl md:max-w-2xl">
     <h1 class="font-display text-2xl font-bold">{title}</h1>
     <p class="mt-2 text-ink-soft">{body}</p>

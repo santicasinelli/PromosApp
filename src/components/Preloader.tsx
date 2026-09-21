@@ -4,6 +4,11 @@ import { useEffect, useState } from 'react';
 // navegación (no desde la hidratación), para que no parpadee en cargas rápidas.
 const MIN_VISIBLE_MS = 1000;
 
+// El Layout envuelve el contenido de la página en un contenedor `relative`
+// que arranca debajo del header y termina antes del footer; el preloader lo
+// cubre con `absolute inset-x-0 top-0`. Así jamás superpone el header ni el
+// footer y, al renderizarse en el servidor, tapa el contenido desde el
+// primer paint (sin dejar ver la pantalla anterior un instante antes).
 export default function Preloader() {
   const [hidden, setHidden] = useState(false);
 
@@ -41,10 +46,13 @@ export default function Preloader() {
     };
   }, []);
 
+  // `100dvh`: cubre siempre toda la franja del viewport que queda debajo del
+  // header (aunque el contenido inicial sea corto, como en el home), así el
+  // footer no queda a la vista ni se ve saltar cuando el contenido crece.
   return (
     <div
       aria-hidden={hidden}
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-white transition-opacity duration-500 ease-out ${
+      className={`absolute inset-x-0 top-0 z-40 flex h-[100dvh] items-center justify-center bg-white transition-opacity duration-500 ease-out ${
         hidden ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >

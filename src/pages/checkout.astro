@@ -1,12 +1,10 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import Header from '../components/Header.astro';
 import CheckoutCart from '../components/CheckoutCart.tsx';
 
 const promoId = Astro.url.searchParams.get('promo') ?? undefined;
 ---
 <Layout title="Checkout — PromosApp">
-  <Header />
   <main class="flex-1">
     <CheckoutCart client:load initialPromoId={promoId} />
   </main>

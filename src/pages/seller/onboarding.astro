@@ -1,6 +1,5 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import Header from '../../components/Header.astro';
 import SellerOnboardingWizard from '../../components/SellerOnboardingWizard.tsx';
 import { getSupabaseServerClient } from '../../lib/supabaseServer';
 
@@ -25,7 +24,6 @@ if (!comercio) {
 ---
 
 <Layout title="Completá tu comercio — PromosApp">
-  <Header />
   <main class="flex-1 bg-sand-50">
     <SellerOnboardingWizard client:load comercioId={comercio.id} />
   </main>

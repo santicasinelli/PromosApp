@@ -1,6 +1,5 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import Header from '../components/Header.astro';
 import FilterBar from '../components/FilterBar.astro';
 import CategoryPills from '../components/CategoryPills.astro';
 import HomeSections from '../components/HomeSections.tsx';
@@ -20,8 +19,7 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders(3600, 86400)['Cac
 // dato real y actualizado siempre lo maneja el cliente (localStorage/cookie).
 const cityHint = Astro.cookies.get('promosapp_city')?.value ?? null;
 ---
-<Layout title="PromosApp — Promociones cerca tuyo">
-  <Header showSearch={true} />
+<Layout title="PromosApp — Promociones cerca tuyo" showSearch>
   <FilterBar />
 
   <main class="flex-1">

@@ -6,8 +6,8 @@ interface Props {
 }
 const { categories } = Astro.props;
 ---
-<section aria-label="Categorías" class="mx-auto max-w-6xl px-4 py-4">
-  <div class="flex gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+<section aria-label="Categorías" class="py-4">
+  <div class="mx-auto flex max-w-6xl items-center gap-3 overflow-x-auto px-4 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
     {categories.map((c) => (
       <a
         href={`/buscar?categoria=${c.id}`}

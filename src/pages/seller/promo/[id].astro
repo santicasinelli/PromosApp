@@ -1,6 +1,5 @@
 ---
 import Layout from '../../../layouts/Layout.astro';
-import Header from '../../../components/Header.astro';
 import PromoEditor from '../../../components/PromoEditor.tsx';
 import { getOwnSeller } from '../../../lib/sellerAuth';
 
@@ -15,7 +14,6 @@ const { data: promo } = await supabase.from('promo').select('id').eq('id', id).m
 if (!promo) return new Response(null, { status: 404 });
 ---
 <Layout title="Editar publicación — PromosApp">
-  <Header />
   <main class="flex-1">
     <PromoEditor client:load promoId={id} businessName={seller.business_name} />
   </main>

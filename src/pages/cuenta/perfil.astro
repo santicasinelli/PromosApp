@@ -1,6 +1,5 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import Header from '../../components/Header.astro';
 
 const { user, supabase } = Astro.locals;
 
@@ -37,7 +36,6 @@ const fmtPhone = (t: string | null) => {
 };
 ---
 <Layout title="Mi perfil — PromosApp">
-  <Header />
   <a href="#contenido" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-card focus:bg-brand focus:px-4 focus:py-2 focus:text-white">
     Saltar al contenido
   </a>
@@ -177,10 +175,12 @@ const fmtPhone = (t: string | null) => {
   <script>
     import { getSupabaseBrowserClient } from '../../lib/supabaseBrowser';
     const supabase = getSupabaseBrowserClient();
-    document.getElementById('logout-btn')?.addEventListener('click', async () => {
-      if (!confirm('¿Seguro que querés cerrar sesión?')) return;
-      await supabase.auth.signOut();
-      window.location.href = '/';
+    document.addEventListener('astro:page-load', () => {
+      document.getElementById('logout-btn')?.addEventListener('click', async () => {
+        if (!confirm('¿Seguro que querés cerrar sesión?')) return;
+        await supabase.auth.signOut();
+        window.location.href = '/';
+      });
     });
   </script>
 </Layout>
