@@ -10,8 +10,8 @@ const formatDistance = (m: number) => {
 };
 
 /**
- * Panel lateral derecho (Drawer/Offcanvas) que se abre al clickear una promo
- * en la Home, sin navegar a otra página (flujo 4 del brief).
+ * Modal centrado que se abre al clickear una promo desde cualquier lado
+ * (Home, secciones, buscador, etc.) sin navegar a otra página (flujo 4 del brief).
  */
 export default function PromoDrawer() {
   const [promo, setPromo] = useState<PromoCardData | null>(null);
@@ -39,11 +39,11 @@ export default function PromoDrawer() {
     : null;
 
   return (
-    <div className="fixed inset-0 z-40" role="dialog" aria-modal="true" aria-label={`Detalle de ${promo.title}`}>
+    <div className="fixed inset-0 z-40 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={`Detalle de ${promo.title}`}>
       <div className="absolute inset-0 bg-ink/40" onClick={() => setPromo(null)} />
-      <aside className="absolute right-0 top-0 flex h-full w-full max-w-md flex-col overflow-y-auto bg-white shadow-xl">
+      <aside className="relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-card bg-white shadow-xl">
         {/* Hero image */}
-        <div className="relative h-56 w-full bg-sand-200">
+        <div className="relative h-56 w-full shrink-0 bg-sand-200">
           {promo.image_url && (
             <img src={promo.image_url} alt={promo.title} className="h-full w-full object-cover" />
           )}
@@ -73,7 +73,7 @@ export default function PromoDrawer() {
         </div>
 
         {/* Content */}
-        <div className="flex flex-1 flex-col gap-4 p-5">
+        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-5">
           <div>
             <a
               href={`/comercio/${promo.seller.id}`}

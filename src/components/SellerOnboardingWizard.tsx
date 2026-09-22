@@ -13,7 +13,7 @@ interface ComercioData {
 }
 
 interface ContactoData {
-  tipo: 'WHATSAPP' | 'INSTAGRAM' | 'FACEBOOK' | 'TELEGRAM' | 'WEBSITE' | 'EMAIL';
+  tipo: 'WHATSAPP' | 'INSTAGRAM' | 'FACEBOOK' | 'WEBSITE' | 'EMAIL';
   valor: string;
 }
 
@@ -324,7 +324,6 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
               <option value="WHATSAPP">WhatsApp</option>
               <option value="INSTAGRAM">Instagram</option>
               <option value="FACEBOOK">Facebook</option>
-              <option value="TELEGRAM">Telegram</option>
               <option value="WEBSITE">Sitio web</option>
               <option value="EMAIL">Email</option>
             </select>

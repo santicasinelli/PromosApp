@@ -9,7 +9,7 @@ const json = (body: unknown, status = 200) =>
   });
 
 const SELLER_PROMO_FIELDS = `
-  id, nombre, descripcion, precio, estado, exclusiva, codigo,
+  id, nombre, descripcion, precio, estado,
   id_categoria, id_oferta, oferta_personalizada, created_at,
   promo_imagen ( path, orden ),
   promo_publicacion ( fechas, inicio, fin, estado )

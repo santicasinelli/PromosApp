@@ -59,6 +59,9 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
+      <style>{`
+        @keyframes bannerFloat { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
+      `}</style>
       {!onboardingComplete && (
         <div className="mb-6 rounded-lg bg-amber-50 border border-amber-200 p-4 flex items-center justify-between">
           <div>
@@ -70,22 +73,45 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
       )}
 
       {!isPro && (
-        <div className="mb-6 rounded-lg bg-blue-50 border border-blue-200 p-4 flex items-center justify-between">
-          <div>
-            <h3 className="font-medium text-blue-900">Potenciá tu comercio con Plan Pro</h3>
-            <p className="text-sm text-blue-700 mt-1">Promociones destacadas, analytics avanzados y más visibilidad.</p>
+        <div className="relative mb-6 overflow-hidden rounded-card bg-blue-600 p-3 pr-24 text-white shadow-card">
+          {[
+            { left: '-right-3', top: '-top-5', w: 'w-16', rot: '-rotate-12', d: '0s' },
+            { left: 'right-10', top: 'top-2', w: 'w-10', rot: 'rotate-6', d: '0.6s' },
+            { left: '-left-2', top: '-top-3', w: 'w-12', rot: 'rotate-12', d: '1.2s' },
+            { left: '-left-5', top: 'bottom-4', w: 'w-10', rot: '-rotate-6', d: '0.9s' },
+            { left: 'left-1/4', top: '-top-1', w: 'w-9', rot: 'rotate-3', d: '1.8s' },
+            { left: 'right-1/4', top: '-top-2', w: 'w-8', rot: '-rotate-3', d: '0.3s' },
+            { left: 'right-2', top: 'bottom-2', w: 'w-11', rot: 'rotate-6', d: '1.5s' },
+            { left: 'left-1/3', top: '-bottom-2', w: 'w-8', rot: '-rotate-12', d: '0.1s' },
+            { left: '-right-1', top: 'right-1/3', w: 'w-9', rot: 'rotate-12', d: '2.1s' },
+          ].map((f, i) => (
+            <img
+              key={i}
+              src="/elementos3d/Iconly-3d-export-Flash-.png"
+              alt=""
+              className={`pointer-events-none absolute ${f.left} ${f.top} ${f.w} ${f.rot} drop-shadow-[0_0_14px_rgba(255,215,0,0.5)]`}
+              style={{ animation: `bannerFloat ${5 + (i % 3)}s ease-in-out infinite ${f.d}` }}
+            />
+          ))}
+          <div className="relative flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <div className="mb-1 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-300 via-yellow-100 to-amber-300 bg-clip-text text-lg font-black uppercase tracking-[0.18em] text-transparent drop-shadow-[0_0_12px_rgba(255,215,0,0.55)]">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
+                  <path d="m12 0 3.09 7.12L23 8.18l-5.75 5.06L18.84 21 12 17.02 5.16 21l1.59-7.76L1 8.18l7.91-1.06L12 0Z" />
+                </svg>
+                Plan Pro
+              </div>
+              <h3 className="font-display text-lg font-bold text-white">Potenciá tu comercio</h3>
+              <p className="text-sm text-white/85">Promociones destacadas, analytics avanzados y más visibilidad.</p>
+            </div>
+            <a href="/seller/plan-pro" className="btn-secondary shrink-0 gap-2 font-semibold">
+              Conocer más
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
+                <path d="M5 12h14" />
+                <path d="m12 5 7 7-7 7" />
+              </svg>
+            </a>
           </div>
-          <a href="/seller/plan-pro" className="btn-primary bg-blue-600 hover:bg-blue-700 shrink-0 ml-4">Conocer más</a>
-        </div>
-      )}
-
-      {hasNoPromos && onboardingComplete && (
-        <div className="mb-6 rounded-lg bg-green-50 border border-green-200 p-6 text-center">
-          <h3 className="text-xl font-bold text-green-900">¡Tu comercio está listo para empezar!</h3>
-          <p className="text-green-700 mt-2">Creá tu primera promoción y empezá a atraer clientes.</p>
-          <a href={`/seller/promo/nuevo?comercio=${comercioId}`} className="btn-primary mt-4 inline-block">
-            Crear mi primera promoción
-          </a>
         </div>
       )}
 
@@ -124,11 +150,20 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
           ))}
         </div>
       ) : visible.length === 0 ? (
-        <p className="text-sm text-ink-soft">
-          {tab === 'DRAFT' && 'No tenés borradores. Arrancá una nueva publicación cuando quieras.'}
-          {tab === 'ACTIVE_PUBLISHED' && 'No tenés promos publicadas ahora mismo.'}
-          {tab === 'FINISHED' && 'Todavía no se te finalizó ninguna promo.'}
-        </p>
+        hasNoPromos && onboardingComplete ? (
+          <a
+            href={`/seller/promo/nuevo?comercio=${comercioId}`}
+            className="mx-auto block max-w-md overflow-hidden rounded-card shadow-card transition-transform hover:scale-[1.02]"
+          >
+            <img src="/banners/primerapromocion.webp" alt="Creá tu primera promoción" className="w-full" />
+          </a>
+        ) : (
+          <p className="text-sm text-ink-soft">
+            {tab === 'DRAFT' && 'No tenés borradores. Arrancá una nueva publicación cuando quieras.'}
+            {tab === 'ACTIVE_PUBLISHED' && 'No tenés promos publicadas ahora mismo.'}
+            {tab === 'FINISHED' && 'Todavía no se te finalizó ninguna promo.'}
+          </p>
+        )
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           {visible.map((p) => (

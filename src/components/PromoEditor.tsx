@@ -22,8 +22,6 @@ interface PromoForm {
   precio: string;
   id_oferta: string | null;
   oferta_personalizada: string;
-  exclusiva: boolean;
-  codigo: string;
 }
 
 const EMPTY_FORM: PromoForm = {
@@ -34,8 +32,6 @@ const EMPTY_FORM: PromoForm = {
   precio: '',
   id_oferta: null,
   oferta_personalizada: '',
-  exclusiva: false,
-  codigo: '',
 };
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -89,8 +85,6 @@ export default function PromoEditor({
             precio: data.promo.precio?.toString() ?? '',
             id_oferta: data.promo.id_oferta ?? null,
             oferta_personalizada: data.promo.oferta_personalizada ?? '',
-            exclusiva: data.promo.exclusiva ?? false,
-            codigo: data.promo.codigo ?? '',
           });
         }
       } else {
@@ -136,8 +130,6 @@ export default function PromoEditor({
             // ya limpio para que el checkout no falle después.
             id_oferta: form.oferta_personalizada.trim() ? null : form.id_oferta,
             oferta_personalizada: form.oferta_personalizada.trim() || null,
-            exclusiva: form.exclusiva,
-            codigo: form.exclusiva ? form.codigo.trim().toUpperCase() || null : null,
           }),
         });
         if (!res.ok) throw new Error();
@@ -366,31 +358,6 @@ export default function PromoEditor({
             />
           </div>
 
-          <label className="flex items-center gap-2 text-sm font-medium">
-            <input
-              type="checkbox"
-              checked={form.exclusiva}
-              onChange={(e) => update('exclusiva', e.target.checked)}
-              className="rounded border-sand-300 text-brand focus:ring-brand"
-            />
-            Promo exclusiva (con código de 6 caracteres)
-          </label>
-          {form.exclusiva && (
-            <div>
-              <label htmlFor="codigo" className="mb-1 block text-sm font-medium">
-                Código exclusivo
-              </label>
-              <input
-                id="codigo"
-                value={form.codigo}
-                maxLength={6}
-                onChange={(e) => update('codigo', e.target.value.toUpperCase())}
-                className="input-field uppercase"
-                placeholder="Ej: A7K92B"
-              />
-            </div>
-          )}
-
           <a href="/seller/dashboard" className="btn-secondary mt-2 w-full">
             Volver a Mis promociones
           </a>
@@ -404,8 +371,7 @@ export default function PromoEditor({
 
       {/* Derecha: live preview, tal como se ve en la app */}
       <div>
-        <p className="mb-3 text-sm font-medium text-ink-soft">Así se va a ver en la app</p>
-        <div className="sticky top-24 w-64">
+        <div className="sticky top-24 mx-auto w-64">
           <PromoCardReact promo={previewPromo as any} />
         </div>
       </div>
