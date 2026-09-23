@@ -57,6 +57,34 @@ export default function PromoEditor({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dirtyRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const fieldRefs = useRef<(HTMLElement | null)[]>([]);
+
+  const [step, setStep] = useState(0);
+  const STEP_COUNT = 6;
+
+  function stepCls(i: number) {
+    return `absolute inset-0 flex flex-col gap-2 transition-[opacity,transform] duration-200 ease-out ${
+      i === step ? 'visible translate-x-0 opacity-100' : 'invisible pointer-events-none translate-x-2 opacity-0'
+    }`;
+  }
+
+  function setFieldRef(i: number) {
+    return (el: HTMLElement | null) => {
+      fieldRefs.current[i] = el;
+    };
+  }
+
+  function nextStep() {
+    if (step === 0 && !form.nombre.trim()) return;
+    if (step < STEP_COUNT - 1) setStep(step + 1);
+  }
+
+  useEffect(() => {
+    const el = fieldRefs.current[step];
+    if (!el) return;
+    const t = setTimeout(() => el.focus(), 80);
+    return () => clearTimeout(t);
+  }, [step]);
 
   // Catálogos (endpoints públicos ya cacheados).
   useEffect(() => {
@@ -213,168 +241,236 @@ export default function PromoEditor({
   };
 
   return (
-    <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 lg:grid-cols-2">
+    <div className="relative mx-auto grid max-w-6xl gap-6 px-4 py-8 lg:grid-cols-2">
       {/* Izquierda: formulario de carga */}
       <div>
-        <div className="mb-4 flex items-center justify-between">
+        <div className="relative mb-4 flex items-center justify-center">
+          <a href="/seller/dashboard" className="absolute left-0 text-sm font-medium text-ink-soft transition-colors hover:text-brand">
+            ← volver
+          </a>
           <h1 className="font-display text-xl font-bold">Crear publicación</h1>
         </div>
 
-        <div className="flex flex-col gap-3">
-          <div>
-            <label htmlFor="nombre" className="mb-1 block text-sm font-medium">
-              Título
-            </label>
-            <input
-              id="nombre"
-              value={form.nombre}
-              onChange={(e) => update('nombre', e.target.value)}
-              className="input-field"
-              placeholder="Ej: Pizza grande + bebida 2x1"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="descripcion" className="mb-1 block text-sm font-medium">
-              Descripción
-            </label>
-            <textarea
-              id="descripcion"
-              value={form.descripcion}
-              onChange={(e) => update('descripcion', e.target.value)}
-              rows={3}
-              className="input-field"
-              placeholder="Condiciones, días válidos, etc."
-            />
-          </div>
-
-          <div>
-            <label className="mb-1 block text-sm font-medium">
-              Imagen de la promo
-            </label>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handleImageUpload}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading}
-              className="input-field flex w-full items-center justify-center gap-2"
-            >
-              {uploading ? (
-                <>
-                  <svg className="h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                  </svg>
-                  Subiendo...
-                </>
-              ) : (
-                <>
-                  <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                  </svg>
-                  {form.image_url ? 'Cambiar imagen' : 'Subir imagen'}
-                </>
+        <div className="flex flex-col rounded-card border border-sand-300 bg-white p-5 shadow-card">
+          <div className="relative min-h-[290px]">
+            {/* PASO 1: Título */}
+            <section className={stepCls(0)}>
+              <label htmlFor="nombre" className="mb-1 block text-center text-lg font-semibold text-ink">
+                Título de la promo
+              </label>
+              <input
+                id="nombre"
+                ref={setFieldRef(0)}
+                value={form.nombre}
+                onChange={(e) => update('nombre', e.target.value)}
+                className="input-field"
+                placeholder="Ej: Pizza grande + bebida 2x1"
+              />
+              <p className="text-xs text-ink-soft">
+                Este es el nombre que van a ver tus clientes.
+              </p>
+              {step === 0 && !form.nombre.trim() && (
+                <p className="text-xs text-red-600">Completá el título para continuar.</p>
               )}
-            </button>
-            {uploadError && (
-              <p className="mt-1 text-xs text-red-600">{uploadError}</p>
-            )}
-            <p className="mt-1 text-xs text-ink-soft">
-              JPG, PNG o WebP. Máximo 5 MB.
-            </p>
-            {form.image_url && (
-              <div className="mt-2">
+            </section>
+
+            {/* PASO 2: Descripción */}
+            <section className={stepCls(1)}>
+              <label htmlFor="descripcion" className="mb-1 block text-center text-lg font-semibold text-ink">
+                Descripción
+              </label>
+              <textarea
+                id="descripcion"
+                ref={setFieldRef(1)}
+                value={form.descripcion}
+                onChange={(e) => update('descripcion', e.target.value)}
+                rows={4}
+                className="input-field"
+                placeholder="Condiciones, días válidos, etc."
+              />
+            </section>
+
+            {/* PASO 3: Imagen */}
+            <section className={stepCls(2)}>
+              <span className="mb-1 block text-center text-lg font-semibold text-ink">
+                Imagen de la promo
+              </span>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleImageUpload}
+                className="hidden"
+              />
+              <button
+                type="button"
+                ref={setFieldRef(2)}
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploading}
+                className="input-field flex w-full items-center justify-center gap-2"
+              >
+                {uploading ? (
+                  <>
+                    <svg className="h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                    </svg>
+                    Subiendo...
+                  </>
+                ) : (
+                  <>
+                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    {form.image_url ? 'Cambiar imagen' : 'Subir imagen'}
+                  </>
+                )}
+              </button>
+              {uploadError && (
+                <p className="text-xs text-red-600">{uploadError}</p>
+              )}
+              <p className="text-xs text-ink-soft">
+                JPG, PNG o WebP. Máximo 5 MB.
+              </p>
+              {form.image_url && (
                 <img
                   src={form.image_url}
                   alt="Preview"
-                  className="h-32 w-32 rounded-lg object-cover"
+                  className="h-28 w-28 rounded-lg object-cover"
                 />
-              </div>
+              )}
+            </section>
+
+            {/* PASO 4: Categoría */}
+            <section className={stepCls(3)}>
+              <label htmlFor="category" className="mb-1 block text-center text-lg font-semibold text-ink">
+                Categoría
+              </label>
+              <select
+                id="category"
+                ref={setFieldRef(3)}
+                value={form.id_categoria ?? ''}
+                onChange={(e) => update('id_categoria', e.target.value || null)}
+                className="input-field"
+              >
+                <option value="">Elegí una categoría</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                  </option>
+                ))}
+              </select>
+            </section>
+
+            {/* PASO 5: Precio */}
+            <section className={stepCls(4)}>
+              <label htmlFor="precio" className="mb-1 block text-center text-lg font-semibold text-ink">
+                Precio
+              </label>
+              <input
+                id="precio"
+                ref={setFieldRef(4)}
+                type="number"
+                min={0}
+                value={form.precio}
+                onChange={(e) => update('precio', e.target.value)}
+                className="input-field"
+                placeholder="Ej: 14900"
+              />
+              <p className="text-xs text-ink-soft">Si no lo cargás, la promo se muestra sin precio.</p>
+            </section>
+
+            {/* PASO 6: Tipo de oferta */}
+            <section className={stepCls(5)}>
+              <label htmlFor="oferta" className="mb-1 block text-center text-lg font-semibold text-ink">
+                Tipo de oferta
+              </label>
+              <select
+                id="oferta"
+                ref={setFieldRef(5)}
+                value={form.oferta_personalizada.trim() ? '' : form.id_oferta ?? ''}
+                disabled={!!form.oferta_personalizada.trim()}
+                onChange={(e) => update('id_oferta', e.target.value || null)}
+                className="input-field"
+              >
+                <option value="">Elegí una oferta estándar</option>
+                {ofertas.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.nombre}
+                  </option>
+                ))}
+              </select>
+              <input
+                value={form.oferta_personalizada}
+                onChange={(e) => update('oferta_personalizada', e.target.value)}
+                className="input-field"
+                placeholder="…o escribí una oferta personalizada (reemplaza la de arriba)"
+              />
+            </section>
+          </div>
+
+          <div className="mt-5 flex items-center gap-3 border-t border-sand-200 pt-4">
+            {step > 0 && (
+              <button
+                type="button"
+                onClick={() => setStep(step - 1)}
+                className="shrink-0 text-sm font-medium text-ink-soft transition-colors hover:text-brand"
+              >
+                ← Anterior
+              </button>
+            )}
+
+            <div className="flex flex-1 items-center justify-center gap-1.5">
+              {Array.from({ length: STEP_COUNT }).map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-label={`Paso ${i + 1}`}
+                  aria-current={i === step ? 'step' : undefined}
+                  disabled={i > step}
+                  onClick={() => i < step && setStep(i)}
+                  className={`h-2 rounded-full p-0 transition-all duration-200 ${
+                    i === step
+                      ? 'w-6 bg-brand'
+                      : i < step
+                        ? 'w-2 cursor-pointer bg-brand/40 hover:bg-brand/60'
+                        : 'w-2 cursor-default bg-sand-300'
+                  }`}
+                />
+              ))}
+            </div>
+
+            {step < STEP_COUNT - 1 ? (
+              <button type="button" onClick={nextStep} className="btn-primary shrink-0">
+                Siguiente →
+              </button>
+            ) : promoId ? (
+              <a href={`/checkout?promo=${promoId}`} className="btn-primary shrink-0">
+                Continuar a publicar →
+              </a>
+            ) : (
+              <button type="button" disabled className="btn-primary shrink-0">
+                Publicar…
+              </button>
             )}
           </div>
-
-          <div>
-            <label htmlFor="category" className="mb-1 block text-sm font-medium">
-              Categoría
-            </label>
-            <select
-              id="category"
-              value={form.id_categoria ?? ''}
-              onChange={(e) => update('id_categoria', e.target.value || null)}
-              className="input-field"
-            >
-              <option value="">Elegí una categoría</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label htmlFor="precio" className="mb-1 block text-sm font-medium">
-              Precio
-            </label>
-            <input
-              id="precio"
-              type="number"
-              min={0}
-              value={form.precio}
-              onChange={(e) => update('precio', e.target.value)}
-              className="input-field"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="oferta" className="mb-1 block text-sm font-medium">
-              Tipo de oferta
-            </label>
-            <select
-              id="oferta"
-              value={form.oferta_personalizada.trim() ? '' : form.id_oferta ?? ''}
-              disabled={!!form.oferta_personalizada.trim()}
-              onChange={(e) => update('id_oferta', e.target.value || null)}
-              className="input-field"
-            >
-              <option value="">Elegí una oferta estándar</option>
-              {ofertas.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.nombre}
-                </option>
-              ))}
-            </select>
-            <input
-              value={form.oferta_personalizada}
-              onChange={(e) => update('oferta_personalizada', e.target.value)}
-              className="input-field mt-2"
-              placeholder="…o escribí una oferta personalizada (reemplaza la de arriba)"
-            />
-          </div>
-
-          <a href="/seller/dashboard" className="btn-secondary mt-2 w-full">
-            Volver a Mis promociones
-          </a>
-          {promoId && (
-            <a href={`/checkout?promo=${promoId}`} className="btn-primary w-full">
-              Continuar a publicar
-            </a>
-          )}
         </div>
       </div>
 
       {/* Derecha: live preview, tal como se ve en la app */}
-      <div>
-        <div className="sticky top-24 mx-auto w-64">
-          <PromoCardReact promo={previewPromo as any} />
+      <div className="flex flex-col">
+        <div className="relative mb-4 flex items-center justify-center">
+          <h2 className="font-display text-xl font-bold">Vista previa</h2>
+        </div>
+        <div className="sticky top-24 flex flex-1 flex-col items-center justify-center rounded-card border border-sand-300 bg-white p-5 shadow-card">
+          <div className="w-64">
+            <PromoCardReact promo={previewPromo as any} />
+          </div>
         </div>
       </div>
+
+      {/* Divisor vertical: gris suave transparente, del header al footer */}
+      <div className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-px -translate-x-1/2 bg-ink-soft/20 lg:block" />
     </div>
   );
 }
