@@ -49,24 +49,31 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
     import('leaflet').then((L) => {
       if (cancelled || !containerRef.current) return;
 
-      // Íconos default de Leaflet servidos desde CDN (evita tener que copiar
-      // los .png al proyecto / lidiar con el bundler).
-      const icon = L.icon({
-        iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-        iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-        shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png',
-        iconSize: [25, 41],
-        iconAnchor: [12, 41],
-        popupAnchor: [0, -38],
+      // Pin propio de la app (mismo estilo que ShopMap), sin íconos ajenos.
+      const appPin = L.divIcon({
+        className: 'app-pin',
+        html: `<svg width="28" height="38" viewBox="0 0 28 38" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 3px 6px rgba(35,31,26,0.35))">
+          <path d="M14 0C6.268 0 0 6.268 0 14c0 10.5 14 24 14 24s14-13.5 14-24C28 6.268 21.732 0 14 0Z" fill="#D6293B"/>
+          <circle cx="14" cy="14" r="5.5" fill="#fff"/>
+        </svg>`,
+        iconSize: [28, 38],
+        iconAnchor: [14, 37],
       });
 
       if (!mapRef.current) {
         const center: [number, number] = pins[0] ? [pins[0].lat, pins[0].lon] : [-34.6037, -58.3816];
-        mapRef.current = L.map(containerRef.current).setView(center, 13);
+        // Mapa lo más limpio posible: sin controles de zoom ni atribución.
+        mapRef.current = L.map(containerRef.current, {
+          zoomControl: false,
+          attributionControl: false,
+        }).setView(center, 13);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '&copy; OpenStreetMap contributors',
           maxZoom: 19,
         }).addTo(mapRef.current);
+
+        const tilePane = containerRef.current.querySelector('.leaflet-tile-pane') as HTMLElement | null;
+        if (tilePane) tilePane.style.filter = 'grayscale(1) contrast(1.05) brightness(1.05)';
       }
 
       const map = mapRef.current;
@@ -102,7 +109,7 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
         };
         popupEl.appendChild(btn);
 
-        const marker = L.marker([pin.lat, pin.lon], { icon }).addTo(map).bindPopup(popupEl);
+        const marker = L.marker([pin.lat, pin.lon], { icon: appPin }).addTo(map).bindPopup(popupEl);
         if (focusSellerId && pin.seller_id === focusSellerId) {
           marker.openPopup();
           map.setView([pin.lat, pin.lon], 15);

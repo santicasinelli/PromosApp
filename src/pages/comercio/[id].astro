@@ -1,11 +1,63 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import PromoCard from '../../components/PromoCard.astro';
-import { publicCacheHeaders } from '../../lib/cache';
+import SmartContact from '../../components/SmartContact.tsx';
+import ContactLogos from '../../components/ContactLogos.astro';
+import ShopMap from '../../components/ShopMap.astro';
 import { mapEmbeddedPromo, type EmbeddedPromoRow } from '../../lib/promos';
+import { publicCacheHeaders } from '../../lib/cache';
 
 const { id } = Astro.params;
 const { supabase } = Astro.locals;
+
+// Vista pública del perfil del comercio: refleja la UI del vendedor
+// (src/pages/seller/comercio.astro) pero SIN acciones de edición. La data
+// (contactos, horarios, mapa) es visible para cualquiera vía RLS.
+const { data: comercio } = await supabase
+  .from('comercio')
+  .select('id, nombre, descripcion, logo_path, online, fecha_creacion, id_direccion, direccion:direccion ( calle, nro, codigo_postal, ciudad:ciudad ( nombre ) )')
+  .eq('id', id)
+  .maybeSingle();
+
+if (!comercio) {
+  return new Response(null, { status: 404 });
+}
+
+const { data: contactos } = await supabase
+  .from('comercio_contacto')
+  .select('tipo, valor')
+  .eq('id_comercio', id);
+
+const { data: horarios } = await supabase
+  .from('comercio_horario')
+  .select('dia, apertura, cierre')
+  .eq('id_comercio', id)
+  .order('dia', { ascending: true });
+
+const dir = (comercio as any)?.direccion;
+const addressLine = dir ? `${dir.calle} ${dir.nro ?? ''}`.trim() : null;
+const cityName = dir?.ciudad?.nombre ?? null;
+
+const direccionId = (comercio as any)?.id_direccion;
+let coords: { lat: number; lon: number } | null = null;
+if (direccionId) {
+  const { data: dirCoords } = await supabase
+    .from('direccion')
+    .select('direccion_coords')
+    .eq('id', direccionId)
+    .maybeSingle();
+  const c = (dirCoords as any)?.direccion_coords;
+  if (c?.lat != null && c?.lon != null) coords = c;
+}
+
+type ContactRow = { tipo: string; valor: string };
+
+type HourRow = { dia: number; apertura: string; cierre: string };
+const groupedHours: Record<number, { apertura: string; cierre: string }[]> = {};
+for (const h of (horarios as HourRow[] | null) ?? []) {
+  if (!groupedHours[h.dia]) groupedHours[h.dia] = [];
+  groupedHours[h.dia].push({ apertura: h.apertura, cierre: h.cierre });
+}
 
 const getLogoUrl = (path: string | null | undefined): string | null => {
   if (!path) return null;
@@ -14,71 +66,121 @@ const getLogoUrl = (path: string | null | undefined): string | null => {
   return data.publicUrl;
 };
 
-const { data: comercio } = await supabase
-  .from('comercio')
-  .select(
-    'id, nombre, descripcion, logo_path, direccion:direccion ( calle, nro, ciudad:ciudad ( nombre ) )',
-  )
-  .eq('id', id)
-  .maybeSingle();
+const isOnline = comercio?.online === true;
 
-if (!comercio) {
-  return new Response(null, { status: 404 });
-}
-
-const direccion = (comercio as any).direccion;
-const addressLine = direccion ? `${direccion.calle} ${direccion.nro ?? ''}`.trim() : null;
-const cityName = direccion?.ciudad?.nombre ?? null;
-
-// "!inner" para poder filtrar por promo_publicacion.estado a través del embed
-// (ver nota equivalente que tenía src/lib/promos.ts contra el esquema viejo).
+// Mismos estados que promosapp_card_base (Home) y que la vista del vendedor:
+// promos PUBLISHED/ACTIVE con publicación ACTIVE/CONFIRMED.
 const { data: promoRows } = await supabase
   .from('promo')
-  .select(
-    `
+  .select(`
     id, nombre, precio,
     comercio:comercio ( id, nombre, direccion:direccion ( ciudad:ciudad ( nombre ) ) ),
     promo_imagen ( path, orden ),
     promo_publicacion!inner ( destacar, publicar_instagram, estado )
-    `,
-  )
-  .eq('id_comercio', comercio.id)
-  .eq('estado', 'ACTIVE')
-  .eq('promo_publicacion.estado', 'ACTIVE')
+  `)
+  .eq('id_comercio', id)
+  .in('estado', ['PUBLISHED', 'ACTIVE'])
+  .in('promo_publicacion.estado', ['ACTIVE', 'CONFIRMED'])
   .order('created_at', { ascending: false });
 
-const promos = (promoRows ?? []).map((row) => mapEmbeddedPromo(row as unknown as EmbeddedPromoRow));
+const promos = (promoRows ?? []).map((row) =>
+  mapEmbeddedPromo(row as unknown as EmbeddedPromoRow)
+);
 
 // Página pública, sin datos de sesión: segura de cachear (clave = /comercio/[id]).
 Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control']);
 ---
 <Layout title={`${comercio.nombre} — PromosApp`}>
-  <main class="flex-1">
-    <div class="relative h-40 w-full bg-sand-300 sm:h-56" />
+  <a href="#contenido" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-card focus:bg-brand focus:px-4 focus:py-2 focus:text-white">
+    Saltar al contenido
+  </a>
 
-    <div class="mx-auto -mt-10 max-w-6xl px-4">
-      <div class="flex items-end gap-4">
-        <div class="h-20 w-20 shrink-0 overflow-hidden rounded-card border-4 border-sand bg-white shadow-card">
-          {comercio.logo_path ? (
-            <img src={getLogoUrl(comercio.logo_path)} alt={comercio.nombre} class="h-full w-full object-cover" />
-          ) : (
-            <div class="grid h-full w-full place-items-center font-display text-2xl text-ink-soft">
-              {comercio.nombre.charAt(0)}
+  <main id="contenido" class="flex-1 pb-16 pt-6">
+
+    <!-- Hero banner -->
+    <div class="mx-auto max-w-4xl px-4 sm:px-6">
+      {coords ? (
+        <div class="isolate h-56 overflow-hidden rounded-2xl sm:h-72" aria-hidden="true">
+          <ShopMap lat={coords.lat} lon={coords.lon} />
+        </div>
+      ) : (
+        <div class="isolate h-56 overflow-hidden rounded-2xl sm:h-72" aria-hidden="true">
+          <div class="h-full w-full bg-gradient-to-br from-brand/5 via-mustard/5 to-moss/5"></div>
+        </div>
+      )}
+
+      <div class="mt-6 flex flex-col items-center gap-5 sm:flex-row sm:items-start sm:gap-6">
+        <!-- Logo -->
+        <div class="relative z-10 -mt-20 shrink-0 sm:-mt-22">
+          <div class="h-28 w-28 overflow-hidden rounded-2xl border-4 border-white bg-white shadow-lg sm:h-32 sm:w-32">
+            {comercio.logo_path ? (
+              <img src={getLogoUrl(comercio.logo_path)} alt={comercio.nombre} class="h-full w-full object-cover" />
+            ) : (
+              <div class="grid h-full w-full place-items-center font-display text-4xl font-bold text-ink-soft/30">
+                {comercio.nombre?.charAt(0) ?? '?'}
+              </div>
+            )}
+          </div>
+          {isOnline && (
+            <div class="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-moss text-xs text-white" title="Solo online">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="h-3.5 w-3.5">
+                <path d="M12 21a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+              </svg>
             </div>
           )}
         </div>
-        <div class="pb-1">
-          <h1 class="font-display text-2xl font-bold">{comercio.nombre}</h1>
-          {addressLine && (
-            <p class="text-sm text-ink-soft">
-              {addressLine}{cityName ? `, ${cityName}` : ''}
-            </p>
+
+        <!-- Info -->
+        <div class="flex-1 text-center sm:text-left">
+          <h1 class="font-display text-3xl font-bold leading-tight text-ink sm:text-4xl">{comercio.nombre ?? 'Sin nombre'}</h1>
+
+          <div class="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+            {isOnline ? (
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-moss/10 px-3 py-1 text-xs font-medium text-moss">
+                <span class="h-1.5 w-1.5 rounded-full bg-moss"></span>
+                Online
+              </span>
+            ) : addressLine ? (
+              <span class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-brand ring-1 ring-brand/30">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-3 w-3 shrink-0 text-brand/70">
+                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+                </svg>
+                {cityName ? `${cityName}, ${addressLine}` : addressLine}
+              </span>
+            ) : null}
+          </div>
+
+          {comercio.descripcion && (
+            <p class="mt-3 max-w-lg text-sm leading-relaxed text-ink-soft">{comercio.descripcion}</p>
+          )}
+
+          {contactos && contactos.length > 0 && (
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+              <ContactLogos contacts={contactos as ContactRow[]} />
+            </div>
           )}
         </div>
       </div>
+    </div>
 
-      <section class="py-6">
-        <h2 class="mb-3 text-lg font-semibold">Promos activas</h2>
+    <!-- Content -->
+    <div class="mx-auto mt-6 max-w-4xl px-4 sm:px-6">
+
+      <!-- Smart Contact -->
+      {Object.keys(groupedHours).length > 0 ? (
+        <SmartContact
+          client:load
+          groupedHours={groupedHours}
+        />
+      ) : null}
+
+      <section class="mt-8" aria-labelledby="promos-activas">
+        <div class="mb-3 flex items-center justify-between gap-3">
+          <h2 id="promos-activas" class="font-display text-lg font-bold text-ink">
+            Promos activas
+          </h2>
+        </div>
+
         {promos.length > 0 ? (
           <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {promos.map((p) => <PromoCard promo={p} />)}
