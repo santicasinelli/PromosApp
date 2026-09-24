@@ -26,7 +26,7 @@ function Row({
       {promos.length > 0 ? (
         <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {promos.map((p) => (
-            <div key={p.id} className="w-64 shrink-0 snap-start">
+            <div key={p.id} className="w-[42vw] shrink-0 snap-start sm:w-64">
               <PromoCardReact promo={p} />
             </div>
           ))}
@@ -44,7 +44,7 @@ function SkeletonRow() {
       <div className="mb-3 h-5 w-40 animate-pulse rounded bg-sand-300" />
       <div className="flex gap-3 overflow-hidden">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-52 w-64 shrink-0 animate-pulse rounded-card bg-sand-200" />
+          <div key={i} className="h-48 w-[42vw] shrink-0 animate-pulse rounded-card bg-sand-200 sm:h-52 sm:w-64" />
         ))}
       </div>
     </section>

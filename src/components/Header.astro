@@ -25,7 +25,7 @@ const { showSearch = false } = Astro.props;
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4 shrink-0">
           <path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/>
         </svg>
-        <span id="city-button-label" class="hidden max-w-[9.5rem] truncate text-left sm:block">Elegí tu ciudad</span>
+        <span id="city-button-label" class="max-w-[9.5rem] truncate text-left">Elegí tu ciudad</span>
       </button>
 
       {showSearch && (
@@ -54,12 +54,13 @@ const { showSearch = false } = Astro.props;
 
       <!-- Hamburger menu -->
       <div class="relative ml-auto flex items-center gap-1">
-        <!-- Búsqueda móvil: círculo blanco con lupa que se expande en una barra -->
-        <div
-          id="mobile-search"
-          class="search-container sm:hidden"
-          data-mobile-search
-        >
+        <!-- Búsqueda móvil: círculo blanco con lupa que se expande en una barra (solo home y mapa) -->
+        {showSearch && (
+          <div
+            id="mobile-search"
+            class="search-container sm:hidden"
+            data-mobile-search
+          >
           <form class="search-bar" role="search" action="/buscar" method="get">
             <input
               id="mobile-search-input"
@@ -91,7 +92,8 @@ const { showSearch = false } = Astro.props;
               </span>
             </button>
           </form>
-        </div>
+          </div>
+        )}
         <button
           id="menu-toggle"
           type="button"
@@ -311,6 +313,35 @@ const { showSearch = false } = Astro.props;
   .search-input::placeholder {
     color: #999;
     opacity: 1;
+  }
+
+  /* Quita la decoración nativa de input[type=search] (botón ✕ azulado de WebKit) */
+  .search-input::-webkit-search-cancel-button,
+  .search-input::-webkit-search-decoration,
+  .search-input::-webkit-search-results-button,
+  .search-input::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
+
+  .search-input {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  #search-bar input[type='search']::-webkit-search-cancel-button,
+  #search-bar input[type='search']::-webkit-search-decoration,
+  #search-bar input[type='search']::-webkit-search-results-button,
+  #search-bar input[type='search']::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
+
+  #search-bar input[type='search'] {
+    -webkit-appearance: none;
+    appearance: none;
   }
 
   .search-container.is-open .search-input {
