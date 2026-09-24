@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
+import type { CategoryData } from '../lib/promos';
 
 interface Pin {
   promo_id: string;
@@ -9,10 +10,26 @@ interface Pin {
   business_name: string;
   lat: number;
   lon: number;
+  categoria?: string | null;
 }
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
+
+// Mismo normalizador que promosapp_normalize (minúscula, sin acentos, ñ->n,
+// ç->c) para comparar el nombre de la categoría con el campo `categoria` de
+// los pins que devuelve map_promos.
+function norm(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[áàäâã]/g, 'a')
+    .replace(/[éèëê]/g, 'e')
+    .replace(/[íìïî]/g, 'i')
+    .replace(/[óòöôõ]/g, 'o')
+    .replace(/[úùüû]/g, 'u')
+    .replace(/ñ/g, 'n')
+    .replace(/ç/g, 'c');
+}
 
 /**
  * MapScreen (flujo 5): accesible desde la Home o desde "Ver en mapa" de una
@@ -20,11 +37,25 @@ const fmt = (n: number) =>
  * "Ver más" que abre el Drawer de PromoView (mismo evento que usan las
  * PromoCard de la Home).
  */
-export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
+export default function MapView({ focusSellerId, categories = [] }: { focusSellerId?: string; categories?: CategoryData[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const [pins, setPins] = useState<Pin[]>([]);
   const [loading, setLoading] = useState(true);
+  const [selectedCat, setSelectedCat] = useState<string | null>(null);
+
+  // Filtrar por categoría (una por vez). `null` = mostrar todas.
+  const effectivePins = useMemo(() => {
+    if (!selectedCat) return pins;
+    const catName = categories.find((c) => c.id === selectedCat)?.nombre ?? '';
+    const normCat = norm(catName);
+    return pins.filter((p) => (p.categoria ?? '') === normCat);
+  }, [pins, selectedCat, categories]);
+
+  const chipCls = (id: string | null) =>
+    `flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+      selectedCat === id ? 'bg-brand text-white shadow-sm' : 'bg-white text-ink-soft hover:bg-sand-200'
+    }`;
 
   // 1) Cargar pines de la ciudad actual
   useEffect(() => {
@@ -49,19 +80,38 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
     import('leaflet').then((L) => {
       if (cancelled || !containerRef.current) return;
 
-      // Pin propio de la app (mismo estilo que ShopMap), sin íconos ajenos.
-      const appPin = L.divIcon({
-        className: 'app-pin',
-        html: `<svg width="28" height="38" viewBox="0 0 28 38" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 3px 6px rgba(35,31,26,0.35))">
-          <path d="M14 0C6.268 0 0 6.268 0 14c0 10.5 14 24 14 24s14-13.5 14-24C28 6.268 21.732 0 14 0Z" fill="#D6293B"/>
-          <circle cx="14" cy="14" r="5.5" fill="#fff"/>
-        </svg>`,
-        iconSize: [28, 38],
-        iconAnchor: [14, 37],
-      });
+      // Pin de la app con el ícono real de la categoría (mismo webp que usa la
+      // Home), sin los íconos default de Leaflet. El tamaño escala con el zoom:
+      // más chico al alejar, más grande al acercar.
+      const pinSize = (zoom: number) => {
+        const factor = Math.min(1.6, Math.max(0.6, Math.pow(1.13, zoom - 13)));
+        return Math.round(34 * factor);
+      };
+
+      const buildPin = (categoria: string | null | undefined, size: number) => {
+        const cat = categories.find((c) => norm(c.nombre) === (categoria ?? ''));
+        const img = cat?.image_url ?? null;
+        const imgSize = Math.round(size * 0.82);
+        const inner = img
+          ? `<img src="${img}" alt="" style="width:${imgSize}px;height:${imgSize}px;object-fit:contain;display:block;" />`
+          : `<span style="font-size:${Math.round(size * 0.44)}px;font-weight:700;color:#D6293B;">${(categoria ?? '?').charAt(0).toUpperCase()}</span>`;
+        const tail = Math.round(size * 0.24);
+        const total = size + tail;
+        const tW = Math.round(size * 0.18);
+        return L.divIcon({
+          className: 'app-pin',
+          html: `<div style="position:relative;width:${size}px;height:${total}px;">
+            <div style="width:${size}px;height:${size}px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 2px 6px rgba(35,31,26,0.35);border:2px solid #fff;overflow:hidden;">${inner}</div>
+            <div style="position:absolute;left:50%;top:${size - 2}px;transform:translateX(-50%);width:0;height:0;border-left:${tW}px solid transparent;border-right:${tW}px solid transparent;border-top:${tail}px solid #D6293B;"></div>
+          </div>`,
+          iconSize: [size, total],
+          iconAnchor: [size / 2, total],
+          popupAnchor: [0, -total],
+        });
+      };
 
       if (!mapRef.current) {
-        const center: [number, number] = pins[0] ? [pins[0].lat, pins[0].lon] : [-34.6037, -58.3816];
+        const center: [number, number] = effectivePins[0] ? [effectivePins[0].lat, effectivePins[0].lon] : [-34.6037, -58.3816];
         // Mapa lo más limpio posible: sin controles de zoom ni atribución.
         mapRef.current = L.map(containerRef.current, {
           zoomControl: false,
@@ -80,8 +130,9 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
       map.eachLayer((layer: any) => {
         if (layer instanceof L.Marker) map.removeLayer(layer);
       });
+      const markers: any[] = [];
 
-      pins.forEach((pin) => {
+      effectivePins.forEach((pin) => {
         const popupEl = document.createElement('div');
         popupEl.innerHTML = `
           <p style="font-weight:600;margin:0 0 2px">${pin.business_name}</p>
@@ -109,18 +160,28 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
         };
         popupEl.appendChild(btn);
 
-        const marker = L.marker([pin.lat, pin.lon], { icon: appPin }).addTo(map).bindPopup(popupEl);
+        const marker = L.marker([pin.lat, pin.lon], { icon: buildPin(pin.categoria, pinSize(map.getZoom())) })
+          .addTo(map)
+          .bindPopup(popupEl);
+        (marker as any).categoria = pin.categoria;
+        markers.push(marker);
         if (focusSellerId && pin.seller_id === focusSellerId) {
           marker.openPopup();
           map.setView([pin.lat, pin.lon], 15);
         }
+      });
+
+      // Redimensionar los pines según el zoom actual.
+      map.on('zoomend', () => {
+        const z = map.getZoom();
+        markers.forEach((m) => m.setIcon(buildPin(m.categoria, pinSize(z))));
       });
     });
 
     return () => {
       cancelled = true;
     };
-  }, [pins, loading, focusSellerId]);
+  }, [effectivePins, loading, focusSellerId]);
 
   useEffect(() => {
     return () => {
@@ -130,16 +191,56 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
   }, []);
 
   if (loading) {
-    return <div className="grid h-full place-items-center text-ink-soft">Cargando mapa…</div>;
-  }
-
-  if (pins.length === 0) {
     return (
-      <div className="grid h-full place-items-center px-4 text-center text-ink-soft">
-        No hay promociones activas con ubicación en tu ciudad todavía.
-      </div>
+      <>
+        {categories.length > 0 && (
+          <div className="pointer-events-none absolute inset-x-0 top-3 z-[1000] flex justify-center px-3">
+            <div className="pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full bg-white/95 p-1.5 shadow-card backdrop-blur-sm">
+              <span className="px-2 text-xs font-semibold text-ink-soft">Categorías</span>
+            </div>
+          </div>
+        )}
+        <div className="grid h-full place-items-center text-ink-soft">Cargando mapa…</div>
+      </>
     );
   }
 
-  return <div ref={containerRef} className="h-full w-full" />;
+  return (
+    <>
+      {/* Filtro por categoría, flotando sobre el mapa */}
+      {categories.length > 0 && (
+        <div className="pointer-events-none absolute inset-x-0 top-3 z-[1000] flex justify-center px-3">
+          <div className="pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full bg-white/95 p-1.5 shadow-card backdrop-blur-sm [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <button type="button" onClick={() => setSelectedCat(null)} className={chipCls(null)}>
+              Todas
+            </button>
+            {categories.map((c) => (
+              <button key={c.id} type="button" onClick={() => setSelectedCat(c.id)} className={chipCls(c.id)}>
+                {c.image_url && (
+                  <img src={c.image_url} alt="" className="h-5 w-5 shrink-0 rounded-full object-cover" loading="lazy" />
+                )}
+                <span>{c.nombre}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {loading ? null : effectivePins.length === 0 ? (
+        selectedCat ? (
+          <div className="pointer-events-none absolute inset-x-0 top-24 z-[1000] flex justify-center px-3">
+            <p className="rounded-full bg-ink/80 px-4 py-1.5 text-sm font-medium text-white">
+              No hay promos de esa categoría en tu ciudad.
+            </p>
+          </div>
+        ) : (
+          <div className="grid h-full place-items-center px-4 text-center text-ink-soft">
+            No hay promociones activas con ubicación en tu ciudad todavía.
+          </div>
+        )
+      ) : null}
+
+      <div ref={containerRef} className="h-full w-full" />
+    </>
+  );
 }

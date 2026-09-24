@@ -11,7 +11,7 @@ const { showSearch = false } = Astro.props;
 ---
 <header class="sticky top-0 z-30 text-white">
   <div class="bg-brand relative z-10">
-    <div class="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:gap-6">
+    <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:gap-6">
       <a href="/" class="shrink-0">
         <img src="/logo.webp" alt="Promos" class="block h-10 w-[4.44rem] object-contain sm:h-12 sm:w-[5.31rem]" />
       </a>
@@ -25,11 +25,11 @@ const { showSearch = false } = Astro.props;
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4 shrink-0">
           <path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/>
         </svg>
-        <span id="city-button-label" class="w-[9.5rem] truncate text-left">Elegí tu ciudad</span>
+        <span id="city-button-label" class="hidden max-w-[9.5rem] truncate text-left sm:block">Elegí tu ciudad</span>
       </button>
 
       {showSearch && (
-        <form id="search-bar" action="/buscar" method="get" role="search" transition:name="search-bar" class="mx-auto w-full min-w-0 max-w-md flex-1">
+        <form id="search-bar" action="/buscar" method="get" role="search" transition:name="search-bar" class="hidden sm:mx-auto sm:block sm:w-full sm:min-w-0 sm:max-w-md sm:flex-1">
           <div class="relative">
             <input
               type="search"
@@ -53,7 +53,45 @@ const { showSearch = false } = Astro.props;
       )}
 
       <!-- Hamburger menu -->
-      <div class="relative ml-auto">
+      <div class="relative ml-auto flex items-center gap-1">
+        <!-- Búsqueda móvil: círculo blanco con lupa que se expande en una barra -->
+        <div
+          id="mobile-search"
+          class="search-container sm:hidden"
+          data-mobile-search
+        >
+          <form class="search-bar" role="search" action="/buscar" method="get">
+            <input
+              id="mobile-search-input"
+              class="search-input"
+              type="search"
+              name="q"
+              placeholder="Buscar promociones…"
+              aria-label="Buscar promociones"
+              autocomplete="off"
+            />
+            <button
+              id="mobile-search-circle"
+              class="search-button"
+              type="button"
+              aria-label="Abrir búsqueda"
+              aria-expanded="false"
+            >
+              <span class="icon icon-search" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <circle cx="11" cy="11" r="7"/>
+                  <path d="M16.5 16.5L21 21"/>
+                </svg>
+              </span>
+              <span class="icon icon-close" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path d="M6 6L18 18"/>
+                  <path d="M18 6L6 18"/>
+                </svg>
+              </span>
+            </button>
+          </form>
+        </div>
         <button
           id="menu-toggle"
           type="button"
@@ -161,6 +199,35 @@ const { showSearch = false } = Astro.props;
       }
     });
 
+    // --- Búsqueda móvil expandible ---
+    const searchContainer = document.getElementById('mobile-search');
+    const searchButton = searchContainer?.querySelector<HTMLButtonElement>('.search-button');
+    const searchInput = searchContainer?.querySelector<HTMLInputElement>('.search-input');
+
+    if (searchContainer && searchButton && searchInput) {
+      searchButton.addEventListener('click', () => {
+        const isOpen = searchContainer.classList.toggle('is-open');
+        searchButton.setAttribute('aria-expanded', String(isOpen));
+        searchButton.setAttribute('aria-label', isOpen ? 'Cerrar búsqueda' : 'Abrir búsqueda');
+        if (isOpen) {
+          setTimeout(() => searchInput.focus(), 280);
+        } else {
+          searchInput.value = '';
+          searchInput.blur();
+        }
+      });
+
+      searchInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          searchContainer.classList.remove('is-open');
+          searchButton.setAttribute('aria-expanded', 'false');
+          searchButton.setAttribute('aria-label', 'Abrir búsqueda');
+          searchInput.value = '';
+          searchButton.focus();
+        }
+      });
+    }
+
     // Mostrar link de comercio si el usuario es vendedor
     if (menuSellerLink) {
       fetch('/api/user-type', { headers: { Accept: 'application/json' } })
@@ -172,3 +239,181 @@ const { showSearch = false } = Astro.props;
     }
   });
 </script>
+
+<style>
+  /* Búsqueda móvil: círculo blanco con lupa que se expande en una barra */
+  .search-container {
+    --search-height: 40px;
+    --button-size: 40px;
+    --closed-width: 40px;
+    --open-width: calc(100vw - 3.75rem);
+
+    position: absolute;
+    right: 100%;
+    top: 50%;
+    margin-right: 4px;
+    transform: translateY(-50%);
+    z-index: 30;
+  }
+
+  .search-bar {
+    position: relative;
+    display: flex;
+    align-items: center;
+
+    width: var(--closed-width);
+    height: var(--search-height);
+
+    background: #fff;
+    border-radius: 999px;
+
+    overflow: hidden;
+
+    transition:
+      width 650ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 350ms ease,
+      box-shadow 350ms ease;
+  }
+
+  /* Estado abierto */
+  .search-container.is-open .search-bar {
+    width: var(--open-width);
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.08), 0 3px 10px rgba(0, 0, 0, 0.05);
+  }
+
+  .search-input {
+    position: absolute;
+    left: 22px;
+    right: calc(var(--button-size) + 14px);
+
+    width: auto;
+    height: 100%;
+
+    border: 0;
+    outline: 0;
+    background: transparent;
+
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 400;
+    color: var(--ink, #231f1a);
+
+    opacity: 0;
+    transform: translateX(-12px);
+
+    pointer-events: none;
+
+    transition:
+      opacity 300ms ease 100ms,
+      transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .search-input::placeholder {
+    color: #999;
+    opacity: 1;
+  }
+
+  .search-container.is-open .search-input {
+    opacity: 1;
+    transform: translateX(0);
+    pointer-events: auto;
+  }
+
+  .search-button {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+
+    width: calc(var(--button-size) - 4px);
+    height: calc(var(--button-size) - 4px);
+
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+
+    background: #fff;
+    color: #d6293b;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    cursor: pointer;
+
+    z-index: 2;
+
+    transition:
+      transform 450ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 350ms ease;
+  }
+
+  .search-button:hover {
+    transform: scale(1.035);
+  }
+
+  .search-button:active {
+    transform: scale(0.95);
+  }
+
+  .icon {
+    position: absolute;
+
+    width: 20px;
+    height: 20px;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    transition:
+      opacity 280ms ease,
+      transform 450ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .icon svg {
+    width: 100%;
+    height: 100%;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* Lupa */
+  .icon-search {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+
+  /* X */
+  .icon-close {
+    opacity: 0;
+    transform: rotate(-45deg) scale(0.7);
+  }
+
+  /* Animación al abrir */
+  .search-container.is-open .icon-search {
+    opacity: 0;
+    transform: rotate(45deg) scale(0.7);
+  }
+
+  .search-container.is-open .icon-close {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+
+  .search-button:focus-visible {
+    outline: 3px solid rgba(214, 41, 59, 0.35);
+    outline-offset: 4px;
+  }
+
+  /* Accesibilidad */
+  @media (prefers-reduced-motion: reduce) {
+    .search-bar,
+    .search-input,
+    .search-button,
+    .icon {
+      transition: none !important;
+    }
+  }
+</style>
