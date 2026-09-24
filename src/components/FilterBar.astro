@@ -15,14 +15,14 @@ function iconUrl(name: string) {
   return `${SUPABASE_URL}/storage/v1/object/public/filtros/${name}`;
 }
 ---
-<div class="border-b border-sand-300 bg-white">
-  <div class="mx-auto flex max-w-6xl items-center gap-2 overflow-x-auto px-4 py-2.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+<div class="bg-white">
+  <div class="mx-auto flex max-w-6xl items-center gap-2 overflow-x-auto px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
     {quickFilters.map((f) => (
       <button
         type="button"
-        class="flex shrink-0 items-center gap-2 rounded-full bg-sand-200 px-3.5 py-1.5 text-sm text-ink-soft transition-colors hover:bg-sand-300"
+        class="flex shrink-0 items-center gap-2.5 rounded-full bg-sand-200 px-4 py-2 text-sm font-medium text-ink-soft transition-colors hover:bg-sand-300"
       >
-        <img src={iconUrl(f.icon)} alt="" width={16} height={16} loading="lazy" class="h-4 w-4 object-contain" />
+        <img src={iconUrl(f.icon)} alt="" width={28} height={28} loading="lazy" class="h-7 w-7 object-contain" />
         {f.label}
       </button>
     ))}

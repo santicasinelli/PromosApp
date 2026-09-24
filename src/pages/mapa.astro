@@ -6,7 +6,7 @@ const focusSellerId = Astro.url.searchParams.get('seller') ?? undefined;
 ---
 <Layout title="Mapa de promociones — PromosApp" hideFooter>
   <main class="relative flex-1">
-    <div class="absolute inset-0">
+    <div class="absolute inset-0 isolate">
       <MapView client:only="react" focusSellerId={focusSellerId} />
     </div>
   </main>

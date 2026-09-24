@@ -58,7 +58,7 @@ export default function PromoDrawer() {
           </div>
 
           {discountPct && (
-            <span className="absolute right-3.5 top-3.5 rounded-md bg-mustard px-3 py-1.5 text-base font-extrabold italic text-ink shadow-sm">
+            <span className="absolute bottom-3 left-3.5 rounded-md bg-mustard px-3 py-1.5 text-base font-extrabold italic text-ink shadow-sm">
               -{discountPct}%
             </span>
           )}
@@ -66,7 +66,7 @@ export default function PromoDrawer() {
           <button
             onClick={() => setPromo(null)}
             aria-label="Cerrar"
-            className="absolute right-3 bottom-3 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-ink shadow-card backdrop-blur-sm transition-colors hover:bg-white"
+            className="absolute right-3 top-3 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-ink shadow-card backdrop-blur-sm transition-colors hover:bg-white"
           >
             ✕
           </button>
