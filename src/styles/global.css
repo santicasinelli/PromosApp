@@ -6,7 +6,7 @@
 
 @layer base {
   html {
-    @apply bg-brand text-ink font-body scroll-smooth;
+    @apply bg-white text-ink font-body scroll-smooth;
     scrollbar-width: none;
     -ms-overflow-style: none;
   }
