@@ -9,7 +9,7 @@ const { showSearch = false } = Astro.props;
 // dentro de la ventana de caché). Siempre arranca con el texto default y
 // el script de abajo lo corrige en el cliente con el dato real.
 ---
-<header class="sticky top-0 z-30 text-white">
+<header class="sticky top-0 z-30 text-white mobile-gap-fix">
   <div class="bg-brand relative z-10">
     <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-4 sm:gap-6 sm:py-3">
       <a href="/" class="shrink-0">
@@ -243,6 +243,24 @@ const { showSearch = false } = Astro.props;
 </script>
 
 <style>
+  /* ----- Fix franja blanca arriba del header -----
+     En Chrome-iPhone/iOS, al scrollear rápido el toolbar del navegador
+     colapsa y el header sticky se "despega" unos px de arriba, dejando ver
+     el fondo blanco del documento. Pintamos una franja del color de marca
+     con un pseudo-elemento fijo unos px por encima del viewport: durante
+     ese lag la franja se ve roja en vez de blanca. */
+  .mobile-gap-fix::before {
+    content: '';
+    position: fixed;
+    top: -240px;
+    left: 0;
+    right: 0;
+    height: 240px;
+    background-color: #d6293b;
+    z-index: -1;
+    pointer-events: none;
+  }
+
   /* Búsqueda móvil: círculo blanco con lupa que se expande en una barra */
   .search-container {
     --search-height: 40px;

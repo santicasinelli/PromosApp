@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import FilterBar from '../components/FilterBar.astro';
 import CategoryPills from '../components/CategoryPills.astro';
+import BannerSlider from '../components/BannerSlider.astro';
 import HomeSections from '../components/HomeSections.tsx';
 import FavoritesSection from '../components/FavoritesSection.tsx';
 import { getCategories } from '../lib/promos';
@@ -24,6 +25,9 @@ const cityHint = Astro.cookies.get('promosapp_city')?.value ?? null;
 
   <main class="flex-1">
     <CategoryPills categories={categories} />
+    <div class="pt-2">
+      <BannerSlider />
+    </div>
     <FavoritesSection client:load />
     <HomeSections client:load />
   </main>
