@@ -5,8 +5,9 @@ const fmt = (n: number) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
 
 const formatDistance = (m: number) => {
-  if (m < 1000) return `${m} m`;
-  return `${(m / 1000).toFixed(1)} km`;
+  const rounded = Math.round(m);
+  if (rounded < 1000) return `${rounded} m`;
+  return `${(rounded / 1000).toFixed(1)} km`;
 };
 
 /**
