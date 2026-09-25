@@ -15,9 +15,14 @@ const formatDistance = (m: number) => {
  */
 export default function PromoDrawer() {
   const [promo, setPromo] = useState<PromoCardData | null>(null);
+  const [fromMap, setFromMap] = useState(false);
 
   useEffect(() => {
-    const handler = (e: Event) => setPromo((e as CustomEvent<PromoCardData>).detail);
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<PromoCardData & { fromMap?: boolean }>).detail;
+      setPromo(detail);
+      setFromMap(Boolean(detail.fromMap));
+    };
     window.addEventListener('promosapp:open-promo', handler);
     return () => window.removeEventListener('promosapp:open-promo', handler);
   }, []);
@@ -104,9 +109,11 @@ export default function PromoDrawer() {
           )}
 
           <div className="mt-auto flex flex-col gap-2 pt-4">
-            <a href={`/mapa?seller=${promo.seller.id}`} className="btn-secondary w-full">
-              Ver en mapa
-            </a>
+            {!fromMap && (
+              <a href={`/mapa?seller=${promo.seller.id}`} className="btn-secondary w-full border-brand text-brand hover:bg-brand/5">
+                Ver en mapa
+              </a>
+            )}
             <a href={`/comercio/${promo.seller.id}`} className="btn-primary w-full">
               Ver perfil del comercio
             </a>

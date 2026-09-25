@@ -117,20 +117,9 @@ function calculateStatus(
   return { kind: 'closed', label: 'Cerrado', detail: '', color: 'text-red-600', dotColor: 'bg-red-500' };
 }
 
-function getTodayHours(groupedHours: Record<number, HourSlot[]>, dayIdx: number): string | null {
-  const dayNum = dayIdx + 1;
-  const slots = groupedHours[dayNum];
-  if (!slots || slots.length === 0) return null;
-  return slots.map(s => `${stripSeconds(s.apertura)}–${stripSeconds(s.cierre)}`).join(' / ');
-}
-
 function getDayLabel(dayNum: number): string {
   const labels: Record<number, string> = { 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb', 7: 'Dom' };
   return labels[dayNum] ?? '';
-}
-
-function formatHoursForDay(slots: HourSlot[]): string {
-  return slots.map(s => `${stripSeconds(s.apertura)}–${stripSeconds(s.cierre)}`).join(' / ');
 }
 
 export default function SmartContact({
@@ -147,12 +136,11 @@ export default function SmartContact({
   const dayIdx = useMemo(() => getTodayIndex(), []);
   const nowMin = useMemo(() => getNowMinutes(), [tick]);
   const status = useMemo(() => calculateStatus(groupedHours, dayIdx, nowMin), [groupedHours, dayIdx, nowMin]);
-  const todayHours = useMemo(() => getTodayHours(groupedHours, dayIdx), [groupedHours, dayIdx]);
 
   const hasHours = Object.keys(groupedHours).length > 0;
 
   return (
-    <div className="rounded-xl border border-sand-200 bg-white p-4">
+    <div className="rounded-xl border border-sand-300 bg-white p-4 shadow-sm">
       {/* Status row with chevron */}
       <button
         type="button"
@@ -171,11 +159,6 @@ export default function SmartContact({
             <span className="ml-1.5 text-xs text-ink-soft">{status.detail}</span>
           )}
         </div>
-        {todayHours && (
-          <span className="shrink-0 text-xs text-ink-soft">
-            {todayHours}
-          </span>
-        )}
         {hasHours && (
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -204,13 +187,21 @@ export default function SmartContact({
               {[1, 2, 3, 4, 5, 6, 7].map((dayNum) => {
                 const slots = groupedHours[dayNum];
                 const isToday = dayNum === dayIdx + 1;
+                const slot1 = slots?.[0];
+                const slot2 = slots?.[1];
+                const hoursClass = isToday ? 'font-medium text-brand' : 'text-ink-soft';
                 return (
                   <div
                     key={dayNum}
-                    className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs ${isToday ? 'bg-brand/5 font-medium text-brand' : 'text-ink-soft'}`}
+                    className={`grid grid-cols-[2.75rem_1fr_1fr] items-center gap-x-2 rounded-lg px-2.5 py-1.5 text-xs ${isToday ? 'bg-brand/5 font-medium text-brand' : 'text-ink-soft'}`}
                   >
                     <span className={isToday ? 'font-semibold' : ''}>{getDayLabel(dayNum)}</span>
-                    <span>{slots ? formatHoursForDay(slots) : '—'}</span>
+                    <span className={`${hoursClass} text-right tabular-nums`}>
+                      {slot1 ? `${stripSeconds(slot1.apertura)}–${stripSeconds(slot1.cierre)}` : '—'}
+                    </span>
+                    <span className={`${hoursClass} text-right tabular-nums`}>
+                      {slot2 ? `${stripSeconds(slot2.apertura)}–${stripSeconds(slot2.cierre)}` : '—'}
+                    </span>
                   </div>
                 );
               })}

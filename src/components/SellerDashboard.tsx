@@ -167,7 +167,7 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           {visible.map((p) => (
-            <div key={p.id} className="flex gap-3 rounded-card bg-white p-3 shadow-card">
+            <div key={p.id} className="flex gap-3 rounded-card border border-sand-300 bg-white p-3 shadow-card">
               <div className="h-20 w-20 shrink-0 overflow-hidden rounded-card bg-sand-200">
                 {p.image_url && <img src={p.image_url} alt="" className="h-full w-full object-cover" />}
               </div>
@@ -176,7 +176,7 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
                 {p.precio != null && <p className="font-display font-bold text-brand">{fmt(p.precio)}</p>}
                 {p.estado === 'PUBLISHED' && (
                   <>
-                    <span className="inline-block mt-0.5 rounded-full bg-brand-light/50 px-2 py-0.5 text-xs font-medium text-brand-dark">
+                    <span className="inline-block mt-0.5 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
                       Publicada
                     </span>
                     {p.fechas && p.fechas.length > 0 && (
@@ -205,12 +205,12 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
                   )}
                   {p.estado === 'PUBLISHED' && (
                     <a href={`/seller/promo/${p.id}`} className="font-medium text-brand hover:underline">
-                      Ver detalle
+                      Editar
                     </a>
                   )}
                   {p.estado === 'ACTIVE' && (
                     <a href={`/seller/promo/${p.id}`} className="font-medium text-brand hover:underline">
-                      Ver detalle
+                      Editar
                     </a>
                   )}
                 </div>

@@ -3,7 +3,6 @@ import Layout from '../../layouts/Layout.astro';
 import { getOwnSeller } from '../../lib/sellerAuth';
 import SmartContact from '../../components/SmartContact.tsx';
 import ContactLogos from '../../components/ContactLogos.astro';
-import ShopMap from '../../components/ShopMap.astro';
 import { mapEmbeddedPromo, type EmbeddedPromoRow } from '../../lib/promos';
 
 const { user, supabase } = Astro.locals;
@@ -26,7 +25,7 @@ const { data: contactos } = await supabase
 
 const { data: horarios } = await supabase
   .from('comercio_horario')
-  .select('dia, apertura, cierre')
+  .select('dia, apertura, cierre, apertura_2, cierre_2')
   .eq('id_comercio', seller.id)
   .order('dia', { ascending: true });
 
@@ -35,25 +34,16 @@ const addressLine = dir ? `${dir.calle} ${dir.nro ?? ''}`.trim() : null;
 const cityName = dir?.ciudad?.nombre ?? null;
 const postalCode = dir?.codigo_postal ?? null;
 
-const direccionId = (comercio as any)?.id_direccion;
-let coords: { lat: number; lon: number } | null = null;
-if (direccionId) {
-  const { data: dirCoords } = await supabase
-    .from('direccion')
-    .select('direccion_coords')
-    .eq('id', direccionId)
-    .maybeSingle();
-  const c = (dirCoords as any)?.direccion_coords;
-  if (c?.lat != null && c?.lon != null) coords = c;
-}
-
 type ContactRow = { tipo: string; valor: string };
 
-type HourRow = { dia: number; apertura: string; cierre: string };
+type HourRow = { dia: number; apertura: string; cierre: string; apertura_2?: string | null; cierre_2?: string | null };
 const groupedHours: Record<number, { apertura: string; cierre: string }[]> = {};
 for (const h of (horarios as HourRow[] | null) ?? []) {
   if (!groupedHours[h.dia]) groupedHours[h.dia] = [];
   groupedHours[h.dia].push({ apertura: h.apertura, cierre: h.cierre });
+  if (h.apertura_2 && h.cierre_2) {
+    groupedHours[h.dia].push({ apertura: h.apertura_2, cierre: h.cierre_2 });
+  }
 }
 
 const getLogoUrl = (path: string | null | undefined): string | null => {
@@ -96,19 +86,9 @@ const fmtPrice = (n: number | null) =>
 
     <!-- Hero banner -->
     <div class="mx-auto max-w-4xl px-4 sm:px-6">
-      {coords ? (
-        <div class="isolate h-56 overflow-hidden rounded-2xl sm:h-72" aria-hidden="true">
-          <ShopMap lat={coords.lat} lon={coords.lon} />
-        </div>
-      ) : (
-        <div class="isolate h-56 overflow-hidden rounded-2xl sm:h-72" aria-hidden="true">
-          <div class="h-full w-full bg-gradient-to-br from-brand/5 via-mustard/5 to-moss/5"></div>
-        </div>
-      )}
-
       <div class="mt-6 flex flex-col items-center gap-5 sm:flex-row sm:items-start sm:gap-6">
         <!-- Logo -->
-        <div class="relative z-10 -mt-20 shrink-0 sm:-mt-22">
+        <div class="relative z-10 shrink-0">
           <div class="h-28 w-28 overflow-hidden rounded-2xl border-4 border-white bg-white shadow-lg sm:h-32 sm:w-32">
             {comercio?.logo_path ? (
               <img src={getLogoUrl(comercio.logo_path)} alt={comercio.nombre} class="h-full w-full object-cover" />
@@ -129,14 +109,14 @@ const fmtPrice = (n: number | null) =>
 
         <!-- Info -->
         <div class="flex-1 text-center sm:text-left">
-          <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:justify-between">
-            <h1 class="font-display text-3xl font-bold leading-tight text-ink sm:text-4xl">{comercio?.nombre ?? 'Sin nombre'}</h1>
-            <a href="/seller/onboarding" class="btn-secondary touch-manipulation px-3 py-1.5 text-sm" aria-label="Editar información del comercio">
+          <div class="relative flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:justify-between">
+            <h1 class="px-14 font-display text-3xl font-bold leading-tight text-ink sm:px-0 sm:text-4xl">{comercio?.nombre ?? 'Sin nombre'}</h1>
+            <a href="/seller/onboarding" class="btn-secondary touch-manipulation absolute right-0 top-1/2 -translate-y-1/2 rounded-full p-2.5 sm:static sm:translate-y-0 sm:rounded-lg sm:px-3 sm:py-1.5" aria-label="Editar información del comercio">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true">
                 <path d="M12 20h9" />
                 <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
               </svg>
-              Editar
+              <span class="hidden sm:inline">Editar</span>
             </a>
           </div>
 
@@ -226,7 +206,7 @@ const fmtPrice = (n: number | null) =>
                         <span class="text-xs text-ink-soft/60">Sin precio</span>
                       )}
                       <span class="text-xs font-medium text-ink-soft transition-colors group-hover:text-brand">
-                        Ver detalle
+                        Editar
                       </span>
                     </div>
                   </div>

@@ -54,6 +54,7 @@ export default function PromoEditor({
   const [ready, setReady] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [published, setPublished] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dirtyRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -105,6 +106,7 @@ export default function PromoEditor({
         const res = await fetch(`/api/seller/promos/${initialId}`);
         const data = await res.json();
         if (data.promo) {
+          setPublished(data.promo.estado === 'PUBLISHED' || data.promo.estado === 'ACTIVE');
           setForm({
             nombre: data.promo.nombre ?? '',
             descripcion: data.promo.descripcion ?? '',
@@ -446,7 +448,7 @@ export default function PromoEditor({
               </button>
             ) : promoId ? (
               <a href={`/checkout?promo=${promoId}`} className="btn-primary shrink-0">
-                Continuar a publicar →
+                {published ? 'Aplicar cambios' : 'Continuar a publicar →'}
               </a>
             ) : (
               <button type="button" disabled className="btn-primary shrink-0">

@@ -310,6 +310,12 @@ Representa los horarios semanales.
 | `dia` | `int2` | 1–7 | Día de la semana |
 | `apertura` | `time` | NOT NULL | Hora de apertura |
 | `cierre` | `time` | NOT NULL | Hora de cierre |
+| `apertura_2` | `time` | NULL | Hora de apertura del 2º turno (si se cierra y reabre) |
+| `cierre_2` | `time` | NULL | Hora de cierre del 2º turno |
+
+- `apertura_2` y `cierre_2` son ambas `NULL` o ambas NOT NULL (constraint).
+- En cada turno la apertura es anterior al cierre: `apertura < cierre` y (si existe) `apertura_2 < cierre_2`.
+- El 2º turno debe abrir después del cierre del 1º: `cierre < apertura_2`.
 
 Valores de `dia`:
 

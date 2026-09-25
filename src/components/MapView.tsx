@@ -153,6 +153,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
                 original_price: null,
                 promo_price: pin.promo_price,
                 is_gold: false,
+                fromMap: true,
                 seller: { id: pin.seller_id, business_name: pin.business_name, city: '' },
               },
             }),

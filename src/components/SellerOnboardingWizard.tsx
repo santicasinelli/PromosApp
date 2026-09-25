@@ -5,23 +5,19 @@ interface Props {
   comercioId: string;
 }
 
-interface ComercioData {
-  id: string;
-  nombre: string;
-  descripcion?: string | null;
-  logo_path?: string | null;
-}
-
 interface ContactoData {
   tipo: 'WHATSAPP' | 'INSTAGRAM' | 'FACEBOOK' | 'WEBSITE' | 'EMAIL';
   valor: string;
 }
 
-interface HorarioData {
-  dia: number; // 1-7 (lunes-domingo)
-  apertura: string; // HH:MM
-  cierre: string; // HH:MM
+interface TurnoDia {
+  apertura: string | null; // Turno 1
+  cierre: string | null;
+  apertura_2: string | null; // Turno 2 (si cierra y reabre)
+  cierre_2: string | null;
 }
+
+type TurnoCol = 1 | 2;
 
 const DIAS_SEMANA = [
   { value: 1, label: 'Lunes' },
@@ -31,6 +27,164 @@ const DIAS_SEMANA = [
   { value: 5, label: 'Viernes' },
   { value: 6, label: 'Sábado' },
   { value: 7, label: 'Domingo' },
+];
+
+const TURNO_DIA_VACIO: TurnoDia = { apertura: null, cierre: null, apertura_2: null, cierre_2: null };
+
+const fmtHora = (t: string | null): string => (t ? t.replace(/:\d{2}$/, '') : '');
+
+const parseMin = (t: string | null): number | null => {
+  if (!t) return null;
+  const m = /^(\d{1,2}):(\d{2})/.exec(t);
+  if (!m) return null;
+  return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+};
+
+interface TurnoCellProps {
+  valor: { apertura: string | null; cierre: string | null };
+  day: TurnoDia;
+  dia: number;
+  turno: TurnoCol;
+  editTarget: { dia: number; turno: TurnoCol } | null;
+  editValue: { apertura: string; cierre: string };
+  onStart: (dia: number, turno: TurnoCol) => void;
+  onEditValue: (v: { apertura: string; cierre: string }) => void;
+  onSave: () => void;
+  onCancel: () => void;
+  onClear: (dia: number, turno: TurnoCol) => void;
+}
+
+function TurnoCell({
+  valor,
+  day,
+  dia,
+  turno,
+  editTarget,
+  editValue,
+  onStart,
+  onEditValue,
+  onSave,
+  onCancel,
+  onClear,
+}: TurnoCellProps) {
+  const editing = editTarget?.dia === dia && editTarget.turno === turno;
+  const assigned = Boolean(valor.apertura && valor.cierre);
+
+  if (editing) {
+    const t1Existe = Boolean(day.apertura && day.cierre);
+    const t1CierreMin = parseMin(day.cierre);
+    const t2AperturaMin = parseMin(day.apertura_2);
+    const aMin = parseMin(editValue.apertura);
+    const cMin = parseMin(editValue.cierre);
+
+    // Apertura siempre anterior al cierre (mismo turno).
+    let canSave = aMin != null && cMin != null && aMin < cMin;
+    let invalido: string | null = null;
+
+    if (turno === 1) {
+      // El Horario 2 (si existe) debe abrir después del cierre del Horario 1.
+      if (t2AperturaMin != null && cMin != null && cMin >= t2AperturaMin) {
+        canSave = false;
+        invalido = `El Horario 2 abre a las ${fmtHora(day.apertura_2)} — el Horario 1 debe cerrar antes.`;
+      }
+    } else {
+      // Horario 2 requiere Horario 1 y debe empezar después de su cierre.
+      if (!t1Existe) {
+        canSave = false;
+        invalido = 'Primero asigná el Horario 1.';
+      } else if (aMin != null && t1CierreMin != null && aMin <= t1CierreMin) {
+        canSave = false;
+        invalido = `El Horario 2 debe abrir después del cierre del Horario 1 (${fmtHora(day.cierre)}).`;
+      }
+    }
+
+    return (
+      <div className="flex flex-col justify-center gap-1 rounded-lg border border-blue-300 bg-blue-50 p-1.5">
+        <input
+          type="time"
+          value={editValue.apertura}
+          onChange={(e) => onEditValue({ ...editValue, apertura: e.target.value })}
+          className="w-full rounded border border-blue-200 bg-white px-1 py-1 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+        />
+        <span className="text-center text-[10px] text-gray-400">hasta</span>
+        <input
+          type="time"
+          value={editValue.cierre}
+          onChange={(e) => onEditValue({ ...editValue, cierre: e.target.value })}
+          className="w-full rounded border border-blue-200 bg-white px-1 py-1 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
+        />
+        {invalido ? (
+          <p className="text-[10px] leading-tight text-red-500">{invalido}</p>
+        ) : !canSave ? (
+          <p className="text-[10px] leading-tight text-red-500">
+            La apertura debe ser anterior al cierre.
+          </p>
+        ) : null}
+        <div className="mt-0.5 flex items-center justify-between gap-1">
+          <button
+            onClick={onSave}
+            disabled={!canSave}
+            className="rounded bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-700 disabled:bg-gray-300 disabled:text-gray-500"
+          >
+            Guardar
+          </button>
+          <div className="flex items-center gap-1">
+            {assigned && (
+              <button
+                onClick={() => onClear(dia, turno)}
+                className="rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+              >
+                Quitar
+              </button>
+            )}
+            <button
+              onClick={onCancel}
+              className="rounded px-2 py-1 text-xs text-gray-500 hover:bg-gray-100"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (assigned) {
+    return (
+      <div className="group flex items-center justify-between gap-1 rounded-lg border border-sand-200 bg-white px-2 py-2">
+        <button
+          onClick={() => onStart(dia, turno)}
+          className="text-xs font-medium text-ink tabular-nums hover:text-brand"
+        >
+          {fmtHora(valor.apertura)} – {fmtHora(valor.cierre)}
+        </button>
+        <button
+          onClick={() => onClear(dia, turno)}
+          className="rounded px-1 text-xs text-gray-400 opacity-0 transition-opacity hover:text-red-600 group-hover:opacity-100"
+          aria-label="Quitar horario"
+        >
+          ✕
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <button
+      onClick={() => onStart(dia, turno)}
+      className="min-h-9 rounded-lg border border-dashed border-gray-300 px-2 py-2 text-xs text-gray-400 transition-colors hover:border-blue-400 hover:text-blue-600"
+    >
+      + Asignar
+    </button>
+  );
+}
+
+const STEPS = [
+  { title: '¿Cómo se llama tu comercio?', desc: 'El nombre es lo primero que ven los clientes para reconocerte.' },
+  { title: 'Subí tu logo', desc: 'Un logo atractivo hace que tu comercio sea más memorable.' },
+  { title: 'Describí tu comercio', desc: 'Contanos qué hacés, qué ofrecés, tu historia...' },
+  { title: 'Horarios de atención', desc: 'Configurá los días y horarios en que tu comercio está abierto.' },
+  { title: '¿Cómo pueden contactarte?', desc: 'Agregá los canales de contacto para que los clientes te encuentren fácil.' },
 ];
 
 export default function SellerOnboardingWizard({ comercioId }: Props) {
@@ -43,33 +197,42 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
     return data.publicUrl;
   };
 
-  const [step, setStep] = useState(1);
+  // 5 datos (pasos 0..4) + pantalla final (paso 5)
+  const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Step 1: Basic info
-  const [descripcion, setDescripcion] = useState('');
+  // Paso 0: Nombre
+  const [nombre, setNombre] = useState('');
+
+  // Paso 1: Logo
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
 
-  // Step 2: Contact
+  // Paso 2: Descripción
+  const [descripcion, setDescripcion] = useState('');
+
+  // Paso 3: Horarios (matriz 7 días × 2 turnos)
+  const [horarios, setHorarios] = useState<Record<number, TurnoDia>>({});
+  const [editTarget, setEditTarget] = useState<{ dia: number; turno: TurnoCol } | null>(null);
+  const [editValue, setEditValue] = useState<{ apertura: string; cierre: string }>({ apertura: '09:00', cierre: '18:00' });
+
+  // Paso 4: Contactos
   const [contactos, setContactos] = useState<ContactoData[]>([
     { tipo: 'WHATSAPP', valor: '' },
   ]);
-
-  // Step 3: Horarios
-  const [horarios, setHorarios] = useState<HorarioData[]>([]);
 
   // Load existing data
   useEffect(() => {
     async function loadData() {
       const { data: comercio } = await supabase
         .from('comercio')
-        .select('descripcion, logo_path')
+        .select('nombre, descripcion, logo_path')
         .eq('id', comercioId)
         .single();
 
       if (comercio) {
+        if (comercio.nombre) setNombre(comercio.nombre);
         setDescripcion(comercio.descripcion || '');
         if (comercio.logo_path) setLogoPreview(getLogoUrl(comercio.logo_path));
       }
@@ -85,12 +248,21 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
 
       const { data: horariosData } = await supabase
         .from('comercio_horario')
-        .select('dia, apertura, cierre')
+        .select('dia, apertura, cierre, apertura_2, cierre_2')
         .eq('id_comercio', comercioId)
         .order('dia');
 
       if (horariosData && horariosData.length > 0) {
-        setHorarios(horariosData);
+        const mapa: Record<number, TurnoDia> = {};
+        for (const h of (horariosData as any[])) {
+          mapa[h.dia] = {
+            apertura: h.apertura ?? null,
+            cierre: h.cierre ?? null,
+            apertura_2: h.apertura_2 ?? null,
+            cierre_2: h.cierre_2 ?? null,
+          };
+        }
+        setHorarios(mapa);
       }
     }
     loadData();
@@ -120,53 +292,164 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
     setContactos(updated);
   };
 
-  const addHorario = () => {
-    const nextDia = horarios.length > 0 
-      ? Math.max(...horarios.map(h => h.dia)) + 1 
-      : 1;
-    if (nextDia <= 7) {
-      setHorarios([...horarios, { dia: nextDia, apertura: '09:00', cierre: '18:00' }]);
+  const getTurno = (dia: number, turno: TurnoCol): { apertura: string | null; cierre: string | null } => {
+    const d = horarios[dia];
+    if (!d) return { apertura: null, cierre: null };
+    if (turno === 1) return { apertura: d.apertura, cierre: d.cierre };
+    return { apertura: d.apertura_2, cierre: d.cierre_2 };
+  };
+
+  const setTurno = (dia: number, turno: TurnoCol, apertura: string | null, cierre: string | null) => {
+    setHorarios(prev => {
+      const base = prev[dia] ? { ...prev[dia] } : { ...TURNO_DIA_VACIO };
+      if (turno === 1) {
+        base.apertura = apertura;
+        base.cierre = cierre;
+      } else {
+        base.apertura_2 = apertura;
+        base.cierre_2 = cierre;
+      }
+      return { ...prev, [dia]: base };
+    });
+  };
+
+  const startEdit = (dia: number, turno: TurnoCol) => {
+    const cur = getTurno(dia, turno);
+    setEditValue({
+      apertura: cur.apertura ?? (turno === 1 ? '09:00' : ''),
+      cierre: cur.cierre ?? (turno === 1 ? '18:00' : ''),
+    });
+    setEditTarget({ dia, turno });
+  };
+
+  const saveEdit = () => {
+    if (!editTarget) return;
+    const a = parseMin(editValue.apertura);
+    const c = parseMin(editValue.cierre);
+    if (a == null || c == null || a >= c) return;
+    setTurno(editTarget.dia, editTarget.turno, editValue.apertura, editValue.cierre);
+    setEditTarget(null);
+  };
+
+  const clearTurno = (dia: number, turno: TurnoCol) => {
+    setTurno(dia, turno, null, null);
+    if (editTarget?.dia === dia && editTarget.turno === turno) setEditTarget(null);
+  };
+
+  const validarPaso = (): string | null => {
+    if (step === 0 && !nombre.trim()) return 'El nombre es obligatorio.';
+    if (
+      step === 3 &&
+      !Object.values(horarios).some(d => Boolean(d.apertura && d.cierre))
+    ) {
+      return 'Configurá al menos un día con horario.';
     }
+    return null;
   };
 
-  const removeHorario = (index: number) => {
-    setHorarios(horarios.filter((_, i) => i !== index));
-  };
+  const continuar = async () => {
+    const invalido = validarPaso();
+    if (invalido) {
+      setError(invalido);
+      return;
+    }
 
-  const updateHorario = (index: number, field: keyof HorarioData, value: string | number) => {
-    const updated = [...horarios];
-    updated[index] = { ...updated[index], [field]: value };
-    setHorarios(updated);
-  };
-
-  const saveStep1 = async () => {
     setLoading(true);
     setError(null);
 
     try {
-      let logoPath = null;
-      if (logoFile) {
-        const fileExt = logoFile.name.split('.').pop();
-        const fileName = `${comercioId}-${Date.now()}.${fileExt}`;
-        const { error: uploadError } = await supabase.storage
-          .from('logos')
-          .upload(fileName, logoFile);
+      switch (step) {
+        case 0: {
+          const { error } = await supabase
+            .from('comercio')
+            .update({ nombre: nombre.trim() })
+            .eq('id', comercioId);
+          if (error) throw error;
+          break;
+        }
+        case 1: {
+          if (logoFile) {
+            const fileExt = logoFile.name.split('.').pop();
+            const fileName = `${comercioId}-${Date.now()}.${fileExt}`;
+            const { error: uploadError } = await supabase.storage
+              .from('logos')
+              .upload(fileName, logoFile);
+            if (uploadError) throw uploadError;
+            const { error: updateError } = await supabase
+              .from('comercio')
+              .update({ logo_path: fileName })
+              .eq('id', comercioId);
+            if (updateError) throw updateError;
+            setLogoFile(null);
+          }
+          break;
+        }
+        case 2: {
+          const { error } = await supabase
+            .from('comercio')
+            .update({ descripcion: descripcion || null })
+            .eq('id', comercioId);
+          if (error) throw error;
+          break;
+        }
+        case 3: {
+          await supabase
+            .from('comercio_horario')
+            .delete()
+            .eq('id_comercio', comercioId);
 
-        if (uploadError) throw uploadError;
-        logoPath = fileName;
+          const diasDefinidos = Object.entries(horarios)
+            .filter(([, d]) => Boolean(d.apertura && d.cierre))
+            .map(([k]) => parseInt(k, 10));
+
+          if (diasDefinidos.length > 0) {
+            const filas = diasDefinidos.map(dia => {
+              const d = horarios[dia];
+              // El 2º turno solo se guarda si arranca después del cierre del 1º.
+              const validoTurno2 = Boolean(
+                d.apertura_2 && d.cierre_2 &&
+                parseMin(d.apertura_2)! > parseMin(d.cierre)!
+              );
+              return {
+                id_comercio: comercioId,
+                dia,
+                apertura: d.apertura,
+                cierre: d.cierre,
+                apertura_2: validoTurno2 ? d.apertura_2 : null,
+                cierre_2: validoTurno2 ? d.cierre_2 : null,
+              };
+            });
+            const { error: insertError } = await supabase
+              .from('comercio_horario')
+              .insert(filas);
+            if (insertError) throw insertError;
+          }
+          break;
+        }
+        case 4: {
+          await supabase
+            .from('comercio_contacto')
+            .delete()
+            .eq('id_comercio', comercioId);
+
+          const validContactos = contactos.filter(c => c.valor.trim());
+          if (validContactos.length > 0) {
+            const { error: insertError } = await supabase
+              .from('comercio_contacto')
+              .insert(
+                validContactos.map(c => ({
+                  id_comercio: comercioId,
+                  tipo: c.tipo,
+                  valor: c.valor.trim(),
+                }))
+              );
+            if (insertError) throw insertError;
+          }
+          break;
+        }
       }
 
-      const { error: updateError } = await supabase
-        .from('comercio')
-        .update({
-          descripcion: descripcion || null,
-          logo_path: logoPath,
-        })
-        .eq('id', comercioId);
-
-      if (updateError) throw updateError;
-
-      setStep(2);
+      setStep(s => s + 1);
     } catch (err: any) {
       setError(err.message || 'Error al guardar');
     } finally {
@@ -174,284 +457,179 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
     }
   };
 
-  const saveStep2 = async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      await supabase
-        .from('comercio_contacto')
-        .delete()
-        .eq('id_comercio', comercioId);
-
-      const validContactos = contactos.filter(c => c.valor.trim());
-      if (validContactos.length > 0) {
-        const { error: insertError } = await supabase
-          .from('comercio_contacto')
-          .insert(
-            validContactos.map(c => ({
-              id_comercio: comercioId,
-              tipo: c.tipo,
-              valor: c.valor.trim(),
-            }))
-          );
-
-        if (insertError) throw insertError;
-      }
-
-      setStep(3);
-    } catch (err: any) {
-      setError(err.message || 'Error al guardar contactos');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const saveStep3 = async () => {
-    setLoading(true);
-    setError(null);
-
-    try {
-      await supabase
-        .from('comercio_horario')
-        .delete()
-        .eq('id_comercio', comercioId);
-
-      if (horarios.length > 0) {
-        const { error: insertError } = await supabase
-          .from('comercio_horario')
-          .insert(
-            horarios.map(h => ({
-              id_comercio: comercioId,
-              dia: h.dia,
-              apertura: h.apertura,
-              cierre: h.cierre,
-            }))
-          );
-
-        if (insertError) throw insertError;
-      }
-
-      setStep(4);
-    } catch (err: any) {
-      setError(err.message || 'Error al guardar horarios');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const renderStep1 = () => (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">Completá la información de tu comercio</h2>
-        <p className="mt-2 text-gray-600">
-          Una buena descripción y un logo atractivo ayudan a que los clientes te encuentren.
-        </p>
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700">
-          Descripción de tu comercio
-        </label>
-        <textarea
-          value={descripcion}
-          onChange={(e) => setDescripcion(e.target.value)}
-          rows={4}
-          placeholder="Contanos qué hacés, qué ofrecés, tu historia..."
-          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-        />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-gray-700">
-          Logo de tu comercio
-        </label>
-        <div className="mt-1 flex items-center space-x-4">
-          {logoPreview ? (
-            <img src={getLogoUrl(logoPreview) ?? logoPreview} alt="Logo preview" className="h-20 w-20 rounded-lg object-cover" />
-          ) : (
-            <div className="h-20 w-20 rounded-lg bg-gray-100 flex items-center justify-center">
-              <svg className="h-8 w-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-            </div>
-          )}
-          <input
-            type="file"
-            accept="image/*"
-            onChange={handleLogoChange}
-            className="hidden"
-            id="logo-upload"
-          />
-          <label
-            htmlFor="logo-upload"
-            className="cursor-pointer rounded-md bg-white px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50"
-          >
-            {logoPreview ? 'Cambiar logo' : 'Subir logo'}
+  const renderStep = () => {
+    if (step === 0) {
+      return (
+        <div>
+          <label className="block text-sm font-medium text-gray-700">
+            Nombre del comercio
           </label>
+          <input
+            type="text"
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            autoFocus
+            maxLength={120}
+            placeholder="Ej.: Panadería Don José"
+            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+          />
         </div>
-      </div>
+      );
+    }
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
-
-      <button
-        onClick={saveStep1}
-        disabled={loading}
-        className="w-full rounded-md bg-blue-600 px-4 py-3 text-white font-medium hover:bg-blue-700 disabled:bg-gray-400"
-      >
-        {loading ? 'Guardando...' : 'Continuar'}
-      </button>
-    </div>
-  );
-
-  const renderStep2 = () => (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">¿Cómo pueden contactarte?</h2>
-        <p className="mt-2 text-gray-600">
-          Agregá los canales de contacto para que los clientes te encuentren fácil.
-        </p>
-      </div>
-
-      <div className="space-y-4">
-        {contactos.map((contacto, index) => (
-          <div key={index} className="flex gap-2">
-            <select
-              value={contacto.tipo}
-              onChange={(e) => updateContacto(index, 'tipo', e.target.value)}
-              className="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-            >
-              <option value="WHATSAPP">WhatsApp</option>
-              <option value="INSTAGRAM">Instagram</option>
-              <option value="FACEBOOK">Facebook</option>
-              <option value="WEBSITE">Sitio web</option>
-              <option value="EMAIL">Email</option>
-            </select>
-            <input
-              type="text"
-              value={contacto.valor}
-              onChange={(e) => updateContacto(index, 'valor', e.target.value)}
-              placeholder={
-                contacto.tipo === 'WHATSAPP' ? '5491123456789' :
-                contacto.tipo === 'INSTAGRAM' ? '@tuusuario' :
-                contacto.tipo === 'EMAIL' ? 'email@ejemplo.com' :
-                'Valor'
-              }
-              className="flex-1 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-            />
-            {contactos.length > 1 && (
-              <button
-                onClick={() => removeContacto(index)}
-                className="rounded-md px-3 py-2 text-red-600 hover:bg-red-50"
-              >
-                ✕
-              </button>
+    if (step === 1) {
+      return (
+        <div>
+          <label className="block text-sm font-medium text-gray-700">
+            Logo de tu comercio
+          </label>
+          <div className="mt-1 flex items-center space-x-4">
+            {logoPreview ? (
+              <img src={getLogoUrl(logoPreview) ?? logoPreview} alt="Logo preview" className="h-20 w-20 rounded-lg object-cover" />
+            ) : (
+              <div className="h-20 w-20 rounded-lg bg-gray-100 flex items-center justify-center">
+                <svg className="h-8 w-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
             )}
-          </div>
-        ))}
-      </div>
-
-      <button
-        onClick={addContacto}
-        className="text-sm text-blue-600 hover:text-blue-700"
-      >
-        + Agregar otro canal
-      </button>
-
-      {error && <p className="text-sm text-red-600">{error}</p>}
-
-      <div className="flex gap-3">
-        <button
-          onClick={() => setStep(1)}
-          className="flex-1 rounded-md border border-gray-300 px-4 py-3 text-gray-700 font-medium hover:bg-gray-50"
-        >
-          Atrás
-        </button>
-        <button
-          onClick={saveStep2}
-          disabled={loading}
-          className="flex-1 rounded-md bg-blue-600 px-4 py-3 text-white font-medium hover:bg-blue-700 disabled:bg-gray-400"
-        >
-          {loading ? 'Guardando...' : 'Continuar'}
-        </button>
-      </div>
-    </div>
-  );
-
-  const renderStep3 = () => (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">Horarios de atención</h2>
-        <p className="mt-2 text-gray-600">
-          Configurá los días y horarios en que tu comercio está abierto.
-        </p>
-      </div>
-
-      <div className="space-y-3">
-        {horarios.map((horario, index) => (
-          <div key={index} className="flex items-center gap-2">
-            <select
-              value={horario.dia}
-              onChange={(e) => updateHorario(index, 'dia', parseInt(e.target.value))}
-              className="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-            >
-              {DIAS_SEMANA.map(dia => (
-                <option key={dia.value} value={dia.value}>{dia.label}</option>
-              ))}
-            </select>
             <input
-              type="time"
-              value={horario.apertura}
-              onChange={(e) => updateHorario(index, 'apertura', e.target.value)}
-              className="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+              type="file"
+              accept="image/*"
+              onChange={handleLogoChange}
+              className="hidden"
+              id="logo-upload"
             />
-            <span className="text-gray-500">a</span>
-            <input
-              type="time"
-              value={horario.cierre}
-              onChange={(e) => updateHorario(index, 'cierre', e.target.value)}
-              className="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-            />
-            <button
-              onClick={() => removeHorario(index)}
-              className="rounded-md px-3 py-2 text-red-600 hover:bg-red-50"
+            <label
+              htmlFor="logo-upload"
+              className="cursor-pointer rounded-md bg-white px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50"
             >
-              ✕
-            </button>
+              {logoPreview ? 'Cambiar logo' : 'Subir logo'}
+            </label>
           </div>
-        ))}
-      </div>
+        </div>
+      );
+    }
 
-      {horarios.length < 7 && (
+    if (step === 2) {
+      return (
+        <div>
+          <label className="block text-sm font-medium text-gray-700">
+            Descripción de tu comercio
+          </label>
+          <textarea
+            value={descripcion}
+            onChange={(e) => setDescripcion(e.target.value)}
+            rows={4}
+            autoFocus
+            placeholder="Vendemos alta ropa..."
+            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+          />
+        </div>
+      );
+    }
+
+    if (step === 3) {
+      return (
+        <div className="space-y-4">
+          <div className="grid grid-cols-[4rem_1fr_1fr] gap-2">
+            <span className="pl-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Día</span>
+            <span className="text-center text-xs font-semibold uppercase tracking-wide text-gray-500">Horario 1</span>
+            <span className="text-center text-xs font-semibold uppercase tracking-wide text-gray-500">Horario 2</span>
+          </div>
+
+          {DIAS_SEMANA.map(dia => (
+            <div key={dia.value} className="grid grid-cols-[4rem_1fr_1fr] items-stretch gap-2">
+              <span className="flex items-center rounded-lg bg-gray-50 px-2 py-2 text-sm font-medium text-gray-800">
+                {dia.label}
+              </span>
+
+              <TurnoCell
+                valor={getTurno(dia.value, 1)}
+                day={horarios[dia.value] ?? TURNO_DIA_VACIO}
+                turno={1}
+                dia={dia.value}
+                editTarget={editTarget}
+                editValue={editValue}
+                onStart={startEdit}
+                onEditValue={setEditValue}
+                onSave={saveEdit}
+                onCancel={() => setEditTarget(null)}
+                onClear={clearTurno}
+              />
+
+              <TurnoCell
+                valor={getTurno(dia.value, 2)}
+                day={horarios[dia.value] ?? TURNO_DIA_VACIO}
+                turno={2}
+                dia={dia.value}
+                editTarget={editTarget}
+                editValue={editValue}
+                onStart={startEdit}
+                onEditValue={setEditValue}
+                onSave={saveEdit}
+                onCancel={() => setEditTarget(null)}
+                onClear={clearTurno}
+              />
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    // Paso 4: Contactos
+    return (
+      <div className="space-y-4">
+        <div className="space-y-4">
+          {contactos.map((contacto, index) => (
+            <div key={index} className="flex gap-2">
+              <select
+                value={contacto.tipo}
+                onChange={(e) => updateContacto(index, 'tipo', e.target.value)}
+                className="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+              >
+                <option value="WHATSAPP">WhatsApp</option>
+                <option value="INSTAGRAM">Instagram</option>
+                <option value="FACEBOOK">Facebook</option>
+                <option value="WEBSITE">Sitio web</option>
+                <option value="EMAIL">Email</option>
+              </select>
+              <input
+                type="text"
+                value={contacto.valor}
+                onChange={(e) => updateContacto(index, 'valor', e.target.value)}
+                autoFocus={index === 0}
+                placeholder={
+                  contacto.tipo === 'WHATSAPP' ? '5491123456789' :
+                  contacto.tipo === 'INSTAGRAM' ? '@tuusuario' :
+                  contacto.tipo === 'EMAIL' ? 'email@ejemplo.com' :
+                  'Valor'
+                }
+                className="flex-1 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+              />
+              {contactos.length > 1 && (
+                <button
+                  onClick={() => removeContacto(index)}
+                  className="rounded-md px-3 py-2 text-red-600 hover:bg-red-50"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+
         <button
-          onClick={addHorario}
+          onClick={addContacto}
           className="text-sm text-blue-600 hover:text-blue-700"
         >
-          + Agregar otro día
-        </button>
-      )}
-
-      {error && <p className="text-sm text-red-600">{error}</p>}
-
-      <div className="flex gap-3">
-        <button
-          onClick={() => setStep(2)}
-          className="flex-1 rounded-md border border-gray-300 px-4 py-3 text-gray-700 font-medium hover:bg-gray-50"
-        >
-          Atrás
-        </button>
-        <button
-          onClick={saveStep3}
-          disabled={loading}
-          className="flex-1 rounded-md bg-blue-600 px-4 py-3 text-white font-medium hover:bg-blue-700 disabled:bg-gray-400"
-        >
-          {loading ? 'Guardando...' : 'Continuar'}
+          + Agregar otro canal
         </button>
       </div>
-    </div>
-  );
+    );
+  };
 
-  const renderStep4 = () => (
+  const renderDone = () => (
     <div className="space-y-6">
       <div className="text-center">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
@@ -465,63 +643,78 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
         </p>
       </div>
 
-      <div className="space-y-4">
-        <div className="rounded-lg border-2 border-blue-200 bg-blue-50 p-6">
-          <h3 className="text-lg font-semibold text-gray-900">Creá tu primera promoción</h3>
-          <p className="mt-2 text-sm text-gray-600">
-            Las promociones son la mejor forma de atraer clientes nuevos. Creá tu primera promo en minutos.
-          </p>
-          <a
-            href={`/seller/promo/nuevo?comercio=${comercioId}`}
-            className="mt-4 inline-block w-full rounded-md bg-blue-600 px-4 py-3 text-center text-white font-medium hover:bg-blue-700"
-          >
-            Crear mi primera promoción
-          </a>
-        </div>
-
-        <div className="rounded-lg border-2 border-purple-200 bg-purple-50 p-6">
-          <h3 className="text-lg font-semibold text-gray-900">Mejorá a Plan Pro</h3>
-          <p className="mt-2 text-sm text-gray-600">
-            Con el Plan Pro obtenés promociones destacadas, analytics avanzados y más visibilidad.
-          </p>
-          <a
-            href="/seller/plan-pro"
-            className="mt-4 inline-block w-full rounded-md bg-purple-600 px-4 py-3 text-center text-white font-medium hover:bg-purple-700"
-          >
-            Conocer Plan Pro
-          </a>
-        </div>
-
-        <a
-          href="/seller/dashboard"
-          className="block text-center text-sm text-gray-600 hover:text-gray-800"
-        >
-          Ir al dashboard →
-        </a>
-      </div>
+      <a
+        href={`/seller/comercio`}
+        className="mx-auto block w-full max-w-xs rounded-md bg-brand px-4 py-3 text-center text-white font-medium hover:bg-brand-dark"
+      >
+        Ver mi comercio
+      </a>
     </div>
   );
 
+  const irAtras = () => {
+    setError(null);
+    setStep(s => s - 1);
+  };
+
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
-      {/* Progress bar */}
-      <div className="mb-8">
-        <div className="flex justify-between text-sm text-gray-600 mb-2">
-          <span>Paso {step} de 4</span>
-          <span>{Math.round((step / 4) * 100)}%</span>
+      {step < 5 && (
+        <div className="mb-8">
+          {/* Dots: permiten volver a pasos anteriores */}
+          <div className="flex justify-center gap-3">
+            {STEPS.map((s, i) => (
+              <button
+                key={s.title}
+                type="button"
+                onClick={() => i < step && (setError(null), setStep(i))}
+                disabled={i > step}
+                aria-label={`Paso ${i + 1}: ${s.title}`}
+                className={`h-2.5 w-2.5 rounded-full transition-colors ${
+                  i === step
+                    ? 'bg-blue-600 scale-125'
+                    : i < step
+                      ? 'bg-gray-400 hover:bg-gray-500 cursor-pointer'
+                      : 'bg-gray-200'
+                }`}
+              />
+            ))}
+          </div>
         </div>
-        <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
-          <div
-            className="h-full bg-blue-600 transition-all duration-300"
-            style={{ width: `${(step / 4) * 100}%` }}
-          />
-        </div>
-      </div>
+      )}
 
-      {step === 1 && renderStep1()}
-      {step === 2 && renderStep2()}
-      {step === 3 && renderStep3()}
-      {step === 4 && renderStep4()}
+      {step < 5 ? (
+        <div className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900">{STEPS[step].title}</h2>
+            <p className="mt-2 text-gray-600">{STEPS[step].desc}</p>
+          </div>
+
+          {renderStep()}
+
+          {error && <p className="text-sm text-red-600">{error}</p>}
+
+          <div className="flex gap-3">
+            {step > 0 && (
+              <button
+                onClick={irAtras}
+                className="flex-1 rounded-md border border-gray-300 px-4 py-3 text-gray-700 font-medium hover:bg-gray-50"
+              >
+                Atrás
+              </button>
+            )}
+            <button
+              onClick={continuar}
+              disabled={loading}
+              className={`rounded-md bg-blue-600 px-4 py-3 text-white font-medium hover:bg-blue-700 disabled:bg-gray-400 ${step === 0 ? 'w-full' : 'flex-1'}`}
+            >
+              {loading ? 'Guardando...' : step === 4 ? 'Finalizar' : 'Continuar'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        renderDone()
+      )}
     </div>
   );
 }
