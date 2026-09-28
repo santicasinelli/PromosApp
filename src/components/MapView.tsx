@@ -40,9 +40,11 @@ function norm(s: string): string {
 export default function MapView({ focusSellerId, categories = [] }: { focusSellerId?: string; categories?: CategoryData[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
+  const userMarkerRef = useRef<any>(null);
   const [pins, setPins] = useState<Pin[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
+  const [userLoc, setUserLoc] = useState<{ lat: number; lon: number } | null>(null);
 
   // Filtrar por categoría (una por vez). `null` = mostrar todas.
   const effectivePins = useMemo(() => {
@@ -69,6 +71,41 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       .then((r) => r.json())
       .then((data: Pin[]) => setPins(Array.isArray(data) ? data : []))
       .finally(() => setLoading(false));
+  }, []);
+
+  // Ubicación del usuario para el pin "Mi ubicación": primero usa la que ya
+  // quedó guardada al elegir ciudad (promosapp_coords); si no hay, intenta
+  // geolocalización del navegador y la guarda como fallback.
+  useEffect(() => {
+    const cached = localStorage.getItem('promosapp_coords');
+    if (cached) {
+      try {
+        const c = JSON.parse(cached);
+        if (typeof c?.lat === 'number' && typeof c?.lon === 'number') {
+          setUserLoc({ lat: c.lat, lon: c.lon });
+          return;
+        }
+      } catch {
+        /* coords corruptas: ignorar y probar con geolocalización */
+      }
+    }
+    if ('geolocation' in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const loc = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+          try {
+            localStorage.setItem('promosapp_coords', JSON.stringify(loc));
+          } catch {
+            /* almacenamiento no disponible */
+          }
+          setUserLoc(loc);
+        },
+        () => {
+          /* sin permiso o error: no se muestra pin */
+        },
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 },
+      );
+    }
   }, []);
 
   // 2) Inicializar el mapa y dibujar los pines una vez que los tenemos
@@ -127,8 +164,31 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       }
 
       const map = mapRef.current;
+
+      // Pin "Mi ubicación": punto azul con anillo pulsante, siempre arriba de
+      // los pines de promos. Se crea una sola vez y se actualiza si cambia.
+      if (userLoc) {
+        const size = 20;
+        if (userMarkerRef.current) {
+          userMarkerRef.current.setLatLng([userLoc.lat, userLoc.lon]);
+        } else {
+          userMarkerRef.current = L.marker([userLoc.lat, userLoc.lon], {
+            icon: L.divIcon({
+              className: 'app-user-pin',
+              html: '<div class="user-loc-pin"><span class="user-loc-pulse"></span><span class="user-loc-dot"></span></div>',
+              iconSize: [size, size],
+              iconAnchor: [size / 2, size / 2],
+            }),
+            interactive: false,
+            keyboard: false,
+          }).addTo(map);
+        }
+        const el = userMarkerRef.current.getElement();
+        if (el) el.style.zIndex = '2000';
+      }
+
       map.eachLayer((layer: any) => {
-        if (layer instanceof L.Marker) map.removeLayer(layer);
+        if (layer instanceof L.Marker && layer !== userMarkerRef.current) map.removeLayer(layer);
       });
       const markers: any[] = [];
 
@@ -182,7 +242,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
     return () => {
       cancelled = true;
     };
-  }, [effectivePins, loading, focusSellerId]);
+  }, [effectivePins, loading, focusSellerId, userLoc]);
 
   useEffect(() => {
     return () => {
@@ -208,6 +268,24 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
 
   return (
     <>
+      <style>{`
+        .app-user-pin { background: transparent; border: none; }
+        .user-loc-pin { position: relative; width: 100%; height: 100%; }
+        .user-loc-dot {
+          position: absolute; inset: 0; border-radius: 9999px;
+          background: #2563eb; border: 2px solid #fff;
+          box-shadow: 0 1px 4px rgba(0,0,0,0.35);
+        }
+        .user-loc-pulse {
+          position: absolute; inset: -7px; border-radius: 9999px;
+          background: rgba(37,99,235,0.35);
+          animation: app-user-pulse 1.8s ease-out infinite;
+        }
+        @keyframes app-user-pulse {
+          0% { transform: scale(0.55); opacity: 0.9; }
+          100% { transform: scale(1.4); opacity: 0; }
+        }
+      `}</style>
       {/* Filtro por categoría, flotando sobre el mapa */}
       {categories.length > 0 && (
         <div className="pointer-events-none absolute inset-x-0 top-3 z-[1000] flex justify-center px-3">
