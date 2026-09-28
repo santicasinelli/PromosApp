@@ -1,9 +1,14 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import SearchResults from '../components/SearchResults.tsx';
+import FilterBar from '../components/FilterBar.astro';
 ---
 <Layout title="Buscar promociones — PromosApp">
   <main class="flex-1">
+    <!-- El filtro viaja en la URL, así que el bar también va acá: si solo
+         estuviera en la home, al aterrizar en /buscar no habría forma de ver
+         cuál está activo ni de cambiarlo sin volver atrás. -->
+    <FilterBar />
     <SearchResults client:load />
   </main>
 </Layout>

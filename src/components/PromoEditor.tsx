@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import PromoCardReact from './PromoCardReact';
 import { getSupabaseBrowserClient } from '../lib/supabaseBrowser';
+import { CANALES, MEDIOS_PAGO, normalizarCanal } from '../lib/promos';
+import type { PromoCanal, FiltroManual } from '../lib/promos';
 
 const supabase = getSupabaseBrowserClient();
 
@@ -20,8 +22,12 @@ interface PromoForm {
   image_url: string;
   id_categoria: string | null;
   precio: string;
+  precio_anterior: string;
   id_oferta: string | null;
   oferta_personalizada: string;
+  exclusiva: boolean;
+  canal: PromoCanal;
+  filtros_manuales: FiltroManual[];
 }
 
 const EMPTY_FORM: PromoForm = {
@@ -30,8 +36,12 @@ const EMPTY_FORM: PromoForm = {
   image_url: '',
   id_categoria: null,
   precio: '',
+  precio_anterior: '',
   id_oferta: null,
   oferta_personalizada: '',
+  exclusiva: false,
+  canal: 'enlocal',
+  filtros_manuales: [],
 };
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -59,12 +69,22 @@ export default function PromoEditor({
   const dirtyRef = useRef(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fieldRefs = useRef<(HTMLElement | null)[]>([]);
+  const sectionRefs = useRef<(HTMLElement | null)[]>([]);
+  const [stepsHeight, setStepsHeight] = useState<number | null>(null);
 
   const [step, setStep] = useState(0);
-  const STEP_COUNT = 6;
+  const STEP_COUNT = 7;
+  // El dominio del canal depende del comercio: si es online, la promo solo
+  // puede ser 'online' (no hay local donde retirarla). Lo decide la base con
+  // un trigger, pero el formulario ofrece una sola opción para no dejar que
+  // el vendedor elija algo que va a ser rechazado.
+  const [comercioOnline, setComercioOnline] = useState(false);
 
   function stepCls(i: number) {
-    return `absolute inset-0 flex flex-col gap-2 transition-[opacity,transform] duration-200 ease-out ${
+    // `top-0 inset-x-0` y no `inset-0`: cada paso mide lo que mide su contenido
+    // (si se estiran a `bottom:0` miden el contenedor y no hay forma de saber
+    // cuánto alto hace falta).
+    return `absolute inset-x-0 top-0 flex flex-col gap-2 transition-[opacity,transform] duration-200 ease-out ${
       i === step ? 'visible translate-x-0 opacity-100' : 'invisible pointer-events-none translate-x-2 opacity-0'
     }`;
   }
@@ -74,6 +94,29 @@ export default function PromoEditor({
       fieldRefs.current[i] = el;
     };
   }
+
+  function setSectionRef(i: number) {
+    return (el: HTMLElement | null) => {
+      sectionRefs.current[i] = el;
+    };
+  }
+
+  // Los pasos son absolutos (para la transición cruzada) pero cada uno mide
+  // distinto: el último con los checks es bastante más alto. El contenedor
+  // toma la altura del paso visible para que nada se salga de la tarjeta.
+  useEffect(() => {
+    const el = sectionRefs.current[step];
+    if (!el) return;
+    const measure = () => setStepsHeight(el.offsetHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [step]);
 
   function nextStep() {
     if (step === 0 && !form.nombre.trim()) return;
@@ -107,14 +150,19 @@ export default function PromoEditor({
         const data = await res.json();
         if (data.promo) {
           setPublished(data.promo.estado === 'PUBLISHED' || data.promo.estado === 'ACTIVE');
+          setComercioOnline(!!data.promo.comercio_online);
           setForm({
             nombre: data.promo.nombre ?? '',
             descripcion: data.promo.descripcion ?? '',
             image_url: data.promo.image_url ?? '',
             id_categoria: data.promo.id_categoria ?? null,
             precio: data.promo.precio?.toString() ?? '',
+            precio_anterior: data.promo.precio_anterior?.toString() ?? '',
             id_oferta: data.promo.id_oferta ?? null,
             oferta_personalizada: data.promo.oferta_personalizada ?? '',
+            exclusiva: !!data.promo.exclusiva,
+            canal: normalizarCanal(data.promo.canal),
+            filtros_manuales: data.promo.filtros_manuales ?? [],
           });
         }
       } else {
@@ -126,7 +174,12 @@ export default function PromoEditor({
         const data = await res.json();
         if (data.promo?.id) {
           setPromoId(data.promo.id);
-          setForm((f) => ({ ...f, nombre: data.promo.nombre }));
+          setComercioOnline(!!data.promo.comercio_online);
+          setForm((f) => ({
+            ...f,
+            nombre: data.promo.nombre,
+            canal: data.promo.comercio_online ? 'online' : f.canal,
+          }));
           // Actualiza la URL sin recargar, así un refresh no crea otro borrador.
           window.history.replaceState({}, '', `/seller/promo/${data.promo.id}`);
         }
@@ -155,11 +208,17 @@ export default function PromoEditor({
             image_url: form.image_url || null,
             id_categoria: form.id_categoria,
             precio: form.precio ? Number(form.precio) : null,
+            precio_anterior: form.precio_anterior ? Number(form.precio_anterior) : null,
             // Regla de la base: o bien `id_oferta`, o bien `oferta_personalizada`
             // (nunca ambas) — se valida recién al publicar, pero lo mandamos
             // ya limpio para que el checkout no falle después.
             id_oferta: form.oferta_personalizada.trim() ? null : form.id_oferta,
             oferta_personalizada: form.oferta_personalizada.trim() || null,
+            exclusiva: form.exclusiva,
+            // Si el comercio es online solo se manda 'online': mandar 'ambas'
+            // haría fallar el update entero con el check_violation del trigger.
+            canal: comercioOnline ? 'online' : form.canal,
+            filtros_manuales: form.filtros_manuales,
           }),
         });
         if (!res.ok) throw new Error();
@@ -174,7 +233,7 @@ export default function PromoEditor({
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form, promoId, ready]);
+  }, [form, promoId, ready, comercioOnline]);
 
   // Alerta de pérdida si hay cambios sin guardar (flujo 7 del brief).
   useEffect(() => {
@@ -190,6 +249,15 @@ export default function PromoEditor({
 
   function update<K extends keyof PromoForm>(key: K, value: PromoForm[K]) {
     setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  function toggleFiltroManual(slug: FiltroManual) {
+    setForm((f) => ({
+      ...f,
+      filtros_manuales: f.filtros_manuales.includes(slug)
+        ? f.filtros_manuales.filter((s) => s !== slug)
+        : [...f.filtros_manuales, slug],
+    }));
   }
 
   const handleImageUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -232,13 +300,22 @@ export default function PromoEditor({
     }
   }, [promoId]);
 
+  const offerLabel =
+    form.oferta_personalizada.trim() ||
+    ofertas.find((o) => o.id === form.id_oferta)?.nombre ||
+    '';
+
   const previewPromo = {
     id: promoId ?? 'preview',
     title: form.nombre || 'Título de tu promoción',
     image_url: form.image_url || null,
-    original_price: null,
+    original_price: form.precio_anterior ? Number(form.precio_anterior) : null,
     promo_price: form.precio ? Number(form.precio) : null,
     is_gold: false,
+    // Para que el vendedor vea el logo de exclusiva en la vista previa.
+    exclusiva: form.exclusiva,
+    offer_label: offerLabel || null,
+    description: form.descripcion.trim() || null,
     seller: { id: 'preview', business_name: businessName, city: '' },
   };
 
@@ -254,9 +331,12 @@ export default function PromoEditor({
         </div>
 
         <div className="flex flex-col rounded-card border border-sand-300 bg-white p-5 shadow-card">
-          <div className="relative min-h-[290px]">
+          <div
+            style={stepsHeight ? { height: `${stepsHeight}px` } : undefined}
+            className="relative min-h-[290px] transition-[height] duration-200 ease-out"
+          >
             {/* PASO 1: Título */}
-            <section className={stepCls(0)}>
+            <section ref={setSectionRef(0)} className={stepCls(0)}>
               <label htmlFor="nombre" className="mb-1 block text-center text-lg font-semibold text-ink">
                 Título de la promo
               </label>
@@ -277,7 +357,7 @@ export default function PromoEditor({
             </section>
 
             {/* PASO 2: Descripción */}
-            <section className={stepCls(1)}>
+            <section ref={setSectionRef(1)} className={stepCls(1)}>
               <label htmlFor="descripcion" className="mb-1 block text-center text-lg font-semibold text-ink">
                 Descripción
               </label>
@@ -293,7 +373,7 @@ export default function PromoEditor({
             </section>
 
             {/* PASO 3: Imagen */}
-            <section className={stepCls(2)}>
+            <section ref={setSectionRef(2)} className={stepCls(2)}>
               <span className="mb-1 block text-center text-lg font-semibold text-ink">
                 Imagen de la promo
               </span>
@@ -344,7 +424,7 @@ export default function PromoEditor({
             </section>
 
             {/* PASO 4: Categoría */}
-            <section className={stepCls(3)}>
+            <section ref={setSectionRef(3)} className={stepCls(3)}>
               <label htmlFor="category" className="mb-1 block text-center text-lg font-semibold text-ink">
                 Categoría
               </label>
@@ -365,7 +445,7 @@ export default function PromoEditor({
             </section>
 
             {/* PASO 5: Precio */}
-            <section className={stepCls(4)}>
+            <section ref={setSectionRef(4)} className={stepCls(4)}>
               <label htmlFor="precio" className="mb-1 block text-center text-lg font-semibold text-ink">
                 Precio
               </label>
@@ -380,10 +460,24 @@ export default function PromoEditor({
                 placeholder="Ej: 14900"
               />
               <p className="text-xs text-ink-soft">Si no lo cargás, la promo se muestra sin precio.</p>
+
+              <label htmlFor="precio_anterior" className="mb-1 mt-4 block text-center text-sm font-semibold text-ink-soft">
+                Precio anterior <span className="font-normal">(opcional)</span>
+              </label>
+              <input
+                id="precio_anterior"
+                type="number"
+                min={0}
+                value={form.precio_anterior}
+                onChange={(e) => update('precio_anterior', e.target.value)}
+                className="input-field"
+                placeholder="Ej: 19900"
+              />
+              <p className="text-xs text-ink-soft">Se muestra tachado arriba del precio actual.</p>
             </section>
 
             {/* PASO 6: Tipo de oferta */}
-            <section className={stepCls(5)}>
+            <section ref={setSectionRef(5)} className={stepCls(5)}>
               <label htmlFor="oferta" className="mb-1 block text-center text-lg font-semibold text-ink">
                 Tipo de oferta
               </label>
@@ -408,6 +502,93 @@ export default function PromoEditor({
                 className="input-field"
                 placeholder="…o escribí una oferta personalizada (reemplaza la de arriba)"
               />
+            </section>
+
+            {/* PASO 7: Visibilidad y filtros */}
+            <section ref={setSectionRef(6)} className={stepCls(6)}>
+              <h2 className="mb-1 text-center text-lg font-semibold text-ink">
+                ¿Dónde y cómo se puede usar?
+              </h2>
+              <p className="mb-1 text-center text-xs text-ink-soft">
+                Esto define en qué secciones de la home aparece tu promo.
+              </p>
+
+              {/* Exclusiva */}
+              <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-card border border-sand-300 bg-sand-100 p-3">
+                <input
+                  type="checkbox"
+                  checked={form.exclusiva}
+                  onChange={(e) => update('exclusiva', e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-ink">Es exclusiva</span>
+                  <span className="block text-xs text-ink-soft">
+                    Solo se muestra en PromosApp, no la encuentra en Google.
+                  </span>
+                </span>
+              </label>
+
+              {/* Canal */}
+              <fieldset className="mt-5">
+                <legend className="text-sm font-semibold text-ink">Se puede redimir</legend>
+                {comercioOnline ? (
+                  // Un comercio sin dirección no tiene local: la única opción
+                  // legal es online y la base la rechaza si se manda otra.
+                  <p className="mt-2 rounded-card border border-sand-300 bg-sand-100 p-3 text-sm text-ink-soft">
+                    Tu comercio es online, así que esta promo solo se puede redimir online.
+                  </p>
+                ) : (
+                  <div className="mt-2 flex flex-col gap-2">
+                    {CANALES.map((c) => (
+                      <label
+                        key={c.value}
+                        className="flex cursor-pointer items-start gap-3 rounded-card border border-sand-300 bg-sand-100 p-3"
+                      >
+                        <input
+                          type="radio"
+                          name="canal"
+                          value={c.value}
+                          checked={form.canal === c.value}
+                          onChange={() => update('canal', c.value)}
+                          className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
+                        />
+                        <span>
+                          <span className="block text-sm font-semibold text-ink">{c.label}</span>
+                          <span className="block text-xs text-ink-soft">{c.hint}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
+
+              {/* Medios de pago */}
+              <fieldset className="mt-5">
+                <legend className="text-sm font-semibold text-ink">Medios de pago</legend>
+                <p className="text-xs text-ink-soft">Podés marcar más de uno.</p>
+                <div className="mt-2 flex flex-col gap-2">
+                  {MEDIOS_PAGO.map((m) => (
+                    <label
+                      key={m.value}
+                      className="flex cursor-pointer items-center gap-3 rounded-card border border-sand-300 bg-sand-100 p-3"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={form.filtros_manuales.includes(m.value)}
+                        onChange={() => toggleFiltroManual(m.value)}
+                        className="h-4 w-4 shrink-0 accent-brand"
+                      />
+                      <span className="text-sm font-semibold text-ink">{m.label}</span>
+                    </label>
+                  ))}
+                </div>
+                {!form.filtros_manuales.length && (
+                  <p className="mt-2 text-xs text-ink-soft">
+                    Sin marcar ninguno, la promo no aparece en los filtros de pago.
+                  </p>
+                )}
+              </fieldset>
             </section>
           </div>
 

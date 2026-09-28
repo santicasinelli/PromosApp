@@ -4,8 +4,10 @@ import { mapEmbeddedPromo, type EmbeddedPromoRow } from '../../lib/promos';
 
 const FAVORITE_FIELDS = `
   promo:promo (
-    id, nombre, precio,
-    comercio:comercio ( id, nombre, direccion:direccion ( ciudad:ciudad ( nombre ) ) ),
+    id, nombre, descripcion, precio, precio_anterior, exclusiva,
+    oferta_personalizada,
+    oferta:oferta ( nombre ),
+    comercio:comercio ( id, nombre, logo_path, direccion:direccion ( ciudad:ciudad ( nombre ) ) ),
     promo_imagen ( path, orden ),
     promo_publicacion ( destacar, publicar_instagram )
   )
@@ -37,7 +39,7 @@ export const GET: APIRoute = async ({ locals }) => {
   const favorites = (data ?? [])
     .map((f: any) => f.promo as EmbeddedPromoRow | null)
     .filter((p): p is EmbeddedPromoRow => !!p)
-    .map(mapEmbeddedPromo);
+    .map((p) => mapEmbeddedPromo(p, supabase));
 
   return new Response(JSON.stringify({ authenticated: true, favorites }), {
     status: 200,

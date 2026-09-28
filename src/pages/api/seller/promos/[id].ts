@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { NO_CACHE_HEADERS } from '../../../../lib/cache';
+import { soloFiltrosManuales, normalizarCanal } from '../../../../lib/promos';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -7,10 +8,20 @@ const json = (body: unknown, status = 200) =>
     headers: { 'Content-Type': 'application/json', ...NO_CACHE_HEADERS },
   });
 
+// `comercio(online)` lo necesita el editor: si el comercio es online, la promo
+// solo puede ser 'online' y el formulario tiene que ofrecer una sola opción.
+// `promo_filtro(filtros(slug))` trae los filtros que el vendedor eligió a mano
+// (enefectivo / contarjeta); los derivados no hacen falta para pintar checks.
+//
+// Ojo con los espacios: el parser de select de PostgREST los rechaza en el
+// doble anidado (`promo_filtro ( filtros ( slug ) )` -> PGRST100). El embed de
+// un solo nivel los tolera, pero más vale no mezclar estilos.
 const SELLER_PROMO_FIELDS = `
-  id, nombre, descripcion, precio, estado,
-  id_categoria, id_oferta, oferta_personalizada,
-  promo_imagen ( path, orden )
+  id, nombre, descripcion, precio, precio_anterior, estado,
+  id_categoria, id_oferta, oferta_personalizada, exclusiva, canal,
+  comercio(online),
+  promo_imagen ( path, orden ),
+  promo_filtro(filtros(slug))
 `;
 
 // Campos editables desde el creador de promo. `estado` se maneja aparte
@@ -20,15 +31,63 @@ const EDITABLE_FIELDS = [
   'descripcion',
   'id_categoria',
   'precio',
+  'precio_anterior',
   'id_oferta',
   'oferta_personalizada',
+  'exclusiva',
+  'canal',
 ] as const;
 
 function withImageUrl(row: any) {
   const images = [...(row.promo_imagen ?? [])].sort((a: any, b: any) => a.orden - b.orden);
-  const { promo_imagen, ...rest } = row;
-  return { ...rest, image_url: images[0]?.path ?? null };
+  const { promo_imagen, promo_filtro, comercio, ...rest } = row;
+  return {
+    ...rest,
+    image_url: images[0]?.path ?? null,
+    comercio_online: !!comercio?.online,
+    filtros_manuales: (promo_filtro ?? [])
+      .map((pf: any) => pf.filtros?.slug)
+      .filter((s: string | null): s is string => !!s),
+  };
 }
+
+/** Sincroniza las filas de `promo_filtro` de los filtros que escribe el
+ * vendedor. Solo toca enefectivo y contarjeta: el resto los mantienen
+ * triggers y hay que dejarlos intactos. */
+async function syncFiltrosManuales(
+  supabase: any,
+  promoId: string,
+  slugs: unknown
+) {
+  const deseados = soloFiltrosManuales(slugs);
+
+  const { data: filtros } = await supabase.from('filtros').select('id, slug');
+  const porSlug = new Map((filtros ?? []).map((f: any) => [f.slug, f.id]));
+
+  const objetivo = new Set(deseados.map((s) => porSlug.get(s)).filter(Boolean));
+  const actuales = (await supabase
+    .from('promo_filtro')
+    .select('id_filtro')
+    .eq('id_promo', promoId))
+    .data?.map((r: any) => r.id_filtro) ?? [];
+
+  const aBorrar = actuales.filter((id) =>
+    (filtros ?? []).some(
+      (f: any) => f.id === id && ['enefectivo', 'contarjeta'].includes(f.slug) && !objetivo.has(id)
+    )
+  );
+  if (aBorrar.length) {
+    await supabase.from('promo_filtro').delete().eq('id_promo', promoId).in('id_filtro', aBorrar);
+  }
+
+  const aCrear = [...objetivo].filter((id) => !actuales.includes(id as string));
+  if (aCrear.length) {
+    await supabase
+      .from('promo_filtro')
+      .insert(aCrear.map((id) => ({ id_promo: promoId, id_filtro: id })));
+  }
+}
+
 
 export const GET: APIRoute = async ({ params, locals }) => {
   if (!locals.user) return json({ error: 'No autenticado' }, 401);
@@ -54,6 +113,10 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
   for (const field of EDITABLE_FIELDS) {
     if (field in body) updates[field] = body[field];
   }
+  // `canal` es un enum: si el cliente manda cualquier otra cosa, se cae a
+  // 'enlocal' en vez de reventar la request con un 500 de Postgres.
+  if ('canal' in updates) updates.canal = normalizarCanal(updates.canal);
+  if ('exclusiva' in updates) updates.exclusiva = !!updates.exclusiva;
   updates.updated_at = new Date().toISOString();
 
   // RLS (policy de "solo el dueño edita") ya garantiza que solo el vendedor
@@ -67,6 +130,12 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
 
   if (error) return json({ error: error.message }, 500);
   if (!data) return json({ error: 'No encontrada' }, 404);
+
+  // Los filtros que elige el vendedor viven en `promo_filtro`, no en columnas
+  // de `promo`, así que van aparte del update anterior.
+  if ('filtros_manuales' in body) {
+    await syncFiltrosManuales(locals.supabase, params.id, body.filtros_manuales);
+  }
 
   // La imagen vive en `promo_imagen`, no en una columna de `promo`. Se
   // maneja una sola imagen principal (orden = 0); ver índice único

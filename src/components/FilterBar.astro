@@ -1,30 +1,60 @@
 ---
-const SUPABASE_URL = import.meta.env.PUBLIC_SUPABASE_URL;
-const quickFilters = [
-  { label: 'Destacadas', icon: 'destacadas.webp' },
-  { label: 'Exclusivas', icon: 'exclusivas.webp' },
-  { label: 'Cerca tuyo', icon: 'cercatuyo.webp' },
-  { label: 'Nuevas', icon: 'nuevas.webp' },
-  { label: 'Vence pronto', icon: 'vencepronto.webp' },
-  { label: 'En local', icon: 'enlocal.webp' },
-  { label: 'Online', icon: 'online.webp' },
-  { label: 'En efectivo', icon: 'enefectivo.webp' },
-  { label: 'Con tarjeta', icon: 'contarjeta.webp' },
-];
-function iconUrl(name: string) {
-  return `${SUPABASE_URL}/storage/v1/object/public/filtros/${name}`;
+import type { FilterData } from '../lib/promos';
+import { getFilters, filterIconUrl } from '../lib/promos';
+
+const supabase = Astro.locals.supabase;
+let filtros: FilterData[] = [];
+try {
+  filtros = await getFilters(supabase);
+} catch {
+  // El catálogo es crítico para la navegación, pero no vale la pena tumbar la
+  // home si la consulta falla: las promos siguen viniendo de los RPCs.
+  filtros = [];
 }
+
+const chips = filtros.map((f) => ({
+  ...f,
+  iconUrl: filterIconUrl(supabase, f.icono),
+}));
+
+const activo = Astro.url.searchParams.get('filtro');
+// El texto y la categoría sobreviven al cambio de filtro: buscar "mc" y
+// luego acotar a "Nuevas" tiene que ser un refinamiento, no empezar de cero.
+const otros = ['q', 'categoria'].filter((k) => Astro.url.searchParams.get(k));
+
+const chipClass = (slug: string) =>
+  [
+    'flex shrink-0 items-center gap-2.5 rounded-full px-4 py-2 text-sm font-medium transition-colors',
+    slug === activo
+      ? 'bg-offer text-ink shadow-sm'
+      : 'bg-sand-200 text-ink-soft hover:bg-sand-300',
+  ].join(' ');
+
+// El filtro viaja por la URL, no en estado de React: así el resultado es
+// compartible y el botón atrás del browser funciona.
+const href = (slug: string) => {
+  const p = new URLSearchParams();
+  if (slug) p.set('filtro', slug);
+  for (const k of otros) p.set(k, Astro.url.searchParams.get(k) as string);
+  const qs = p.toString();
+  return qs ? `/buscar?${qs}` : '/buscar';
+};
 ---
-<div class="bg-white">
-  <div class="mx-auto flex max-w-6xl items-center gap-2 overflow-x-auto px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-    {quickFilters.map((f) => (
-      <button
-        type="button"
-        class="flex shrink-0 items-center gap-2.5 rounded-full bg-sand-200 px-4 py-2 text-sm font-medium text-ink-soft transition-colors hover:bg-sand-300"
-      >
-        <img src={iconUrl(f.icon)} alt="" width={28} height={28} loading="lazy" class="h-7 w-7 object-contain" />
-        {f.label}
-      </button>
-    ))}
+{chips.length > 0 && (
+  <div class="bg-white">
+    <nav
+      aria-label="Filtros de promociones"
+      class="mx-auto flex max-w-6xl items-center gap-2 overflow-x-auto px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      <a href={href('')} aria-current={activo ? undefined : 'page'} class={chipClass('')}>Todas</a>
+      {chips.map((f) => (
+        <a href={href(f.slug)} aria-current={f.slug === activo ? 'page' : undefined} class={chipClass(f.slug)}>
+          {f.iconUrl && (
+            <img src={f.iconUrl} alt="" width={28} height={28} loading="lazy" class="h-7 w-7 object-contain" />
+          )}
+          {f.nombre}
+        </a>
+      ))}
+    </nav>
   </div>
-</div>
+)}

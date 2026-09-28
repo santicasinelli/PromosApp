@@ -12,9 +12,8 @@ const formatDistance = (m: number) => {
 export default function PromoCardReact({ promo }: { promo: PromoCardData }) {
   const hasDiscount =
     promo.original_price != null && promo.promo_price != null && promo.original_price > promo.promo_price;
-  const discountPct = hasDiscount
-    ? Math.round(100 - (promo.promo_price! / promo.original_price!) * 100)
-    : null;
+  const offerLabel = promo.offer_label?.trim();
+  const sellerLogo = promo.seller.logo_url;
 
   return (
     <button
@@ -35,8 +34,30 @@ export default function PromoCardReact({ promo }: { promo: PromoCardData }) {
           <div className="grid h-full place-items-center text-ink-soft/50">Sin imagen</div>
         )}
 
-        {/* Badges */}
-        <div className="absolute left-2.5 top-2.5 flex items-start gap-2">
+        {/* Logo de exclusiva: cuadro chico pegado a la esquina superior
+            izquierda de la foto. Con `object-cover` en un cuadro cuadrado se
+            recorta arriba y abajo, que es lo que se quiere. Sin fondo ni
+            sombra detrás. */}
+        {promo.exclusiva && (
+          <span
+            title="Promo exclusiva"
+            className="pointer-events-none absolute left-1.5 top-1.5 z-10 block h-8 w-8 overflow-hidden sm:h-10 sm:w-10"
+          >
+            <img
+              src="/logoexclusiva.webp"
+              alt=""
+              className="h-full w-full object-cover"
+              loading="lazy"
+              draggable={false}
+            />
+          </span>
+        )}
+
+        {/* Badges. Con el logo de exclusiva, GOLD se corre a la derecha para
+            no quedar debajo. */}
+        <div
+          className={`absolute top-1.5 flex items-start gap-2 sm:top-2.5 ${promo.exclusiva ? 'right-1.5 sm:right-2.5' : 'left-1.5 sm:left-2.5'}`}
+        >
           {promo.is_gold && (
             <span className="rounded-md bg-brand px-2 py-0.5 text-[10px] font-bold italic text-white shadow-sm sm:px-2.5 sm:py-1 sm:text-[11px]">
               GOLD
@@ -44,31 +65,46 @@ export default function PromoCardReact({ promo }: { promo: PromoCardData }) {
           )}
         </div>
 
-        {discountPct && (
-          <span className="absolute right-2 top-2 rounded-md bg-mustard px-2 py-0.5 text-xs font-extrabold italic text-ink shadow-sm sm:right-2.5 sm:top-2.5 sm:px-2.5 sm:py-1 sm:text-sm">
-            -{discountPct}%
+        {/* Oferta, sobre la imagen y pegada al borde izquierdo */}
+        {offerLabel && (
+          <span className="absolute bottom-2.5 left-0 max-w-[calc(100%-0.625rem)] truncate rounded-r-md bg-offer px-1.5 py-0.5 text-[9px] font-extrabold uppercase italic leading-tight text-ink shadow-sm sm:px-2 sm:text-[10px]">
+            {offerLabel}
           </span>
         )}
       </div>
 
       {/* Body */}
-      <div className="p-2.5 sm:p-3.5">
-        <p className="mb-1 text-[9px] font-semibold uppercase tracking-wide text-ink-soft/60 sm:text-[11px]">
-          {promo.seller.business_name}
-        </p>
+      <div className="p-2 sm:p-2.5">
+        {/* Comercio: logo chiquito a la izquierda + nombre */}
+        <div className="mb-1 flex items-center gap-2">
+          {sellerLogo && (
+            <img
+              src={sellerLogo}
+              alt=""
+              className="h-6 w-6 shrink-0 rounded-md object-cover ring-1 ring-sand-300 sm:h-7 sm:w-7"
+              loading="lazy"
+              draggable={false}
+            />
+          )}
+          <p className="min-w-0 flex-1 truncate font-display text-[11px] font-normal leading-tight tracking-wide text-ink sm:text-[13px]">
+            {promo.seller.business_name}
+          </p>
+        </div>
         <h3 className="line-clamp-2 font-display text-[13px] font-bold leading-snug text-ink sm:text-[15px]">
           {promo.title}
         </h3>
 
-        <div className="mt-2.5 flex items-end justify-between">
+        <div className="mt-1.5 flex items-end justify-between">
           <div className="flex flex-col gap-1">
+            {hasDiscount && (
+              <span className="text-[11px] font-medium text-ink-soft/60 line-through sm:text-sm">
+                {fmt(promo.original_price!)}
+              </span>
+            )}
             {promo.promo_price != null && (
-              <div className="flex items-baseline gap-1.5 sm:gap-2">
-                <span className="font-display text-sm font-bold text-brand sm:text-lg">{fmt(promo.promo_price)}</span>
-                {hasDiscount && (
-                  <span className="text-xs text-ink-soft/60 line-through sm:text-sm">{fmt(promo.original_price!)}</span>
-                )}
-              </div>
+              <span className="font-display text-base font-bold leading-none text-brand sm:text-xl">
+                {fmt(promo.promo_price)}
+              </span>
             )}
             {promo.distance_m != null && (
               <span className="flex items-center gap-1 text-[11px] text-ink-soft/60 sm:text-xs">

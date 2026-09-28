@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { NO_CACHE_HEADERS } from '../../../lib/cache';
 import { getOwnSeller } from '../../../lib/sellerAuth';
+import { normalizarCanal } from '../../../lib/promos';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -8,22 +9,30 @@ const json = (body: unknown, status = 200) =>
     headers: { 'Content-Type': 'application/json', ...NO_CACHE_HEADERS },
   });
 
+// Los embeds van sin espacios en el anidado: `promo_filtro ( filtros ( slug ) )`
+// hace fallar el parse de select de PostgREST con PGRST100.
 const SELLER_PROMO_FIELDS = `
-  id, nombre, descripcion, precio, estado,
-  id_categoria, id_oferta, oferta_personalizada, created_at,
+  id, nombre, descripcion, precio, precio_anterior, estado,
+  id_categoria, id_oferta, oferta_personalizada, exclusiva, canal, created_at,
+  comercio(online),
   promo_imagen ( path, orden ),
+  promo_filtro(filtros(slug)),
   promo_publicacion ( fechas, inicio, fin, estado )
 `;
 
 function withImageUrl(row: any) {
   const images = [...(row.promo_imagen ?? [])].sort((a: any, b: any) => a.orden - b.orden);
-  const { promo_imagen, promo_publicacion, ...rest } = row;
+  const { promo_imagen, promo_publicacion, promo_filtro, comercio, ...rest } = row;
   const activePub = (promo_publicacion ?? [])
     .filter((pp: any) => pp.estado === 'ACTIVE' || pp.estado === 'CONFIRMED')
     .sort((a: any, b: any) => new Date(b.created_at ?? b.inicio).getTime() - new Date(a.created_at ?? a.inicio).getTime())[0];
   return {
     ...rest,
     image_url: images[0]?.path ?? null,
+    comercio_online: !!comercio?.online,
+    filtros_manuales: (promo_filtro ?? [])
+      .map((pf: any) => pf.filtros?.slug)
+      .filter((s: string | null): s is string => !!s),
     fechas: activePub?.fechas ?? null,
     pub_inicio: activePub?.inicio ?? null,
     pub_fin: activePub?.fin ?? null,
@@ -54,6 +63,11 @@ export const POST: APIRoute = async ({ locals, request }) => {
 
   const body = await request.json();
 
+  // Un comercio online solo puede tener promos `online` (ver trigger
+  // `promo_validar_canal`). Normalizar a `enlocal` a ciegas lo haria fallar,
+  // asi que se resuelve el canal segun el tipo de comercio.
+  const canal = seller.online ? 'online' : normalizarCanal(body.canal);
+
   // Toda promo nueva nace como borrador (flujo 7: "Autoguardado en Borradores").
   // `estado` no se manda: la columna tiene DEFAULT 'DRAFT' (ver migración de alineación).
   const { data, error } = await locals.supabase
@@ -64,7 +78,9 @@ export const POST: APIRoute = async ({ locals, request }) => {
       descripcion: body.descripcion ?? body.description ?? null,
       id_categoria: body.id_categoria ?? null,
       precio: body.precio ?? null,
-      exclusiva: false,
+      precio_anterior: body.precio_anterior ?? body.original_price ?? null,
+      exclusiva: !!body.exclusiva,
+      canal,
     })
     .select(SELLER_PROMO_FIELDS)
     .single();

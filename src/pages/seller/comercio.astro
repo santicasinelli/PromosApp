@@ -58,8 +58,9 @@ const isOnline = comercio?.online === true;
 const { data: promoRows } = await supabase
   .from('promo')
   .select(`
-    id, nombre, precio,
-    comercio:comercio ( id, nombre, direccion:direccion ( ciudad:ciudad ( nombre ) ) ),
+    id, nombre, descripcion, precio, precio_anterior, oferta_personalizada,
+    oferta:oferta ( nombre ),
+    comercio:comercio ( id, nombre, logo_path, direccion:direccion ( ciudad:ciudad ( nombre ) ) ),
     promo_imagen ( path, orden ),
     promo_publicacion!inner ( destacar, publicar_instagram, estado )
   `)
@@ -69,7 +70,7 @@ const { data: promoRows } = await supabase
   .order('created_at', { ascending: false });
 
 const activePromos = (promoRows ?? []).map((row) =>
-  mapEmbeddedPromo(row as unknown as EmbeddedPromoRow)
+  mapEmbeddedPromo(row as unknown as EmbeddedPromoRow, supabase)
 );
 
 const fmtPrice = (n: number | null) =>
