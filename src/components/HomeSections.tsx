@@ -30,10 +30,10 @@ function Row({
           {chunks.map((chunk, ri) => (
             <div
               key={ri}
-              className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className={`-mx-4 flex snap-x gap-3 overflow-x-auto pb-2 pr-4 ${ri === 1 ? 'pl-8' : 'pl-4'} [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
             >
               {chunk.map((p) => (
-                <div key={p.id} className="w-64 shrink-0 snap-start">
+                <div key={p.id} className="w-40 shrink-0 snap-start sm:w-56">
                   <PromoCardReact promo={p} />
                 </div>
               ))}
@@ -53,9 +53,9 @@ function SkeletonRow() {
       <div className="mb-3 h-5 w-40 animate-pulse rounded bg-sand-300" />
       <div className="flex flex-col gap-3">
         {[0, 1].map((r) => (
-          <div key={r} className="-mx-4 flex gap-3 overflow-hidden px-4">
+          <div key={r} className={`-mx-4 flex gap-3 overflow-hidden pr-4 ${r === 1 ? 'pl-8' : 'pl-4'}`}>
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-48 w-64 shrink-0 animate-pulse rounded-card bg-sand-200 sm:h-52" />
+              <div key={i} className="h-56 w-40 shrink-0 animate-pulse rounded-card bg-sand-200 sm:h-72 sm:w-56" />
             ))}
           </div>
         ))}

@@ -6,25 +6,15 @@ interface Props {
 }
 const { promo } = Astro.props;
 
-const hasDiscount =
-  promo.original_price != null && promo.promo_price != null && promo.original_price > promo.promo_price;
 const offerLabel = promo.offer_label?.trim();
-
-const fmt = (n: number) =>
-  new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
-
-const formatDistance = (m: number) => {
-  if (m < 1000) return `${m} m`;
-  return `${(m / 1000).toFixed(1)} km`;
-};
 ---
 <button
   type="button"
   class="promo-card group w-full overflow-hidden rounded-card border border-sand-300 bg-white text-left shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_28px_rgba(35,31,26,0.13)]"
   data-promo={JSON.stringify(promo)}
 >
-  <!-- Image area -->
-  <div class="relative h-20 w-full overflow-hidden bg-sand-200 sm:h-24">
+  <!-- Image area 3:4 (vertical) -->
+  <div class="relative aspect-[3/4] w-full overflow-hidden bg-sand-200">
     {promo.image_url ? (
       <img
         src={promo.image_url}
@@ -54,8 +44,8 @@ const formatDistance = (m: number) => {
       </span>
     )}
 
-    <!-- Badges. Con el logo de exclusiva, GOLD se corre a la derecha para no
-         quedar debajo. -->
+    <!-- GOLD: con el logo de exclusiva se corre a la derecha para no quedar
+         debajo. -->
     <div
       class:list={[
         'absolute top-1.5 flex items-start gap-2 sm:top-2.5',
@@ -68,73 +58,34 @@ const formatDistance = (m: number) => {
         </span>
       )}
     </div>
-  </div>
 
-  <!-- Body -->
-  <div class="p-2 sm:p-2.5">
+    <!-- Oferta, sobre la imagen y pegada al borde izquierdo -->
     {offerLabel && (
-      <span class="mb-1 inline-block max-w-full truncate rounded-md bg-offer px-1.5 py-0.5 text-[9px] font-extrabold uppercase italic leading-tight text-ink shadow-sm sm:px-2 sm:text-[10px]">
+      <span class="absolute bottom-2.5 left-0 max-w-[calc(100%-0.625rem)] truncate rounded-r-md bg-offer px-1.5 py-0.5 text-[9px] font-extrabold uppercase italic leading-tight text-ink shadow-sm sm:px-2 sm:text-[10px]">
         {offerLabel}
       </span>
     )}
-    <!-- Comercio: logo chiquito a la izquierda + nombre, y la distancia (o
-         ciudad) a la derecha en azul. Altura fija para que las cards sin logo
-         midan igual que las que tienen. -->
-    <div class="mb-1 flex h-6 items-center gap-2 sm:h-7">
-      {promo.seller.logo_url && (
-        <img
-          src={promo.seller.logo_url}
-          alt=""
-          class="h-6 w-6 shrink-0 rounded-md object-cover ring-1 ring-sand-300 sm:h-7 sm:w-7"
-          loading="lazy"
-          draggable="false"
-        />
-      )}
-      <p class="min-w-0 flex-1 truncate font-display text-[11px] font-normal leading-tight tracking-wide text-ink sm:text-[13px]">
-        {promo.seller.business_name}
-      </p>
-      {promo.distance_m != null ? (
-        <span class="flex shrink-0 items-center gap-1 text-[11px] font-medium text-blue-600 sm:text-xs">
-          <svg class="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-            <circle cx="12" cy="10" r="3"></circle>
-          </svg>
-          {formatDistance(promo.distance_m)}
-        </span>
-      ) : promo.seller.city ? (
-        <span class="flex shrink-0 items-center gap-1 text-[11px] font-medium text-blue-600 sm:text-xs">
-          <svg class="h-2.5 w-2.5 shrink-0 sm:h-3 sm:w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-            <circle cx="12" cy="10" r="3"></circle>
-          </svg>
-          {promo.seller.city}
-        </span>
-      ) : null}
-    </div>
-    <h3 class="line-clamp-1 font-display text-[13px] font-bold leading-snug text-ink sm:text-[15px]">
-      {promo.title}
-    </h3>
+  </div>
 
-    <!-- Precios: el final va a la derecha del anterior, y "Ver más" a la
-         derecha de ambos. `min-h` reserva la altura aunque la promo no tenga
-         precios, para que todas las cards midan lo mismo. -->
-    <div class="mt-1 flex min-h-6 items-center gap-2 sm:min-h-7">
-      <div class="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-        {hasDiscount && (
-          <span class="text-[11px] font-medium text-ink-soft/60 line-through sm:text-sm">
-            {fmt(promo.original_price!)}
-          </span>
-        )}
-        {promo.promo_price != null && (
-          <span class="font-display text-base font-bold leading-none text-brand sm:text-xl">
-            {fmt(promo.promo_price)}
-          </span>
-        )}
-      </div>
-
-      <span class="ml-auto shrink-0 rounded-lg bg-brand px-2.5 py-1 text-[9px] font-bold italic text-white transition-colors group-hover:bg-brand-dark sm:px-3 sm:py-1.5 sm:text-[11px]">
-        Ver más
-      </span>
-    </div>
+  <!-- Footer: logo + nombre a la izquierda, "Ver más" a la derecha. El resto
+       de la promo se ve al abrirla. -->
+  <div class="flex min-h-10 items-center gap-2 p-2 sm:min-h-11 sm:p-2.5">
+    {promo.seller.logo_url && (
+      <img
+        src={promo.seller.logo_url}
+        alt=""
+        class="h-6 w-6 shrink-0 rounded-md object-cover ring-1 ring-sand-300 sm:h-7 sm:w-7"
+        loading="lazy"
+        draggable="false"
+      />
+    )}
+    <p class="min-w-0 flex-1 truncate font-display text-[13px] font-normal leading-tight tracking-wide text-ink sm:text-[15px]">
+      {promo.seller.business_name}
+    </p>
+    <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-600 text-white transition-colors group-hover:bg-red-700 sm:h-7 sm:w-7">
+      <svg class="h-3.5 w-3.5 sm:h-4 sm:w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+    </span>
   </div>
 </button>
