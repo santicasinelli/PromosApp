@@ -20,14 +20,23 @@ function Row({
   promos: PromoCardData[];
   emptyMessage: string;
 }) {
+  const half = Math.ceil(promos.length / 2);
+  const chunks = [promos.slice(0, half), promos.slice(half)].filter((c) => c.length > 0);
   return (
     <section className="mx-auto max-w-6xl px-4 py-5">
       <h2 className="mb-3 text-lg font-semibold">{title}</h2>
       {promos.length > 0 ? (
-        <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {promos.map((p) => (
-            <div key={p.id} className="w-[42vw] shrink-0 snap-start sm:w-64">
-              <PromoCardReact promo={p} />
+        <div className="flex flex-col gap-3">
+          {chunks.map((chunk, ri) => (
+            <div
+              key={ri}
+              className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {chunk.map((p) => (
+                <div key={p.id} className="w-64 shrink-0 snap-start">
+                  <PromoCardReact promo={p} />
+                </div>
+              ))}
             </div>
           ))}
         </div>
@@ -42,9 +51,13 @@ function SkeletonRow() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-5">
       <div className="mb-3 h-5 w-40 animate-pulse rounded bg-sand-300" />
-      <div className="flex gap-3 overflow-hidden">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-48 w-[42vw] shrink-0 animate-pulse rounded-card bg-sand-200 sm:h-52 sm:w-64" />
+      <div className="flex flex-col gap-3">
+        {[0, 1].map((r) => (
+          <div key={r} className="-mx-4 flex gap-3 overflow-hidden px-4">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-48 w-64 shrink-0 animate-pulse rounded-card bg-sand-200 sm:h-52" />
+            ))}
+          </div>
         ))}
       </div>
     </section>
