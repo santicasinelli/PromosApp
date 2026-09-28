@@ -59,12 +59,12 @@ export default function PromoDrawer() {
   const description = promo.description?.trim();
 
   const blur = progress * 26;
-  const overlay = progress * 0.7;
+  const overlay = progress * 0.85;
 
   return (
     <div className="fixed inset-0 z-40 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={`Detalle de ${promo.title}`}>
       <div className="absolute inset-0 bg-ink/40" onClick={() => setPromo(null)} />
-      <aside className="relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-card bg-ink shadow-xl">
+      <aside className="relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-card bg-white shadow-xl">
         {/* Fondo: la imagen de la promo. Al principio nítida en la parte
             superior; al hacer scroll se va difuminando. */}
         <div className="absolute inset-0 overflow-hidden">
@@ -78,11 +78,11 @@ export default function PromoDrawer() {
           )}
         </div>
 
-        {/* Oscurecimiento parejo que crece con el scroll (sin degradado) */}
-        <div className="absolute inset-0 bg-ink" style={{ opacity: overlay }} />
+        {/* Aclarado parejo que crece con el scroll (hacia blanco) */}
+        <div className="absolute inset-0 bg-white" style={{ opacity: overlay }} />
 
-        {/* Parte inferior difuminada desde el inicio (vista inicial) */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-ink/85 via-ink/40 to-transparent" />
+        {/* Base difuminada en claro desde el inicio (vista inicial) */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-white/90 via-white/35 to-transparent" />
 
         {/* Logo de exclusiva: cuadro pegado a la esquina superior izquierda. */}
         {promo.exclusiva && (
@@ -117,7 +117,7 @@ export default function PromoDrawer() {
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className="relative z-10 flex flex-1 flex-col gap-4 overflow-y-auto p-5 [text-shadow:0_1px_3px_rgba(35,31,26,0.5)]"
+          className="relative z-10 flex flex-1 flex-col gap-4 overflow-y-auto p-5"
         >
           {/* Espacio de la imagen al inicio: garantiza scroll para que la
               vista inicial muestre la foto con la base difuminada y, al hacer
@@ -131,27 +131,27 @@ export default function PromoDrawer() {
           <div>
             <a
               href={`/comercio/${promo.seller.id}`}
-              className={`block text-[11px] font-semibold uppercase tracking-wide text-white/70 hover:text-white ${offerLabel ? '' : 'mb-1'}`}
+              className={`block text-[11px] font-semibold uppercase tracking-wide text-ink-soft/80 hover:text-brand ${offerLabel ? '' : 'mb-1'}`}
             >
               {promo.seller.business_name}
             </a>
-            <h2 className="mt-1 font-display text-2xl font-bold leading-snug text-white">{promo.title}</h2>
+            <h2 className="mt-1 font-display text-2xl font-bold leading-snug text-ink">{promo.title}</h2>
             {description && (
-              <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-white/80">{description}</p>
+              <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-soft">{description}</p>
             )}
           </div>
 
           <div className="flex flex-col gap-0.5">
             {hasDiscount && (
-              <span className="text-lg font-medium text-brand line-through">{fmt(promo.original_price!)}</span>
+              <span className="text-lg font-medium text-ink-soft/60 line-through decoration-brand decoration-2">{fmt(promo.original_price!)}</span>
             )}
             {promo.promo_price != null && (
-              <span className="font-display text-3xl font-bold leading-none text-offer">{fmt(promo.promo_price)}</span>
+              <span className="font-display text-3xl font-bold leading-none text-brand">{fmt(promo.promo_price)}</span>
             )}
           </div>
 
           {promo.distance_m != null && (
-            <div className="flex items-center gap-2 text-sm text-white/85">
+            <div className="flex items-center gap-2 text-sm text-ink-soft">
               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
                 <circle cx="12" cy="10" r="3"></circle>
