@@ -10,9 +10,6 @@ const { data: usuario } = await supabase
   .maybeSingle();
 
 const fullName = usuario ? `${usuario.nombre} ${usuario.apellido}`.trim() : null;
-const initials = usuario
-  ? `${usuario.nombre?.[0] ?? ''}${usuario.apellido?.[0] ?? ''}`.toUpperCase()
-  : '?';
 const isSeller = usuario?.tipo === 'V' || usuario?.tipo === 'A';
 const isAdmin = usuario?.tipo === 'A';
 const cityName = (usuario as any)?.ciudad?.nombre ?? null;
@@ -43,11 +40,8 @@ const fmtPhone = (t: string | null) => {
   <main id="contenido" class="flex-1 pb-20 pt-6">
     <div class="mx-auto max-w-lg px-4">
 
-      <!-- Avatar + Identity -->
+      <!-- Identidad -->
       <div class="flex flex-col items-center gap-3 pb-8">
-        <div class="flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-brand to-brand-dark text-3xl font-semibold text-white shadow-lg">
-          {initials}
-        </div>
         <div class="text-center">
           <h1 class="text-xl font-semibold text-ink">{fullName ?? 'Sin nombre'}</h1>
           <p class="mt-0.5 text-sm text-ink-soft">{usuario?.mail ?? user!.email}</p>
@@ -145,6 +139,14 @@ const fmtPhone = (t: string | null) => {
               <path d="m9 18 6-6-6-6"/>
             </svg>
           </a>
+
+          <div class="border-t border-sand-200"></div>
+          <button id="logout-btn" class="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sand-200 hover:text-brand">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 shrink-0 text-ink-soft">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>
+            </svg>
+            <span class="text-sm font-medium">Cerrar sesión</span>
+          </button>
         </div>
       </div>
 
@@ -164,12 +166,7 @@ const fmtPhone = (t: string | null) => {
         </div>
       </div>
 
-      <!-- Logout -->
-      <button id="logout-btn" class="w-full py-3 text-center text-sm font-medium text-ink-soft transition-colors hover:text-brand">
-        Cerrar sesión
-      </button>
-
-    </div>
+      </div>
   </main>
 
   <script>

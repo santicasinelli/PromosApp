@@ -22,6 +22,7 @@ export default function PromoDrawer() {
   const [promo, setPromo] = useState<PromoCardData | null>(null);
   const [fromMap, setFromMap] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [isDark, setIsDark] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -35,6 +36,42 @@ export default function PromoDrawer() {
     window.addEventListener('promosapp:open-promo', handler);
     return () => window.removeEventListener('promosapp:open-promo', handler);
   }, []);
+
+  // Decide si el difuminado de la imagen debe ser claro (texto oscuro) u
+  // oscuro (texto blanco), según la luminosidad promedio de la foto. Si no se
+  // puede leer la imagen (CORS, error), se queda con el modo claro actual.
+  useEffect(() => {
+    if (!promo?.image_url) return;
+    let cancelled = false;
+    setIsDark(false);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const w = 16;
+        const h = Math.max(1, Math.round((16 * img.naturalHeight) / img.naturalWidth));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0, w, h);
+        const data = ctx.getImageData(0, 0, w, h).data;
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+        }
+        const avg = sum / (data.length / 4) / 255;
+        if (!cancelled) setIsDark(avg < 0.5);
+      } catch {
+        if (!cancelled) setIsDark(false);
+      }
+    };
+    img.src = promo.image_url;
+    return () => {
+      cancelled = true;
+    };
+  }, [promo]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -78,11 +115,14 @@ export default function PromoDrawer() {
           )}
         </div>
 
-        {/* Aclarado parejo que crece con el scroll (hacia blanco) */}
-        <div className="absolute inset-0 bg-white" style={{ opacity: overlay }} />
+        {/* Aclarado/oscurecido parejo que crece con el scroll */}
+        <div className={`absolute inset-0 ${isDark ? 'bg-ink' : 'bg-white'}`} style={{ opacity: overlay }} />
 
-        {/* Base difuminada en claro desde el inicio (vista inicial) */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-white/90 via-white/35 to-transparent" />
+        {/* Base difuminada desde el inicio (vista inicial): clara con texto
+            oscuro, u oscura con texto blanco según la imagen. */}
+        <div className={`pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t to-transparent ${
+          isDark ? 'from-ink/90 via-ink/35' : 'from-white/90 via-white/35'
+        }`} />
 
         {/* Logo de exclusiva: cuadro pegado a la esquina superior izquierda. */}
         {promo.exclusiva && (
@@ -144,20 +184,22 @@ export default function PromoDrawer() {
             )}
             <a
               href={`/comercio/${promo.seller.id}`}
-              className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-wide text-ink hover:text-brand sm:text-[15px]"
+              className={`min-w-0 flex-1 truncate text-[13px] font-semibold tracking-wide sm:text-[15px] ${
+                isDark ? 'text-white/90 hover:text-white' : 'text-ink hover:text-brand'
+              }`}
             >
               {promo.seller.business_name}
             </a>
           </div>
-            <h2 className="mt-1 font-display text-2xl font-bold leading-snug text-ink">{promo.title}</h2>
+            <h2 className={`mt-1 font-display text-2xl font-bold leading-snug ${isDark ? 'text-white' : 'text-ink'}`}>{promo.title}</h2>
             {description && (
-              <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-soft">{description}</p>
+              <p className={`mt-2 whitespace-pre-line text-sm leading-relaxed ${isDark ? 'text-white/75' : 'text-ink-soft'}`}>{description}</p>
             )}
           </div>
 
           <div className="flex flex-col gap-0.5">
             {hasDiscount && (
-              <span className="text-lg font-medium text-ink-soft/60 line-through decoration-brand decoration-2">{fmt(promo.original_price!)}</span>
+              <span className={`text-lg font-medium line-through decoration-brand decoration-2 ${isDark ? 'text-white/60' : 'text-ink-soft/60'}`}>{fmt(promo.original_price!)}</span>
             )}
             {promo.promo_price != null && (
               <span className="font-display text-3xl font-bold leading-none text-brand">{fmt(promo.promo_price)}</span>

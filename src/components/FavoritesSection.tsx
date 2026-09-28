@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import PromoCardReact from './PromoCardReact';
 import type { PromoCardData } from '../lib/promos';
+import { subscribeFavorites } from '../lib/favoriteStore';
 
 export default function FavoritesSection() {
   const [state, setState] = useState<{
@@ -10,10 +11,9 @@ export default function FavoritesSection() {
   }>({ loading: true, authenticated: false, favorites: [] });
 
   useEffect(() => {
-    fetch('/api/favorites')
-      .then((r) => r.json())
-      .then((data) => setState({ loading: false, authenticated: data.authenticated, favorites: data.favorites ?? [] }))
-      .catch(() => setState({ loading: false, authenticated: false, favorites: [] }));
+    return subscribeFavorites((s) =>
+      setState({ loading: s.loading, authenticated: s.authenticated, favorites: s.favorites }),
+    );
   }, []);
 
   if (state.loading) return null;

@@ -647,7 +647,7 @@ export default function PromoEditor({
         </div>
         <div className="sticky top-24 flex flex-1 flex-col items-center justify-center rounded-card border border-sand-300 bg-white p-5 shadow-card">
           <div className="w-64">
-            <PromoCardReact promo={previewPromo as any} />
+            <PromoCardReact promo={previewPromo as any} showFavorite={false} />
           </div>
         </div>
       </div>

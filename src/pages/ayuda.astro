@@ -1,0 +1,138 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { publicCacheHeaders } from '../lib/cache';
+
+// Página estática y pública: segura de cachear igual para cualquier visitante.
+Astro.response.headers.set('Cache-Control', publicCacheHeaders(3600, 86400)['Cache-Control']);
+
+const CONTACT_EMAIL = 'promosappcontact@gmail.com';
+
+// FAQ agrupadas: cómo funciona para quien busca promos y para quien las publica.
+const faqs = [
+  {
+    group: 'Para encontrar promos',
+    items: [
+      {
+        q: '¿Cómo elijo mi ciudad?',
+        a: 'Al entrar por primera vez te pedimos la ciudad (con tu ubicación o escribiéndola a mano). También podés cambiarla desde el botón "Ciudad" del menú. Las promos que ves y las distancias se calculan sobre esa ciudad.',
+      },
+      {
+        q: '¿Dónde veo las promociones?',
+        a: 'En la página principal: las secciones Exclusivas, Destacadas, Cerca tuyo y Todas. Arriba tenés las categorías para filtrar por rubro y el buscador para encontrar comercios y ofertas por nombre.',
+      },
+      {
+        q: '¿Qué significa el logo de "Exclusiva"?',
+        a: 'Las promociones marcadas como exclusivas son ofertas propias de PromosApp: solo se encuentran acá, con descuentos especiales para los usuarios de la app.',
+      },
+      {
+        q: '¿Qué es una promo destacada (GOLD)?',
+        a: 'Las promos destacadas llevan el sello GOLD y aparecen priorizadas en la app. Pueden incluir difusión en redes.',
+      },
+      {
+        q: '¿Cómo veo los detalles de una oferta?',
+        a: 'Tocá cualquier promo para abrirla: ahí están el descuento, las condiciones (ej. "50% OFF en prendas seleccionadas"), los días válidos y el precio anterior tachado frente al precio de la promo.',
+      },
+      {
+        q: '¿Cómo encuentro comercios cerca de mi ubicación?',
+        a: 'Desde el mapa: el pin azul pulante es tu ubicación y los otros pines son las promos activas en su dirección. También hay una sección "Cerca tuyo" en la Home según la distancia a tu ciudad.',
+      },
+      {
+        q: '¿Qué pasa con los comercios online?',
+        a: 'Un comercio solo online no tiene local físico: sus promos no aparecen en el mapa ni muestran distancia, y el canje se hace por la web del comercio.',
+      },
+      {
+        q: '¿Puedo guardar promos favoritas?',
+        a: 'Sí: presioná el corazón en la card de una promo y se guarda en tu lista de Favoritos, siempre que tengas una cuenta iniciada.',
+      },
+    ],
+  },
+  {
+    group: 'Para comercios',
+    items: [
+      {
+        q: '¿Cómo publico una promo?',
+        a: 'Creá tu comercio (con o sin local físico) y después publicá tu primera promo desde el panel de vendedor. Podés elegir cómo se redime: en el local, online o ambas, y agregar medios de pago como efectivo o tarjeta.',
+      },
+      {
+        q: '¿Qué tipos de oferta existen?',
+        a: 'El editor permite definir tipo de oferta, descuento personalizado (ej. "2x1"), condiciones y días válidos. La app arma el badge de la oferta automáticamente.',
+      },
+      {
+        q: '¿Qué es el plan Pro?',
+        a: 'El plan Pro destaca tus promos (sello GOLD) y las prioriza frente a usuarios. Se gestiona desde el panel del vendedor.',
+      },
+    ],
+  },
+];
+---
+<Layout
+  title="Ayuda — PromosApp"
+  description="Preguntas frecuentes sobre cómo funciona PromosApp: promos, exclusivas, mapa, comercios y contacto."
+>
+  <main class="flex-1">
+    <div class="mx-auto w-full max-w-3xl px-4 py-10">
+      <header class="mb-8">
+        <h1 class="font-display text-3xl font-bold text-ink">Ayuda</h1>
+        <p class="mt-2 text-ink-soft">
+          Preguntas frecuentes sobre cómo funciona la página. Si te queda alguna duda, escribinos.
+        </p>
+      </header>
+
+      {faqs.map((group) => (
+        <section class="mt-8" aria-labelledby={group.group}>
+          <h2
+            id={group.group}
+            class="mb-3 flex items-center gap-2 font-display text-2xl font-bold text-ink"
+          >
+            <span class="h-5 w-1.5 rounded-full bg-brand" aria-hidden="true"></span>
+            {group.group}
+          </h2>
+          <div class="card divide-y divide-sand-200 overflow-hidden">
+            {group.items.map((faq) => (
+              <details class="group" open={group.items.indexOf(faq) === 0}>
+                <summary
+                  class="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-sm font-semibold text-ink transition-colors hover:bg-sand-100"
+                >
+                  {faq.q}
+                  <span
+                    class="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-sand-300 text-ink-soft transition-transform duration-200 group-open:rotate-180"
+                    aria-hidden="true"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5">
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </span>
+                </summary>
+                <p class="px-5 pb-4 text-sm leading-relaxed text-ink-soft">{faq.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      ))}
+
+      <section class="mt-8" aria-labelledby="contacto">
+        <h2 id="contacto" class="mb-3 flex items-center gap-2 font-display text-2xl font-bold text-ink">
+          <span class="h-5 w-1.5 rounded-full bg-brand" aria-hidden="true"></span>
+          Contacto
+        </h2>
+        <div class="card flex items-center gap-4 p-5">
+          <span class="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand/10 text-brand" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-6 w-6">
+              <rect x="2" y="4" width="20" height="16" rx="2" />
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+            </svg>
+          </span>
+          <div class="min-w-0">
+            <p class="text-sm font-medium text-ink">¿Tenés consultas o sugerencias?</p>
+            <a
+              href={`mailto:${CONTACT_EMAIL}`}
+              class="mt-0.5 inline-block break-all text-sm font-semibold text-brand hover:underline"
+            >
+              {CONTACT_EMAIL}
+            </a>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+</Layout>
