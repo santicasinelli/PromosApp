@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PromoCardData } from '../lib/promos';
 
 const fmt = (n: number) =>
@@ -13,17 +13,24 @@ const formatDistance = (m: number) => {
 /**
  * Modal centrado que se abre al clickear una promo desde cualquier lado
  * (Home, secciones, buscador, etc.) sin navegar a otra página (flujo 4 del brief).
- * El fondo es la imagen de la promo difuminada, con los datos encima.
+ *
+ * Al abrir se ve la imagen con la parte inferior difuminada y parte de los
+ * datos; al hacer scroll la imagen se difumina y terminan de subir todos los
+ * datos.
  */
 export default function PromoDrawer() {
   const [promo, setPromo] = useState<PromoCardData | null>(null);
   const [fromMap, setFromMap] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent<PromoCardData & { fromMap?: boolean }>).detail;
       setPromo(detail);
       setFromMap(Boolean(detail.fromMap));
+      setProgress(0);
+      scrollRef.current?.scrollTo({ top: 0 });
     };
     window.addEventListener('promosapp:open-promo', handler);
     return () => window.removeEventListener('promosapp:open-promo', handler);
@@ -37,6 +44,13 @@ export default function PromoDrawer() {
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
+  function handleScroll() {
+    const el = scrollRef.current;
+    if (!el) return;
+    const max = el.scrollHeight - el.clientHeight;
+    setProgress(max > 0 ? Math.min(1, Math.max(0, el.scrollTop / max)) : 0);
+  }
+
   if (!promo) return null;
 
   const hasDiscount =
@@ -44,18 +58,31 @@ export default function PromoDrawer() {
   const offerLabel = promo.offer_label?.trim();
   const description = promo.description?.trim();
 
+  const blur = progress * 26;
+  const overlay = progress * 0.7;
+
   return (
     <div className="fixed inset-0 z-40 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={`Detalle de ${promo.title}`}>
       <div className="absolute inset-0 bg-ink/40" onClick={() => setPromo(null)} />
       <aside className="relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-card bg-ink shadow-xl">
-        {/* Fondo: la imagen de la promo difuminada */}
+        {/* Fondo: la imagen de la promo. Al principio nítida en la parte
+            superior; al hacer scroll se va difuminando. */}
         <div className="absolute inset-0 overflow-hidden">
           {promo.image_url && (
-            <img src={promo.image_url} alt="" className="h-full w-full scale-110 object-cover blur-lg" />
+            <img
+              src={promo.image_url}
+              alt=""
+              className="h-full w-full object-cover transition-[filter] duration-150"
+              style={{ transform: 'scale(1.08)', filter: `blur(${blur}px)` }}
+            />
           )}
         </div>
-        {/* Oscurecimiento parejo (sin degradado) para que el contenido se lea */}
-        <div className="absolute inset-0 bg-ink/50" />
+
+        {/* Oscurecimiento parejo que crece con el scroll (sin degradado) */}
+        <div className="absolute inset-0 bg-ink" style={{ opacity: overlay }} />
+
+        {/* Parte inferior difuminada desde el inicio (vista inicial) */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-ink/85 via-ink/40 to-transparent" />
 
         {/* Logo de exclusiva: cuadro pegado a la esquina superior izquierda. */}
         {promo.exclusiva && (
@@ -85,8 +112,17 @@ export default function PromoDrawer() {
           ✕
         </button>
 
-        {/* Content, arriba del fondo difuminado */}
-        <div className="relative z-10 flex flex-1 flex-col gap-4 overflow-y-auto p-5 pt-16 [text-shadow:0_1px_3px_rgba(35,31,26,0.5)]">
+        {/* Content, arriba del fondo. El scroll del contenedor maneja la
+            difuminación de la imagen (onScroll). */}
+        <div
+          ref={scrollRef}
+          onScroll={handleScroll}
+          className="relative z-10 flex flex-1 flex-col gap-4 overflow-y-auto p-5 [text-shadow:0_1px_3px_rgba(35,31,26,0.5)]"
+        >
+          {/* Espacio de la imagen al inicio: garantiza scroll para que la
+              vista inicial muestre la foto con la base difuminada y, al hacer
+              scroll, la imagen se difumine y suban todos los datos. */}
+          <div aria-hidden className="h-[55vh] shrink-0" />
           {offerLabel && (
             <span className="inline-block max-w-full self-start truncate rounded-md bg-offer px-2 py-1 text-xs font-extrabold uppercase italic leading-tight text-ink shadow-sm">
               {offerLabel}
