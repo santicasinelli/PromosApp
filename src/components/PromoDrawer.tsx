@@ -58,8 +58,8 @@ export default function PromoDrawer() {
   const offerLabel = promo.offer_label?.trim();
   const description = promo.description?.trim();
 
-  const blur = progress * 26;
-  const overlay = progress * 0.85;
+  const blur = progress * 12;
+  const overlay = progress * 0.45;
 
   return (
     <div className="fixed inset-0 z-40 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={`Detalle de ${promo.title}`}>
@@ -94,8 +94,16 @@ export default function PromoDrawer() {
           </span>
         )}
 
-        {/* GOLD: con el logo de exclusiva se corre a la derecha. */}
-        <div className={`absolute top-2 z-20 flex items-start gap-2 ${promo.exclusiva ? 'right-2' : 'left-2'}`}>
+        {/* Badge de oferta: centrado y pegado al borde superior de la vista. */}
+        {offerLabel && (
+          <span className="absolute left-1/2 top-0 z-20 inline-block max-w-[calc(100%-3rem)] -translate-x-1/2 truncate rounded-b-md rounded-t-none bg-offer px-2 py-1 text-xs font-extrabold uppercase italic leading-tight text-ink shadow-sm">
+            {offerLabel}
+          </span>
+        )}
+
+        {/* GOLD: siempre arriba a la derecha para no pisarse con el badge u
+            otro logo. */}
+        <div className="absolute right-2 top-2 z-20 flex items-start gap-2">
           {promo.is_gold && (
             <span className="rounded-md bg-brand px-2.5 py-1 text-xs font-bold italic text-white shadow-sm">
               GOLD
@@ -123,18 +131,24 @@ export default function PromoDrawer() {
               vista inicial muestre la foto con la base difuminada y, al hacer
               scroll, la imagen se difumine y suban todos los datos. */}
           <div aria-hidden className="h-[55vh] shrink-0" />
-          {offerLabel && (
-            <span className="inline-block max-w-full self-start truncate rounded-md bg-offer px-2 py-1 text-xs font-extrabold uppercase italic leading-tight text-ink shadow-sm">
-              {offerLabel}
-            </span>
-          )}
           <div>
+            <div className="mb-1 flex items-center gap-2">
+            {promo.seller.logo_url && (
+              <img
+                src={promo.seller.logo_url}
+                alt=""
+                className="h-6 w-6 rounded-md object-cover ring-1 ring-sand-300 sm:h-7 sm:w-7"
+                loading="lazy"
+                draggable={false}
+              />
+            )}
             <a
               href={`/comercio/${promo.seller.id}`}
-              className={`block text-[11px] font-semibold uppercase tracking-wide text-ink-soft/80 hover:text-brand ${offerLabel ? '' : 'mb-1'}`}
+              className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-wide text-ink hover:text-brand sm:text-[15px]"
             >
               {promo.seller.business_name}
             </a>
+          </div>
             <h2 className="mt-1 font-display text-2xl font-bold leading-snug text-ink">{promo.title}</h2>
             {description && (
               <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-ink-soft">{description}</p>
@@ -150,20 +164,10 @@ export default function PromoDrawer() {
             )}
           </div>
 
-          {promo.distance_m != null && (
-            <div className="flex items-center gap-2 text-sm text-ink-soft">
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
-                <circle cx="12" cy="10" r="3"></circle>
-              </svg>
-              {formatDistance(promo.distance_m)}
-            </div>
-          )}
-
           <div className="mt-auto flex flex-col gap-2 pt-4">
-            {!fromMap && (
+            {!fromMap && promo.seller.online !== true && (
               <a href={`/mapa?seller=${promo.seller.id}`} className="btn-secondary w-full border-brand text-brand hover:bg-brand/5">
-                Ver en mapa
+                Ver en mapa{promo.distance_m != null ? ` (${formatDistance(promo.distance_m)})` : ''}
               </a>
             )}
             <a href={`/comercio/${promo.seller.id}`} className="btn-primary w-full">

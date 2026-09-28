@@ -7,7 +7,7 @@ const FAVORITE_FIELDS = `
     id, nombre, descripcion, precio, precio_anterior, exclusiva,
     oferta_personalizada,
     oferta:oferta ( nombre ),
-    comercio:comercio ( id, nombre, logo_path, direccion:direccion ( ciudad:ciudad ( nombre ) ) ),
+    comercio:comercio ( id, nombre, online, logo_path, direccion:direccion ( ciudad:ciudad ( nombre ) ) ),
     promo_imagen ( path, orden ),
     promo_publicacion ( destacar, publicar_instagram )
   )

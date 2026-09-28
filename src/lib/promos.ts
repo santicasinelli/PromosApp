@@ -18,6 +18,10 @@ export interface PromoCardData {
     business_name: string;
     city: string;
     address?: string;
+    /** El comercio es solo online (no tiene local físico ni dirección). No debe
+     * mostrar distancia ni links al mapa. Viene de `comercio.online` (ver
+     * `promosapp_card_base` y `mapEmbeddedPromo`). */
+    online?: boolean;
     /** Path del logo en el bucket `logos`, tal como lo arma
      * `promosapp_card_base`. La base no puede devolver la URL pública (no
      * conoce la URL del proyecto ni la key), así que la resuelve el front. */
@@ -152,6 +156,7 @@ export interface EmbeddedPromoRow {
     id: string;
     nombre: string;
     logo_path?: string | null;
+    online?: boolean;
     direccion?: { ciudad?: { nombre: string } | null } | null;
   };
   promo_imagen?: { path: string; orden: number }[] | null;
@@ -177,6 +182,7 @@ export function mapEmbeddedPromo(row: EmbeddedPromoRow, supabase: SupabaseClient
       id: row.comercio.id,
       business_name: row.comercio.nombre,
       city: row.comercio.direccion?.ciudad?.nombre ?? '',
+      online: !!row.comercio.online,
       logo_path: row.comercio.logo_path ?? null,
       logo_url: logoUrl(supabase, row.comercio.logo_path),
     },
