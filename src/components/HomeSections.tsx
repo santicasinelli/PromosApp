@@ -20,25 +20,65 @@ function Row({
   promos: PromoCardData[];
   emptyMessage: string;
 }) {
-  const half = Math.ceil(promos.length / 2);
-  const chunks = [promos.slice(0, half), promos.slice(half)].filter((c) => c.length > 0);
+  // Cantidad de promos que sobra de la primera fila (no entran a la vista) y
+  // por eso van a una segunda fila. Se re-mide al hidratar y al cambiar el
+  // tamaño porque depende del ancho: si la primera fila tiene lugar, la
+  // segunda no se muestra.
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [overflow, setOverflow] = useState(0);
+
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el || promos.length === 0) return;
+    let raf = 0;
+    const compute = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const card = el.querySelector<HTMLElement>('[data-card-width]');
+        if (!card) return;
+        const gap = 12; // gap-3 entre cards
+        const capacity = Math.max(1, Math.floor((el.clientWidth + gap) / (card.offsetWidth + gap)));
+        const next = Math.max(0, promos.length - capacity);
+        setOverflow((prev) => (prev === next ? prev : next));
+      });
+    };
+    compute();
+    const ro = new ResizeObserver(compute);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(raf);
+    };
+  }, [promos.length]);
+
+  const firstCount = promos.length - overflow;
+  const first = promos.slice(0, firstCount);
+  const rest = promos.slice(firstCount);
+
   return (
     <section className="mx-auto max-w-6xl px-4 py-5">
       <h2 className="mb-3 text-lg font-semibold">{title}</h2>
       {promos.length > 0 ? (
         <div className="flex flex-col gap-3">
-          {chunks.map((chunk, ri) => (
-            <div
-              key={ri}
-              className={`-mx-4 flex snap-x gap-3 overflow-x-auto pb-2 pr-4 ${ri === 1 ? 'pl-8' : 'pl-4'} [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
-            >
-              {chunk.map((p) => (
+          <div
+            ref={trackRef}
+            className="-mx-4 flex snap-x gap-3 overflow-x-auto pb-2 pr-4 pl-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {first.map((p) => (
+              <div key={p.id} data-card-width className="w-40 shrink-0 snap-start sm:w-56">
+                <PromoCardReact promo={p} />
+              </div>
+            ))}
+          </div>
+          {rest.length > 0 && (
+            <div className="-mx-4 flex snap-x gap-3 overflow-x-auto pb-2 pr-4 pl-8 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {rest.map((p) => (
                 <div key={p.id} className="w-40 shrink-0 snap-start sm:w-56">
                   <PromoCardReact promo={p} />
                 </div>
               ))}
             </div>
-          ))}
+          )}
         </div>
       ) : (
         <p className="text-sm text-ink-soft">{emptyMessage}</p>

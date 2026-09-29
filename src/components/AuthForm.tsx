@@ -16,10 +16,17 @@ interface CityOption {
 export default function AuthForm({ mode, redirectTo = '/' }: Props) {
   const supabase = getSupabaseBrowserClient();
 
-  const [email, setEmail] = useState('');
+  // Si venimos de Google (callback → /register), prellenamos el formulario con
+  // el email y el nombre que devolvió Google.
+  const qp = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search);
+  const prefillEmail = mode === 'register' ? qp?.get('email') ?? '' : '';
+  const prefillNombre = mode === 'register' ? qp?.get('nombre') ?? '' : '';
+  const prefillApellido = mode === 'register' ? qp?.get('apellido') ?? '' : '';
+
+  const [email, setEmail] = useState(prefillEmail);
   const [password, setPassword] = useState('');
-  const [nombre, setNombre] = useState('');
-  const [apellido, setApellido] = useState('');
+  const [nombre, setNombre] = useState(prefillNombre);
+  const [apellido, setApellido] = useState(prefillApellido);
   const [isSeller, setIsSeller] = useState(false);
   const [businessName, setBusinessName] = useState('');
   const [calle, setCalle] = useState('');
@@ -34,6 +41,17 @@ export default function AuthForm({ mode, redirectTo = '/' }: Props) {
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
   const cityDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Si el callback de OAuth falló, Supabase redirige acá con `auth_error` y lo
+  // mostramos en lugar de dejar un redirect silencioso.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const authError = params.get('auth_error');
+    if (authError) setErrorMsg(authError);
+    if (params.get('origin') === 'google') {
+      setInfoMsg('Tu mail ya está verificado con Google. Completá tus datos para terminar el registro.');
+    }
+  }, []);
 
   // Autocomplete de ciudad: `registrar_comercio` necesita el id real de
   // `ciudad`, así que la selección tiene que salir de esta lista, no de un
@@ -165,10 +183,17 @@ export default function AuthForm({ mode, redirectTo = '/' }: Props) {
 
   async function handleGoogle() {
     setErrorMsg(null);
-    await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${window.location.origin}/api/auth/callback?redirect=${encodeURIComponent(redirectTo)}` },
-    });
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: `${window.location.origin}/api/auth/callback?redirect=${encodeURIComponent(redirectTo)}` },
+      });
+      if (error) throw error;
+    } catch (err: any) {
+      setErrorMsg(
+        err.message ?? 'No pudimos iniciar sesión con Google. Comprobá que el proveedor esté configurado en Supabase.',
+      );
+    }
   }
 
   return (
