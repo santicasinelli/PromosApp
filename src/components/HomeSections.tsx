@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PromoCardReact from './PromoCardReact';
 import type { PromoCardData } from '../lib/promos';
 
