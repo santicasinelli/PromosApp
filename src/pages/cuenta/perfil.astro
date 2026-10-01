@@ -37,8 +37,8 @@ const fmtPhone = (t: string | null) => {
     Saltar al contenido
   </a>
 
-  <main id="contenido" class="flex-1 pb-20 pt-6">
-    <div class="mx-auto max-w-lg px-4">
+  <main id="contenido" class="flex min-h-[70vh] flex-1 flex-col items-center justify-center pb-20 pt-6">
+    <div class="mx-auto w-full max-w-lg px-4">
 
       <!-- Identidad -->
       <div class="flex flex-col items-center gap-3 pb-8">
@@ -156,7 +156,7 @@ const fmtPhone = (t: string | null) => {
         <div class="overflow-hidden rounded-xl bg-sand-100">
           <a href="/ayuda" class="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-sand-200">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 shrink-0 text-ink-soft">
-              <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>
+              <path d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z"/>
             </svg>
             <span class="text-sm font-medium text-ink">Ayuda</span>
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ml-auto h-3.5 w-3.5 shrink-0 text-ink-soft/40">
@@ -166,8 +166,59 @@ const fmtPhone = (t: string | null) => {
         </div>
       </div>
 
+      <!-- Cuenta -->
+      <div class="mb-8">
+        <h2 class="mb-2 px-1 text-xs font-medium text-ink-soft">Cuenta</h2>
+        <div class="overflow-hidden rounded-xl bg-sand-100">
+          <button id="delete-account-btn" type="button" class="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sand-200">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 shrink-0 text-brand-dark">
+              <path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+            </svg>
+            <span class="text-sm font-medium text-brand-dark">Eliminar mi cuenta</span>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="ml-auto h-3.5 w-3.5 shrink-0 text-ink-soft/40">
+              <path d="m9 18 6-6-6-6"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
       </div>
   </main>
+
+  <dialog
+    id="delete-account-dialog"
+    class="mx-auto w-[92%] max-w-sm rounded-card bg-white p-5 text-ink shadow-card"
+  >
+    <h2 class="font-display text-lg font-bold">Eliminar tu cuenta</h2>
+    <p class="mt-2 text-sm text-ink-soft">
+      Se borrarán todos tus datos: {isSeller ? 'tu comercio, sus promociones, publicaciones, ventas y archivos,' : ''} favoritos, y se cerrará la sesión en todos los dispositivos.
+    </p>
+    {isSeller && (
+      <p class="mt-2 rounded-card bg-sand-100 p-3 text-sm font-medium text-brand-dark">
+        Importante: al ser vendedor, también se eliminará tu comercio y todo lo relacionado con él (promos, publicaciones, ventas, horarios, contacto y archivos). Esta acción no se puede deshacer.
+      </p>
+    )}
+    <label for="delete-account-confirm" class="mt-4 block text-sm font-medium">
+      Escribí ELIMINAR para confirmar
+    </label>
+    <input
+      id="delete-account-confirm"
+      class="input-field mt-1"
+      placeholder="ELIMINAR"
+      autocomplete="off"
+    />
+    <p id="delete-account-error" class="mt-2 hidden text-sm text-brand-dark"></p>
+    <div class="mt-4 flex justify-end gap-2">
+      <button id="delete-account-cancel" type="button" class="btn-secondary">Cancelar</button>
+      <button id="delete-account-submit" type="button" class="btn-primary" disabled>Eliminar mi cuenta</button>
+    </div>
+  </dialog>
+
+  <style>
+    #delete-account-dialog::backdrop {
+      background: rgba(0, 0, 0, 0.45);
+    }
+  </style>
 
   <script>
     import { getSupabaseBrowserClient } from '../../lib/supabaseBrowser';
@@ -177,6 +228,47 @@ const fmtPhone = (t: string | null) => {
         if (!confirm('¿Seguro que querés cerrar sesión?')) return;
         await supabase.auth.signOut();
         window.location.href = '/';
+      });
+
+      const dialog = document.getElementById('delete-account-dialog') as HTMLDialogElement | null;
+      const openBtn = document.getElementById('delete-account-btn');
+      const cancelBtn = document.getElementById('delete-account-cancel');
+      const submitBtn = document.getElementById('delete-account-submit') as HTMLButtonElement | null;
+      const confirmInput = document.getElementById('delete-account-confirm') as HTMLInputElement | null;
+      const errorEl = document.getElementById('delete-account-error');
+      if (!dialog || !openBtn || !cancelBtn || !submitBtn || !confirmInput || !errorEl) return;
+
+      const updateSubmit = () => {
+        submitBtn.disabled = confirmInput.value.trim() !== 'ELIMINAR';
+      };
+
+      openBtn.addEventListener('click', () => {
+        errorEl.classList.add('hidden');
+        confirmInput.value = '';
+        updateSubmit();
+        dialog.showModal();
+      });
+
+      cancelBtn.addEventListener('click', () => dialog.close());
+      confirmInput.addEventListener('input', updateSubmit);
+      dialog.addEventListener('click', (e) => {
+        if (e.target === dialog) dialog.close();
+      });
+
+      submitBtn.addEventListener('click', async () => {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Eliminando…';
+        try {
+          const res = await fetch('/api/cuenta/eliminar', { method: 'POST' });
+          const data = (await res.json().catch(() => ({}))) as { error?: string };
+          if (!res.ok) throw new Error(data.error || 'No se pudo eliminar la cuenta.');
+          window.location.href = '/?cuenta=eliminada';
+        } catch (err) {
+          errorEl.textContent = err instanceof Error ? err.message : 'No se pudo eliminar la cuenta.';
+          errorEl.classList.remove('hidden');
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Eliminar mi cuenta';
+        }
       });
     });
   </script>

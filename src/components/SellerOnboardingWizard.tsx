@@ -1,5 +1,9 @@
 import { useState, useEffect } from 'react';
 import { getSupabaseBrowserClient } from '../lib/supabaseBrowser';
+import { toWebpBlob } from '../lib/imageUtils';
+
+const LOGO_MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const LOGO_ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 interface Props {
   comercioId: string;
@@ -270,12 +274,22 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
 
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setLogoFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => setLogoPreview(reader.result as string);
-      reader.readAsDataURL(file);
+    if (!file) return;
+    if (!LOGO_ALLOWED_TYPES.includes(file.type)) {
+      setError('Formato no permitido. Usá JPG, PNG o WebP.');
+      e.target.value = '';
+      return;
     }
+    if (file.size > LOGO_MAX_FILE_SIZE) {
+      setError('El logo supera los 5 MB.');
+      e.target.value = '';
+      return;
+    }
+    setError(null);
+    setLogoFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => setLogoPreview(reader.result as string);
+    reader.readAsDataURL(file);
   };
 
   const addContacto = () => {
@@ -369,11 +383,13 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
         }
         case 1: {
           if (logoFile) {
-            const fileExt = logoFile.name.split('.').pop();
+            const blob = await toWebpBlob(logoFile, { maxSize: 512, quality: 0.9 });
+            const isWebp = blob.type === 'image/webp';
+            const fileExt = isWebp ? 'webp' : logoFile.name.split('.').pop();
             const fileName = `${comercioId}-${Date.now()}.${fileExt}`;
             const { error: uploadError } = await supabase.storage
               .from('logos')
-              .upload(fileName, logoFile);
+              .upload(fileName, blob, { contentType: blob.type || 'image/webp' });
             if (uploadError) throw uploadError;
             const { error: updateError } = await supabase
               .from('comercio')

@@ -59,9 +59,6 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
-      <style>{`
-        @keyframes bannerFloat { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-10px) } }
-      `}</style>
       {!onboardingComplete && (
         <div className="mb-6 rounded-lg bg-amber-50 border border-amber-200 p-4 flex items-center justify-between">
           <div>
@@ -73,46 +70,18 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
       )}
 
       {!isPro && (
-        <div className="relative mb-6 overflow-hidden rounded-card bg-blue-600 p-3 pr-24 text-white shadow-card">
-          {[
-            { left: '-right-3', top: '-top-5', w: 'w-16', rot: '-rotate-12', d: '0s' },
-            { left: 'right-10', top: 'top-2', w: 'w-10', rot: 'rotate-6', d: '0.6s' },
-            { left: '-left-2', top: '-top-3', w: 'w-12', rot: 'rotate-12', d: '1.2s' },
-            { left: '-left-5', top: 'bottom-4', w: 'w-10', rot: '-rotate-6', d: '0.9s' },
-            { left: 'left-1/4', top: '-top-1', w: 'w-9', rot: 'rotate-3', d: '1.8s' },
-            { left: 'right-1/4', top: '-top-2', w: 'w-8', rot: '-rotate-3', d: '0.3s' },
-            { left: 'right-2', top: 'bottom-2', w: 'w-11', rot: 'rotate-6', d: '1.5s' },
-            { left: 'left-1/3', top: '-bottom-2', w: 'w-8', rot: '-rotate-12', d: '0.1s' },
-            { left: '-right-1', top: 'right-1/3', w: 'w-9', rot: 'rotate-12', d: '2.1s' },
-          ].map((f, i) => (
-            <img
-              key={i}
-              src="/elementos3d/Iconly-3d-export-Flash-.png"
-              alt=""
-              className={`pointer-events-none absolute ${f.left} ${f.top} ${f.w} ${f.rot} drop-shadow-[0_0_14px_rgba(255,215,0,0.5)]`}
-              style={{ animation: `bannerFloat ${5 + (i % 3)}s ease-in-out infinite ${f.d}` }}
-            />
-          ))}
-          <div className="relative flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <div className="mb-1 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-300 via-yellow-100 to-amber-300 bg-clip-text text-lg font-black uppercase tracking-[0.18em] text-transparent drop-shadow-[0_0_12px_rgba(255,215,0,0.55)]">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="h-4 w-4">
-                  <path d="m12 0 3.09 7.12L23 8.18l-5.75 5.06L18.84 21 12 17.02 5.16 21l1.59-7.76L1 8.18l7.91-1.06L12 0Z" />
-                </svg>
-                Plan Pro
-              </div>
-              <h3 className="font-display text-lg font-bold text-white">Potenciá tu comercio</h3>
-              <p className="text-sm text-white/85">Promociones destacadas, analytics avanzados y más visibilidad.</p>
-            </div>
-            <a href="/seller/plan-pro" className="btn-secondary shrink-0 gap-2 font-semibold">
-              Conocer más
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4">
-                <path d="M5 12h14" />
-                <path d="m12 5 7 7-7 7" />
-              </svg>
-            </a>
-          </div>
-        </div>
+        <a
+          href="/seller/plan-pro"
+          className="group mb-6 block overflow-hidden rounded-card shadow-card"
+          aria-label="Plan Pro: conocé más"
+        >
+          <img
+            src="/banners/banner_pro.webp"
+            alt="Plan Pro"
+            className="mx-auto h-auto w-full max-w-lg transition-transform duration-300 group-hover:scale-[1.02]"
+            loading="lazy"
+          />
+        </a>
       )}
 
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

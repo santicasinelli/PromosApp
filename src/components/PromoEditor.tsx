@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import PromoCardReact from './PromoCardReact';
 import { getSupabaseBrowserClient } from '../lib/supabaseBrowser';
 import { CANALES, MEDIOS_PAGO, normalizarCanal } from '../lib/promos';
+import { toWebpBlob } from '../lib/imageUtils';
 import type { PromoCanal, FiltroManual } from '../lib/promos';
 
 const supabase = getSupabaseBrowserClient();
@@ -278,13 +279,15 @@ export default function PromoEditor({
 
     setUploading(true);
     try {
-      const ext = file.name.split('.').pop() || 'jpg';
+      const blob = await toWebpBlob(file, { maxSize: 1280, quality: 0.82 });
+      const isWebp = blob.type === 'image/webp';
+      const ext = isWebp ? 'webp' : file.name.split('.').pop() || 'jpg';
       const fileName = `${promoId || 'temp'}_${Date.now()}.${ext}`;
       const filePath = `promos/${fileName}`;
 
       const { data, error } = await supabase.storage
         .from('promo-images')
-        .upload(filePath, file, { contentType: file.type });
+        .upload(filePath, blob, { contentType: blob.type || 'image/webp' });
 
       if (error) throw error;
 
