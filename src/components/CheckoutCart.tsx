@@ -17,6 +17,7 @@ interface DraftPromo {
   descripcion: string | null;
   precio: number | null;
   image_url: string | null;
+  estado: string;
 }
 
 interface SellerInfo {
@@ -37,12 +38,14 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const REPUBLISHABLE = ['DRAFT', 'FINISHED'];
+
   useEffect(() => {
     fetch('/api/seller/promos')
       .then((r) => r.json())
       .then((data) => {
         setSeller(data.seller ?? null);
-        const draftPromos = (data.promos ?? []).filter((p: any) => p.estado === 'DRAFT');
+        const draftPromos = (data.promos ?? []).filter((p: any) => REPUBLISHABLE.includes(p.estado));
         setDrafts(draftPromos);
 
         if (initialPromoId && draftPromos.some((p: DraftPromo) => p.id === initialPromoId)) {
@@ -178,6 +181,11 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                       Quitar
                     </button>
                   </div>
+                  {draft?.estado === 'FINISHED' && (
+                    <span className="mt-1 inline-block rounded-full bg-sand-200 px-2 py-0.5 text-xs font-medium text-ink-soft">
+                      Finalizada — se vuelve a publicar
+                    </span>
+                  )}
                   {draft?.descripcion && (
                     <p className="mt-1 text-sm text-ink-soft line-clamp-2">{draft.descripcion}</p>
                   )}

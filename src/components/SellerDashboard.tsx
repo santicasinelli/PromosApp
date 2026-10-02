@@ -182,6 +182,16 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
                       Editar
                     </a>
                   )}
+                  {p.estado === 'FINISHED' && (
+                    <>
+                      <a href={`/checkout?promo=${p.id}`} className="font-medium text-moss hover:underline">
+                        Volver a publicar
+                      </a>
+                      <a href={`/seller/promo/${p.id}`} className="font-medium text-brand hover:underline">
+                        Editar
+                      </a>
+                    </>
+                  )}
                 </div>
               </div>
             </div>

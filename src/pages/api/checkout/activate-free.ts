@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getOwnSeller } from '../../../lib/sellerAuth';
 import { priceCart, PRO_MAX_ACTIVE_PROMOS, type CartItemInput } from '../../../lib/pricing';
+import { getSupabaseServiceClient } from '../../../lib/supabaseServer';
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -62,8 +63,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const now = new Date().toISOString();
 
+  // El cambio de estado PUBLICADO/ACTIVO/FINALIZADO está bloqueado para el rol
+  // `authenticated` (trigger trg_validar_transicion_estado_promo). Toda la
+  // escritura de activación va por el cliente service-role, igual que el webhook.
+  const service = getSupabaseServiceClient();
+
   for (const item of pricing.items) {
-    await locals.supabase
+    await service
       .from('promo')
       .update({
         estado: 'PUBLISHED',
@@ -85,7 +91,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const hasHome = item.highlight_home;
     const hasInstagram = item.highlight_instagram;
 
-    await locals.supabase.from('promo_publicacion').insert({
+    await service.from('promo_publicacion').insert({
       id_promo: item.promo_id,
       id_suscripcion: activeSub?.id ?? null,
       inicio,
