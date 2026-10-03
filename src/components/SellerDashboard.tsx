@@ -47,8 +47,19 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
 
   async function handleDelete(id: string) {
     if (!confirm('¿Borrar esta publicación? No se puede deshacer.')) return;
-    await fetch(`/api/seller/promos/${id}`, { method: 'DELETE' });
-    setPromos((prev) => prev.filter((p) => p.id !== id));
+    try {
+      const res = await fetch(`/api/seller/promos/${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        alert(data?.error ?? 'No se pudo borrar la publicación. Probá de nuevo.');
+        return;
+      }
+      // Relee del servidor: si el DELETE no se confirmó, la promo vuelve a
+      // aparecer en vez de "desaparecer" en falso.
+      load();
+    } catch {
+      alert('No se pudo borrar la publicación. Comprobá tu conexión y probá de nuevo.');
+    }
   }
 
   const visible = tab === 'ACTIVE_PUBLISHED'

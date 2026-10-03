@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { NO_CACHE_HEADERS } from '../../../../lib/cache';
 import { soloFiltrosManuales, normalizarCanal } from '../../../../lib/promos';
+import { getSupabaseServiceClient } from '../../../../lib/supabaseServer';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -166,7 +167,46 @@ export const DELETE: APIRoute = async ({ params, locals }) => {
   if (!locals.user) return json({ error: 'No autenticado' }, 401);
   if (!params.id) return json({ error: 'Falta id' }, 400);
 
-  const { error } = await locals.supabase.from('promo').delete().eq('id', params.id);
+  // `promo_imagen.path` guarda el URL completo del objeto (no el path de
+  // storage), así que extraemos el path real para poder borrarlo.
+  const storagePathFromUrl = (value: string, bucket: string): string => {
+    try {
+      const url = new URL(value);
+      const marker = `/object/public/${bucket}/`;
+      const idx = url.pathname.indexOf(marker);
+      if (idx >= 0) return url.pathname.slice(idx + marker.length);
+    } catch {
+      // no es un URL; se asume que ya es un path
+    }
+    return value;
+  };
+
+  // Las imágenes se traen con el cliente del vendedor (RLS: solo las suyas).
+  const { data: images } = await locals.supabase
+    .from('promo_imagen')
+    .select('path')
+    .eq('id_promo', params.id);
+
+  // `select('id')` devuelve la fila que RLS deja borrar: si el vendedor no es
+  // dueño, el DELETE afecta 0 filas y eso hay que reportarlo, no silenciarlo.
+  const { data: deleted, error } = await locals.supabase
+    .from('promo')
+    .delete()
+    .eq('id', params.id)
+    .select('id')
+    .maybeSingle();
+
   if (error) return json({ error: error.message }, 500);
+  if (!deleted) return json({ error: 'Promo no encontrada o no autorizada' }, 404);
+
+  if (images && images.length > 0) {
+    const admin = getSupabaseServiceClient();
+    const paths = images.map((i) => storagePathFromUrl(i.path, 'promo-images'));
+    try {
+      await admin.storage.from('promo-images').remove(paths);
+    } catch {
+      // Mejor esfuerzo: un archivo huerfano no rompe el borrado.
+    }
+  }
   return json({ ok: true });
 };

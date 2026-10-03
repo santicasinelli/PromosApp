@@ -45,8 +45,9 @@ const href = (slug: string) => {
   <div class="bg-white">
     <nav
       aria-label="Filtros de promociones"
-      class="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-2 px-4 py-3"
+      class="w-full overflow-x-auto px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
+      <div class="flex w-max min-w-full items-center justify-center gap-2">
       <a href={href('')} aria-current={activo ? undefined : 'page'} class={chipClass('')}>
         <img src="/filtros/todas.webp" alt="" width={28} height={28} loading="lazy" class="h-8 w-8 object-contain" />
         Todas</a>
@@ -65,6 +66,7 @@ const href = (slug: string) => {
           {f.nombre}
         </a>
       ))}
+      </div>
     </nav>
   </div>
 )}
