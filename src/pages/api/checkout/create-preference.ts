@@ -1,7 +1,7 @@
-import type { APIRoute } from 'astro';
 import { getOwnSeller } from '../../../lib/sellerAuth';
 import { priceCart, PRO_PLAN_PRICE, type CartItemInput } from '../../../lib/pricing';
 import { getPreferenceClient } from '../../../lib/mercadopago';
+import { loadPriceCatalog } from '../../../lib/priceCatalog';
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -13,46 +13,75 @@ interface OrderItemPayload {
   unit_price: number;
   subtotal: number;
   fechas: string[] | null;
+  cantidad?: number;
+  dias?: number;
 }
 
-function buildOrderItemsPayload(pricing: ReturnType<typeof priceCart>) {
+function buildOrderItemsPayload(
+  pricing: ReturnType<typeof priceCart>,
+  catalog: Awaited<ReturnType<typeof loadPriceCatalog>>,
+  isPro: boolean,
+) {
   const rows: OrderItemPayload[] = [];
+
+  const destacarDaily = isPro ? (catalog.destacar_daily_pro ?? catalog.destacar_daily) : catalog.destacar_daily;
+  const instagramDaily = isPro ? (catalog.instagram_daily_pro ?? catalog.instagram_daily) : catalog.instagram_daily;
 
   for (const item of pricing.items) {
     const allDates = [...new Set(item.blocks.flatMap((b) => b.dates))].sort();
 
-    for (const block of item.blocks) {
-      const blockBase = item.base_price > 0
-        ? (block.duration === '1d' ? 990 : block.duration === '3d' ? 2228 : 5198)
-        : 0;
+
+    for (const block of item.block_prices) {
       rows.push({
         promo_id: item.promo_id,
         item_type: `promo_${block.duration}`,
-        unit_price: blockBase,
-        subtotal: blockBase,
-        fechas: block.dates,
+        unit_price: block.precio_por_dia,
+        subtotal: block.subtotal,
+        fechas: block.fechas,
+        cantidad: block.dias,
+        dias: block.dias,
       });
     }
 
-    if (item.gold_cost > 0) {
-      rows.push({ promo_id: item.promo_id, item_type: 'gold', unit_price: item.gold_cost, subtotal: item.gold_cost, fechas: allDates });
-    }
+
     if (item.home_cost > 0) {
-      rows.push({ promo_id: item.promo_id, item_type: 'highlight_home', unit_price: item.home_cost, subtotal: item.home_cost, fechas: allDates });
-    }
-    if (item.instagram_cost > 0) {
-      rows.push({ promo_id: item.promo_id, item_type: 'highlight_instagram', unit_price: item.instagram_cost, subtotal: item.instagram_cost, fechas: allDates });
-    }
+      rows.push({
+      promo_id: item.promo_id,
+      item_type: 'highlight_home',
+        unit_price: destacarDaily,
+      subtotal: item.home_cost,
+      fechas: (item as any).highlight_home_dates ?? allDates,
+      cantidad: ((item as any).highlight_home_dates ?? allDates).length,
+      dias: ((item as any).highlight_home_dates ?? allDates).length,
+    });
+  }
+  if (item.instagram_cost > 0) {
+    rows.push({
+      promo_id: item.promo_id,
+      item_type: 'highlight_instagram',
+        unit_price: instagramDaily,
+      subtotal: item.instagram_cost,
+      fechas: (item as any).highlight_instagram_dates ?? allDates,
+      cantidad: ((item as any).highlight_instagram_dates ?? allDates).length,
+      dias: ((item as any).highlight_instagram_dates ?? allDates).length,
+    });
+  }
   }
 
   if (pricing.discount > 0) {
-    rows.push({ promo_id: null, item_type: 'discount', unit_price: -pricing.discount, subtotal: -pricing.discount, fechas: null });
+    rows.push({
+      promo_id: null,
+      item_type: 'discount',
+      unit_price: -pricing.discount,
+      subtotal: -pricing.discount,
+      fechas: null,
+    });
   }
 
   return rows;
 }
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export const POST = async ({ request, locals }: any) => {
   if (!locals.user) return json({ error: 'No autenticado' }, 401);
 
   const seller = await getOwnSeller(locals.supabase, locals.user.id);
@@ -86,23 +115,24 @@ export const POST: APIRoute = async ({ request, locals }) => {
       .from('comercio')
       .select('id')
       .eq('id_vendedor', seller.owner_id);
-    
-    const comercioIds = (comercios ?? []).map(c => c.id);
+
+    const comercioIds = (comercios ?? []).map((c) => c.id);
 
     const { data: ownPromos } = await locals.supabase
       .from('promo')
       .select('id')
       .in('id_comercio', comercioIds)
       .in('id', items.map((i) => i.promo_id));
-    
+
     const ownIds = new Set((ownPromos ?? []).map((p: any) => p.id));
     if (items.some((i) => !ownIds.has(i.promo_id))) {
       return json({ error: 'Alguna promo del carrito no te pertenece' }, 403);
     }
 
-    const pricing = priceCart(items, seller.is_pro);
+    const catalog = await loadPriceCatalog();
+    const pricing = priceCart(items, catalog, seller.is_pro);
     total = pricing.total;
-    orderItemsPayload = buildOrderItemsPayload(pricing);
+      orderItemsPayload = buildOrderItemsPayload(pricing, catalog, seller.is_pro);
     mpTitle =
       items.length > 1 ? `PromosApp — ${items.length} publicaciones` : 'PromosApp — Publicación de promo';
   }
@@ -115,37 +145,43 @@ export const POST: APIRoute = async ({ request, locals }) => {
   }
 
   const subtotal = orderItemsPayload
-    .filter(it => it.item_type.startsWith('promo_') || it.item_type === 'gold' || it.item_type === 'highlight_home' || it.item_type === 'highlight_instagram')
+    .filter(
+      (it) =>
+        it.item_type.startsWith('promo_') ||
+        it.item_type === 'highlight_home' ||
+        it.item_type === 'highlight_instagram',
+    )
     .reduce((acc, it) => acc + it.subtotal, 0);
-  
+
   const descuento = orderItemsPayload
-    .filter(it => it.item_type === 'discount')
+    .filter((it) => it.item_type === 'discount')
     .reduce((acc, it) => acc + Math.abs(it.subtotal), 0);
 
   const { data: order, error: orderError } = await locals.supabase
     .from('orden')
-    .insert({ 
-      id_vendedor: seller.owner_id, 
-      estado: 'PENDING', 
+    .insert({
+      id_vendedor: seller.owner_id,
+      estado: 'PENDING',
       subtotal,
       descuento,
-      total 
+      total,
     })
     .select()
     .single();
   if (orderError) return json({ error: orderError.message }, 500);
 
-  await locals.supabase
-    .from('orden_item')
-    .insert(orderItemsPayload.map((it) => ({
+  await locals.supabase.from('orden_item').insert(
+    orderItemsPayload.map((it) => ({
       id_orden: order.id,
-      cantidad: 1,
+      cantidad: it.cantidad ?? 1,
       precio_unitario: it.unit_price,
       subtotal: it.subtotal,
       id_promo: it.promo_id,
       descripcion: it.item_type,
       fechas: it.fechas,
-    })));
+      dias: it.dias ?? null,
+    })),
+  );
 
   const siteUrl = 'https://promosapp.ar';
   const isProduction = import.meta.env.PROD;
@@ -171,4 +207,4 @@ export const POST: APIRoute = async ({ request, locals }) => {
   } catch (err: any) {
     return json({ error: err.message ?? 'Error creando la preferencia de pago en Mercado Pago' }, 500);
   }
-};
+}

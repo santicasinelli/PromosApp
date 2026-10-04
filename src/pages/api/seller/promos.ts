@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { NO_CACHE_HEADERS } from '../../../lib/cache';
 import { getOwnSeller } from '../../../lib/sellerAuth';
 import { normalizarCanal } from '../../../lib/promos';
+import { loadPriceCatalog, loadPublicationPlanIds } from '../../../lib/priceCatalog';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -45,14 +46,25 @@ export const GET: APIRoute = async ({ locals }) => {
   const seller = await getOwnSeller(locals.supabase, locals.user.id);
   if (!seller) return json({ error: 'No tenés un comercio registrado' }, 404);
 
-  const { data, error } = await locals.supabase
-    .from('promo')
-    .select(SELLER_PROMO_FIELDS)
-    .eq('id_comercio', seller.id)
-    .order('created_at', { ascending: false });
+  const [{ data, error }, catalog, planByDays] = await Promise.all([
+    locals.supabase
+      .from('promo')
+      .select(SELLER_PROMO_FIELDS)
+      .eq('id_comercio', seller.id)
+      .order('created_at', { ascending: false }),
+    loadPriceCatalog().catch(() => null),
+    loadPublicationPlanIds().catch(() => new Map()),
+  ]);
 
   if (error) return json({ error: error.message }, 500);
-  return json({ seller, promos: (data ?? []).map(withImageUrl) });
+  return json({
+    seller,
+    promos: (data ?? []).map(withImageUrl),
+    pricing: {
+      catalog: catalog ?? null,
+      planByDays: Array.from(planByDays.entries()).map(([d, id]) => ({ duracion_dias: d, id })),
+    },
+  });
 };
 
 export const POST: APIRoute = async ({ locals, request }) => {

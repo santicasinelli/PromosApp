@@ -539,7 +539,7 @@ No es lo mismo que `plan`.
 | `nombre` | `text` | UNIQUE | Nombre |
 | `descripcion` | `text` | Nullable | Descripción |
 | `duracion_dias` | `int4` | > 0 | Duración |
-| `precio` | `numeric` | ≥ 0 | Precio |
+| `precio_por_dia` | `numeric` | ≥ 0 | Precio por día |
 | `moneda` | `bpchar` | — | Moneda |
 | `activo` | `bool` | — | Disponible |
 | `created_at` | `timestamptz` | — | Fecha |
@@ -549,15 +549,15 @@ Productos iniciales:
 ```text
 Promo Relámpago
 1 día
-$990
+$990 / día
 
 Promo Fin de Semana
 3 días
-$2228
+$830 / día
 
 Promo Semanal
 7 días
-$5198
+$670 / día
 ```
 
 ### Diferencia conceptual

@@ -1,0 +1,425 @@
+---
+interface Props {
+  onComplete?: string;
+}
+
+const { onComplete = "/registro/completo" } = Astro.props;
+---
+
+<form class="step-form" id="step-form">
+  <div class="step-form__content">
+
+    <!-- PASO 1 -->
+    <section class="step step--active" data-step="0">
+      <label for="name">Name</label>
+
+      <input
+        id="name"
+        name="name"
+        type="text"
+        placeholder="Jane Smith"
+        autocomplete="name"
+        required
+      />
+    </section>
+
+    <!-- PASO 2 -->
+    <section class="step" data-step="1">
+      <label for="email">Email</label>
+
+      <input
+        id="email"
+        name="email"
+        type="email"
+        placeholder="jane@example.com"
+        autocomplete="email"
+        required
+      />
+    </section>
+
+    <!-- PASO 3 -->
+    <section class="step" data-step="2">
+      <label for="phone">Phone</label>
+
+      <input
+        id="phone"
+        name="phone"
+        type="tel"
+        placeholder="+54 249 ..."
+        autocomplete="tel"
+        required
+      />
+    </section>
+
+  </div>
+
+  <div class="step-form__footer">
+
+    <!-- Indicador -->
+    <div class="step-form__dots" aria-label="Progreso">
+      <button
+        type="button"
+        class="dot dot--active"
+        data-dot="0"
+        aria-label="Paso 1"
+      ></button>
+
+      <button
+        type="button"
+        class="dot"
+        data-dot="1"
+        aria-label="Paso 2"
+      ></button>
+
+      <button
+        type="button"
+        class="dot"
+        data-dot="2"
+        aria-label="Paso 3"
+      ></button>
+    </div>
+
+    <!-- Botón -->
+    <button
+      type="submit"
+      class="step-form__next"
+      id="next-button"
+    >
+      <span id="button-text">Next</span>
+    </button>
+
+  </div>
+</form>
+
+<script define:vars={{ onComplete }}>
+  const form = document.querySelector("#step-form");
+  const steps = [...document.querySelectorAll(".step")];
+  const dots = [...document.querySelectorAll(".dot")];
+  const nextButton = document.querySelector("#next-button");
+  const buttonText = document.querySelector("#button-text");
+
+  let currentStep = 0;
+
+  function showStep(index) {
+    currentStep = index;
+
+    steps.forEach((step, i) => {
+      step.classList.toggle("step--active", i === index);
+    });
+
+    dots.forEach((dot, i) => {
+      dot.classList.toggle("dot--active", i === index);
+    });
+
+    buttonText.textContent =
+      index === steps.length - 1 ? "Done" : "Next";
+
+    requestAnimationFrame(() => {
+      const activeStep = steps[index];
+      const input = activeStep?.querySelector("input");
+
+      if (input) {
+        setTimeout(() => input.focus(), 100);
+      }
+    });
+  }
+
+  function validateCurrentStep() {
+    const activeStep = steps[currentStep];
+    const input = activeStep.querySelector("input");
+
+    if (!input.checkValidity()) {
+      input.reportValidity();
+      return false;
+    }
+
+    return true;
+  }
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+
+    if (!validateCurrentStep()) return;
+
+    if (currentStep < steps.length - 1) {
+      showStep(currentStep + 1);
+      return;
+    }
+
+    const formData = new FormData(form);
+
+    const data = Object.fromEntries(formData.entries());
+
+    console.log("Formulario:", data);
+
+    // Redirección final
+    window.location.href = onComplete;
+  });
+
+  dots.forEach((dot) => {
+    dot.addEventListener("click", () => {
+      const index = Number(dot.dataset.dot);
+
+      // Solo permite volver a pasos anteriores
+      if (index < currentStep) {
+        showStep(index);
+      }
+    });
+  });
+
+  showStep(0);
+</script>
+
+<style>
+  .step-form {
+    width: 360px;
+    height: 160px;
+
+    box-sizing: border-box;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+
+    padding: 20px 17px 17px;
+
+    border-radius: 16px;
+
+    background: #ffffff;
+
+    box-shadow:
+      0 12px 35px rgba(0, 0, 0, 0.08),
+      0 2px 8px rgba(0, 0, 0, 0.04);
+
+    font-family:
+      Inter,
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      sans-serif;
+  }
+
+  /* =========================
+     CONTENT
+  ========================= */
+
+  .step-form__content {
+    position: relative;
+    min-height: 67px;
+  }
+
+  .step {
+    position: absolute;
+    inset: 0;
+
+    display: flex;
+    flex-direction: column;
+
+    opacity: 0;
+    visibility: hidden;
+
+    transform: translateX(7px);
+
+    transition:
+      opacity 180ms ease,
+      transform 180ms ease;
+  }
+
+  .step--active {
+    opacity: 1;
+    visibility: visible;
+
+    transform: translateX(0);
+  }
+
+  /* =========================
+     LABEL
+  ========================= */
+
+  .step label {
+    margin-bottom: 8px;
+
+    color: #7e7e7e;
+
+    font-size: 12px;
+    font-weight: 500;
+
+    line-height: 1;
+  }
+
+  /* =========================
+     INPUT
+  ========================= */
+
+  .step input {
+    width: 100%;
+    height: 40px;
+
+    box-sizing: border-box;
+
+    padding: 0 13px;
+
+    border: 0;
+    outline: none;
+
+    border-radius: 8px;
+
+    background: #f1f1f1;
+
+    color: #222;
+
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 400;
+
+    transition:
+      background 160ms ease,
+      box-shadow 160ms ease;
+  }
+
+  .step input::placeholder {
+    color: #a5a5a5;
+    opacity: 1;
+  }
+
+  .step input:focus {
+    background: #ededed;
+
+    box-shadow:
+      0 0 0 2px rgba(0, 0, 0, 0.08);
+  }
+
+  /* =========================
+     FOOTER
+  ========================= */
+
+  .step-form__footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+
+    gap: 12px;
+  }
+
+  /* =========================
+     DOTS
+  ========================= */
+
+  .step-form__dots {
+    display: flex;
+    align-items: center;
+
+    gap: 8px;
+
+    margin-right: auto;
+    margin-left: auto;
+  }
+
+  .dot {
+    width: 8px;
+    height: 8px;
+
+    padding: 0;
+
+    border: 0;
+    border-radius: 2px;
+
+    background: #d7d7d7;
+
+    cursor: pointer;
+
+    transition:
+      background 180ms ease,
+      transform 180ms ease;
+  }
+
+  .dot--active {
+    background: #3a3a3a;
+
+    transform: scale(1.08);
+  }
+
+  .dot:hover {
+    background: #999;
+  }
+
+  /* =========================
+     NEXT BUTTON
+  ========================= */
+
+  .step-form__next {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    height: 36px;
+
+    padding: 0 13px;
+
+    border: 0;
+    border-radius: 8px;
+
+    background: #353535;
+    color: #ffffff;
+
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+
+    cursor: pointer;
+
+    box-shadow:
+      0 2px 4px rgba(0, 0, 0, 0.1);
+
+    transition:
+      background 150ms ease,
+      transform 150ms ease,
+      box-shadow 150ms ease;
+  }
+
+  .step-form__next:hover {
+    background: #2b2b2b;
+
+    transform: translateY(-1px);
+
+    box-shadow:
+      0 4px 9px rgba(0, 0, 0, 0.12);
+  }
+
+  .step-form__next:active {
+    transform: translateY(0);
+  }
+
+  .step-form__next:focus-visible {
+    outline: 2px solid #555;
+    outline-offset: 2px;
+  }
+
+  /* =========================
+     MOBILE
+  ========================= */
+
+  @media (max-width: 400px) {
+    .step-form {
+      width: calc(100vw - 24px);
+      max-width: 360px;
+    }
+  }
+
+  /* =========================
+     REDUCED MOTION
+  ========================= */
+
+  @media (prefers-reduced-motion: reduce) {
+    .step {
+      transition: none;
+    }
+
+    .step-form__next,
+    .dot {
+      transition: none;
+    }
+  }
+</style>

@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   DURATION_LABELS,
-  DURATION_PRICE,
-  UPSELL_DAILY_PRICE,
-  GOLD_DAILY_PRICE,
   priceCart,
   type Duration,
   type CartItemInput,
   type DateBlock,
+  type PriceCatalog,
+  DEFAULT_CATALOG,
 } from '../lib/pricing';
 import DateCalendar from './DateCalendar';
 
@@ -50,24 +49,36 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
 
         if (initialPromoId && draftPromos.some((p: DraftPromo) => p.id === initialPromoId)) {
           setCart({
-            [initialPromoId]: {
-              promo_id: initialPromoId,
-              duration: '1d',
-              blocks: [],
-              highlight_home: false,
-              highlight_instagram: false,
-              is_gold: false,
-            },
-          });
+      [initialPromoId]: {
+        promo_id: initialPromoId,
+        duration: '1d',
+        blocks: [],
+        highlight_home: false,
+        highlight_instagram: false,
+        highlight_home_dates: [],
+        highlight_instagram_dates: [],
+      },
+    });
         }
       })
       .finally(() => setLoading(false));
   }, [initialPromoId]);
 
   const cartItems = Object.values(cart);
+  const [catalog, setCatalog] = useState<PriceCatalog | null>(null);
+
+  useEffect(() => {
+    fetch('/api/seller/promos')
+      .then((r) => r.json())
+      .then((data) => {
+        setCatalog(data?.pricing?.catalog ?? DEFAULT_CATALOG);
+      })
+      .catch(() => setCatalog(DEFAULT_CATALOG));
+  }, []);
+
   const pricing = useMemo(
-    () => priceCart(cartItems, seller?.is_pro ?? false),
-    [cartItems, seller?.is_pro],
+    () => priceCart(cartItems, catalog ?? DEFAULT_CATALOG, seller?.is_pro ?? false),
+    [cartItems, seller?.is_pro, catalog],
   );
 
   const availableToAdd = drafts.filter((d) => !(d.id in cart));
@@ -76,7 +87,7 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
     if (!id) return;
     setCart((prev) => ({
       ...prev,
-      [id]: { promo_id: id, duration: '1d', blocks: [], highlight_home: false, highlight_instagram: false, is_gold: false },
+      [id]: { promo_id: id, duration: '1d', blocks: [], highlight_home: false, highlight_instagram: false, highlight_home_dates: [], highlight_instagram_dates: [] },
     }));
     setAddingId('');
   }
@@ -94,7 +105,19 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
   }
 
   function updateBlocks(id: string, blocks: DateBlock[]) {
-    setCart((prev) => ({ ...prev, [id]: { ...prev[id], blocks } }));
+    setCart((prev) => {
+      const item = prev[id];
+      const allDates = [...new Set(blocks.flatMap((b) => b.dates))].sort();
+      return {
+        ...prev,
+        [id]: {
+          ...item,
+          blocks,
+          highlight_home_dates: (item.highlight_home_dates ?? []).filter((d) => allDates.includes(d)),
+          highlight_instagram_dates: (item.highlight_instagram_dates ?? []).filter((d) => allDates.includes(d)),
+        },
+      };
+    });
   }
 
   function updateDuration(id: string, duration: Duration) {
@@ -201,54 +224,134 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                 selectedDuration={item.duration}
                 onDurationChange={(d) => updateDuration(id, d)}
                 isPro={seller?.is_pro ?? false}
-              />
-
-              <div className="border-t border-sand-300 pt-4 mt-4">
-                <p className="mb-2 text-sm font-medium">Opciones adicionales</p>
-                <div className="flex flex-col gap-2 text-sm">
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={item.highlight_home}
-                      disabled={item.is_gold}
-                      onChange={(e) => updateItem(id, { highlight_home: e.target.checked })}
-                      className="rounded border-sand-300 text-brand focus:ring-brand"
-                    />
-                    <span>
-                      Destacar en Inicio <span className="text-ink-soft">(+{fmt(UPSELL_DAILY_PRICE)}/día)</span>
+                catalog={catalog}
+              >
+                <div className="mb-3">
+                  <p className="mb-2 text-xs font-medium text-ink-soft">Opciones adicionales</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <label
+                      className={`cursor-pointer rounded-card border p-2 text-center text-xs transition-colors ${
+                        item.highlight_home ? 'border-brand bg-brand-light/40' : 'border-sand-300 hover:border-brand/50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={item.highlight_home}
+                        onChange={(e) => {
+                          const available = [...new Set(item.blocks.flatMap((b) => b.dates))].sort();
+                          updateItem(id, {
+                            highlight_home: e.target.checked,
+                            highlight_home_dates: e.target.checked ? available : [],
+                          });
+                        }}
+                        className="sr-only"
+                      />
+                      <span className="block font-medium">Destacar en Inicio</span>
+                      <span className="block text-ink-soft">
+                      {seller?.is_pro ? (
+                        <>+{fmt(catalog?.destacar_daily_pro ?? DEFAULT_CATALOG.destacar_daily_pro ?? 990)}/día (-80%)</>
+                      ) : (
+                        <>
+                          +{fmt(catalog?.destacar_daily ?? DEFAULT_CATALOG.destacar_daily)}/día
+                          <span className="block text-xs font-semibold text-blue-600">$990/día con Pro</span>
+                        </>
+                      )}
                     </span>
-                  </label>
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={item.highlight_instagram}
-                      disabled={item.is_gold}
-                      onChange={(e) => updateItem(id, { highlight_instagram: e.target.checked })}
-                      className="rounded border-sand-300 text-brand focus:ring-brand"
-                    />
-                    <span>
-                      Publicar en Instagram <span className="text-ink-soft">(+{fmt(UPSELL_DAILY_PRICE)}/día)</span>
+                    </label>
+                    <label
+                      className={`cursor-pointer rounded-card border p-2 text-center text-xs transition-colors ${
+                        item.highlight_instagram ? 'border-brand bg-brand-light/40' : 'border-sand-300 hover:border-brand/50'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={item.highlight_instagram}
+                        onChange={(e) => {
+                          const available = [...new Set(item.blocks.flatMap((b) => b.dates))].sort();
+                          updateItem(id, {
+                            highlight_instagram: e.target.checked,
+                            highlight_instagram_dates: e.target.checked ? available : [],
+                          });
+                        }}
+                        className="sr-only"
+                      />
+                      <span className="block font-medium">Publicar en Instagram</span>
+                      <span className="block text-ink-soft">
+                      {seller?.is_pro ? (
+                        <>+{fmt(catalog?.instagram_daily_pro ?? DEFAULT_CATALOG.instagram_daily_pro ?? 990)}/día (-80%)</>
+                      ) : (
+                        <>
+                          +{fmt(catalog?.instagram_daily ?? DEFAULT_CATALOG.instagram_daily)}/día
+                          <span className="block text-xs font-semibold text-blue-600">$990/día con Pro</span>
+                        </>
+                      )}
                     </span>
-                  </label>
-                  <label className="flex items-center gap-2 font-medium text-mustard-dark">
-                    <input
-                      type="checkbox"
-                      checked={item.is_gold}
-                      onChange={(e) =>
-                        updateItem(id, {
-                          is_gold: e.target.checked,
-                          highlight_home: e.target.checked ? false : item.highlight_home,
-                          highlight_instagram: e.target.checked ? false : item.highlight_instagram,
-                        })
-                      }
-                      className="rounded border-sand-300 text-brand focus:ring-brand"
-                    />
-                    <span>
-                      Promo GOLD — Destacar + Instagram <span className="text-ink-soft">(+{fmt(GOLD_DAILY_PRICE)}/día)</span>
-                    </span>
-                  </label>
+                    </label>
+                  </div>
+                  {item.highlight_home && pricing.items.find((p) => p.promo_id === id)?.available_dates && (
+                    <div className="mt-2 rounded-card border border-sand-300 p-2">
+                      <p className="mb-1 text-xs font-medium text-ink-soft">Días para Destacar en Inicio</p>
+                      <div className="flex flex-wrap gap-1">
+                        {pricing.items
+                          .find((p) => p.promo_id === id)
+                          ?.available_dates.map((d) => {
+                            const dt = new Date(d + 'T12:00:00');
+                            const label = `${dt.getDate()}/${dt.getMonth() + 1}`;
+                            const selected = (item.highlight_home_dates ?? []).includes(d);
+                            return (
+                              <button
+                                key={d}
+                                type="button"
+                                onClick={() => {
+                                  const current = new Set(item.highlight_home_dates ?? []);
+                                  if (selected) current.delete(d);
+                                  else current.add(d);
+                                  updateItem(id, { highlight_home_dates: [...current].sort() });
+                                }}
+                                className={`rounded-full px-2 py-0.5 text-xs border ${
+                                  selected ? 'border-brand bg-brand text-white' : 'border-sand-300 hover:border-brand/50'
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
+                  {item.highlight_instagram && pricing.items.find((p) => p.promo_id === id)?.available_dates && (
+                    <div className="mt-2 rounded-card border border-sand-300 p-2">
+                      <p className="mb-1 text-xs font-medium text-ink-soft">Días para Publicar en Instagram</p>
+                      <div className="flex flex-wrap gap-1">
+                        {pricing.items
+                          .find((p) => p.promo_id === id)
+                          ?.available_dates.map((d) => {
+                            const dt = new Date(d + 'T12:00:00');
+                            const label = `${dt.getDate()}/${dt.getMonth() + 1}`;
+                            const selected = (item.highlight_instagram_dates ?? []).includes(d);
+                            return (
+                              <button
+                                key={d}
+                                type="button"
+                                onClick={() => {
+                                  const current = new Set(item.highlight_instagram_dates ?? []);
+                                  if (selected) current.delete(d);
+                                  else current.add(d);
+                                  updateItem(id, { highlight_instagram_dates: [...current].sort() });
+                                }}
+                                className={`rounded-full px-2 py-0.5 text-xs border ${
+                                  selected ? 'border-brand bg-brand text-white' : 'border-sand-300 hover:border-brand/50'
+                                }`}
+                              >
+                                {label}
+                              </button>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
                 </div>
-              </div>
+              </DateCalendar>
             </div>
           );
         })}

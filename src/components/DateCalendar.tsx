@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { DURATION_DAYS, DURATION_LABELS, DURATION_PRICE, type DateBlock, type Duration } from '../lib/pricing';
+import { DURATION_DAYS, DURATION_LABELS, type DateBlock, type Duration, type PriceCatalog } from '../lib/pricing';
 
 const DAYS_ES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const MONTHS_ES = [
@@ -31,13 +31,15 @@ interface Props {
   selectedDuration: Duration;
   onDurationChange: (d: Duration) => void;
   isPro: boolean;
+  catalog: PriceCatalog | null;
+  children?: React.ReactNode;
 }
 
 const DURATIONS: Duration[] = ['1d', '3d', '7d'];
 const fmt = (n: number) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
 
-export default function DateCalendar({ blocks, onBlocksChange, selectedDuration, onDurationChange, isPro }: Props) {
+export default function DateCalendar({ blocks, onBlocksChange, selectedDuration, onDurationChange, isPro, catalog, children }: Props) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const todayISO = toISO(today);
@@ -155,11 +157,15 @@ export default function DateCalendar({ blocks, onBlocksChange, selectedDuration,
               onChange={() => onDurationChange(d)}
             />
             <span className="block font-medium">{d === '1d' ? 'Relámpago (1 día)' : d === '3d' ? 'Fin de semana (3 días)' : 'Semanal (7 días)'}</span>
-            <span className="block text-ink-soft">{isPro ? 'Gratis' : fmt(DURATION_PRICE[d])}</span>
+            <span className="block text-ink-soft">
+              {isPro ? 'Gratis' : `${fmt((catalog?.plan_daily ?? { '1d': 990, '3d': 830, '7d': 670 })[d])}/día`}
+            </span>
             {!isPro && <span className="block text-xs font-semibold text-blue-600">$0 con Pro</span>}
           </label>
         ))}
       </div>
+
+      {children}
 
       <div className="rounded-card border border-sand-300 bg-white p-3">
         <div className="mb-2 flex items-center justify-between">

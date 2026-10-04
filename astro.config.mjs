@@ -7,6 +7,19 @@ export default defineConfig({
   adapter: vercel({
     webAnalytics: { enabled: true },
   }),
+  // Sin esto Astro ignora `X-Forwarded-Host` y arma la URL del request como
+  // `https://localhost`; el check CSRF de `checkOrigin` (activo por default)
+  // compara contra el header `Origin` del browser y rechazaba con 403 TODO
+  // POST/PATCH/DELETE en producción (crear/editar/borrar promos, checkout,
+  // etc.). Los dominios de abajo son los hosts que puede responder el server.
+  security: {
+    allowedDomains: [
+      { hostname: 'promosapp.ar', protocol: 'https' },
+      { hostname: '**.promosapp.ar', protocol: 'https' },
+      { hostname: 'promosapp-scasinellialvarez-3505s-projects.vercel.app', protocol: 'https' },
+      { hostname: 'localhost', protocol: 'http' },
+    ],
+  },
   integrations: [
     react(),
   ],
