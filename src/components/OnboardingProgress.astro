@@ -1,0 +1,45 @@
+---
+/**
+ * Aviso de perfil de comercio incompleto, con barra de progreso. Se muestra
+ * solo mientras falten pasos; en 100% no renderiza nada.
+ *
+ * El avance lo calcula `getOnboardingStatus` en la página y se pasa listo: este
+ * componente es solo presentación.
+ */
+interface Props {
+  progress: number;
+  /** Texto del enlace. Por defecto lleva al wizard de edición. */
+  href?: string;
+}
+
+const { progress, href = '/seller/onboarding' } = Astro.props;
+const incompleto = progress < 100;
+---
+
+{
+  incompleto && (
+    <a
+      href={href}
+      class="block rounded-card border border-sand-200 px-4 py-3 transition-colors hover:bg-sand-50"
+    >
+      <div class="flex items-center justify-between gap-3 text-sm">
+        <span class="font-medium text-ink">Completá el perfil de tu comercio</span>
+        <span class="shrink-0 font-medium tabular-nums text-brand">{progress}%</span>
+      </div>
+
+      <div
+        class="mt-2 h-2 w-full overflow-hidden rounded-full bg-brand-light"
+        role="progressbar"
+        aria-valuenow={progress}
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-label="Perfil de comercio completado"
+      >
+        <div
+          class="h-full rounded-full bg-brand transition-[width] duration-500 ease-out"
+          style={`width: ${progress}%`}
+        />
+      </div>
+    </a>
+  )
+}

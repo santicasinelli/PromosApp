@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   DURATION_LABELS,
+  activePromosLimitMessage,
+  maxActivePromos,
   priceCart,
+  resolveUpsellDates,
+  upsellDaily,
   type Duration,
   type CartItemInput,
   type DateBlock,
@@ -25,12 +29,19 @@ interface SellerInfo {
   pro_active_until: string | null;
 }
 
+interface Limites {
+  max_activas: number;
+  activas: number;
+}
+
 const fmt = (n: number) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
 
 export default function CheckoutCart({ initialPromoId }: { initialPromoId?: string }) {
   const [seller, setSeller] = useState<SellerInfo | null>(null);
+  const [limites, setLimites] = useState<Limites | null>(null);
   const [drafts, setDrafts] = useState<DraftPromo[]>([]);
+  const [catalog, setCatalog] = useState<PriceCatalog>(DEFAULT_CATALOG);
   const [cart, setCart] = useState<Record<string, CartItemInput>>({});
   const [addingId, setAddingId] = useState('');
   const [loading, setLoading] = useState(true);
@@ -44,51 +55,58 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
       .then((r) => r.json())
       .then((data) => {
         setSeller(data.seller ?? null);
+        setCatalog(data?.pricing?.catalog ?? DEFAULT_CATALOG);
+        setLimites(data?.limites ?? null);
         const draftPromos = (data.promos ?? []).filter((p: any) => REPUBLISHABLE.includes(p.estado));
         setDrafts(draftPromos);
 
         if (initialPromoId && draftPromos.some((p: DraftPromo) => p.id === initialPromoId)) {
           setCart({
-      [initialPromoId]: {
-        promo_id: initialPromoId,
-        duration: '1d',
-        blocks: [],
-        highlight_home: false,
-        highlight_instagram: false,
-        highlight_home_dates: [],
-        highlight_instagram_dates: [],
-      },
-    });
+            [initialPromoId]: {
+              promo_id: initialPromoId,
+              duration: '1d',
+              blocks: [],
+              highlight_home: false,
+              highlight_instagram: false,
+              highlight_home_dates: [],
+              highlight_instagram_dates: [],
+            },
+          });
         }
       })
       .finally(() => setLoading(false));
   }, [initialPromoId]);
 
   const cartItems = Object.values(cart);
-  const [catalog, setCatalog] = useState<PriceCatalog | null>(null);
-
-  useEffect(() => {
-    fetch('/api/seller/promos')
-      .then((r) => r.json())
-      .then((data) => {
-        setCatalog(data?.pricing?.catalog ?? DEFAULT_CATALOG);
-      })
-      .catch(() => setCatalog(DEFAULT_CATALOG));
-  }, []);
 
   const pricing = useMemo(
-    () => priceCart(cartItems, catalog ?? DEFAULT_CATALOG, seller?.is_pro ?? false),
+    () => priceCart(cartItems, catalog, seller?.is_pro ?? false),
     [cartItems, seller?.is_pro, catalog],
   );
 
   const availableToAdd = drafts.filter((d) => !(d.id in cart));
 
+  // Cupo de promos activas del plan: 5 en Inicial, 10 en Pro. `limites` lo manda
+  // el servidor; si no viniera, se cae al límite del plan. El backend valida lo
+  // mismo al publicar (create-preference / activate-free / webhook).
+  const isPro = seller?.is_pro ?? false;
+  const maxActivas = limites?.max_activas ?? maxActivePromos(isPro);
+  const activas = limites?.activas ?? 0;
+  const cuposLibres = Math.max(0, maxActivas - activas);
+  const excedeElLimite = cartItems.length > cuposLibres;
+  const cartelSinCupo = cuposLibres === 0;
+
   function addToCart(id: string) {
     if (!id) return;
+    if (cartItems.length >= cuposLibres) {
+      setErrorMsg(cartelSinCupo ? activePromosLimitMessage(maxActivas, isPro) : `Solo te quedan ${cuposLibres} publicación(es) por activar.`);
+      return;
+    }
     setCart((prev) => ({
       ...prev,
       [id]: { promo_id: id, duration: '1d', blocks: [], highlight_home: false, highlight_instagram: false, highlight_home_dates: [], highlight_instagram_dates: [] },
     }));
+    setErrorMsg(null);
     setAddingId('');
   }
 
@@ -113,8 +131,14 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
         [id]: {
           ...item,
           blocks,
-          highlight_home_dates: (item.highlight_home_dates ?? []).filter((d) => allDates.includes(d)),
-          highlight_instagram_dates: (item.highlight_instagram_dates ?? []).filter((d) => allDates.includes(d)),
+          // Misma regla que el backend: si el adicional está activo y no quedó
+          // ningún día elegido, se cobran todos los días publicados.
+          highlight_home_dates: resolveUpsellDates(item.highlight_home, item.highlight_home_dates, allDates),
+          highlight_instagram_dates: resolveUpsellDates(
+            item.highlight_instagram,
+            item.highlight_instagram_dates,
+            allDates,
+          ),
         },
       };
     });
@@ -128,6 +152,10 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
   const allHaveDates = cartItems.every((item) => item.blocks.length > 0);
 
   async function handleFinalize() {
+    if (excedeElLimite) {
+      setErrorMsg(activePromosLimitMessage(maxActivas, isPro));
+      return;
+    }
     if (!allHaveDates) {
       setErrorMsg('Seleccioná al menos un día de publicación para cada promo.');
       return;
@@ -178,6 +206,29 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
         </p>
       )}
 
+      {/* Aviso de cupo: se muestra siempre que queden pocas publicaciones
+          libres, y en rojo cuando el carrito ya no entra en el plan. */}
+      {!isPro && (cartelSinCupo || excedeElLimite) && (
+        <div className="mb-4 rounded-card border border-red-200 bg-red-50 p-4">
+          <p className="text-sm font-medium text-red-800">{activePromosLimitMessage(maxActivas, isPro)}</p>
+          <p className="mt-1 text-sm text-red-700">
+            {excedeElLimite && cartItems.length > cuposLibres
+              ? `Sacá ${cartItems.length - cuposLibres} publicación(es) del carrito para poder publicar.`
+              : 'Finalizá o borrá una de tus publicaciones activas para liberar un lugar.'}
+          </p>
+          <a href="/seller/plan-pro" className="btn-primary mt-3 inline-block">
+            Conocer Plan Pro
+          </a>
+        </div>
+      )}
+
+      {!isPro && !cartelSinCupo && !excedeElLimite && cuposLibres <= 2 && (
+        <p className="mb-4 rounded-card border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+          Te queda{cuposLibres === 1 ? '' : 'n'} {cuposLibres} publicación
+          {cuposLibres === 1 ? '' : 'es'} activa{cuposLibres === 1 ? '' : 's'} más en el Plan Inicial (máx. {maxActivas}).
+        </p>
+      )}
+
       {cartItems.length === 0 && (
         <p className="text-sm text-ink-soft">Agregá al menos una publicación para continuar.</p>
       )}
@@ -186,6 +237,7 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
         {Object.keys(cart).map((id) => {
           const draft = drafts.find((d) => d.id === id);
           const item = cart[id];
+          const priced = pricing.items.find((p) => p.promo_id === id);
           return (
             <div key={id} className="card p-5">
               <div className="mb-4 flex items-start gap-4">
@@ -223,7 +275,7 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                 onBlocksChange={(blocks) => updateBlocks(id, blocks)}
                 selectedDuration={item.duration}
                 onDurationChange={(d) => updateDuration(id, d)}
-                isPro={seller?.is_pro ?? false}
+                isPro={isPro}
                 catalog={catalog}
               >
                 <div className="mb-3">
@@ -248,15 +300,13 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                       />
                       <span className="block font-medium">Destacar en Inicio</span>
                       <span className="block text-ink-soft">
-                      {seller?.is_pro ? (
-                        <>+{fmt(catalog?.destacar_daily_pro ?? DEFAULT_CATALOG.destacar_daily_pro ?? 990)}/día (-80%)</>
-                      ) : (
-                        <>
-                          +{fmt(catalog?.destacar_daily ?? DEFAULT_CATALOG.destacar_daily)}/día
-                          <span className="block text-xs font-semibold text-blue-600">$990/día con Pro</span>
-                        </>
-                      )}
-                    </span>
+                        +{fmt(upsellDaily(catalog, 'destacar', isPro))}/día
+                        {!isPro && (
+                          <span className="block text-xs font-semibold text-blue-600">
+                            {fmt(upsellDaily(catalog, 'destacar', true))}/día con Pro
+                          </span>
+                        )}
+                      </span>
                     </label>
                     <label
                       className={`cursor-pointer rounded-card border p-2 text-center text-xs transition-colors ${
@@ -277,24 +327,22 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                       />
                       <span className="block font-medium">Publicar en Instagram</span>
                       <span className="block text-ink-soft">
-                      {seller?.is_pro ? (
-                        <>+{fmt(catalog?.instagram_daily_pro ?? DEFAULT_CATALOG.instagram_daily_pro ?? 990)}/día (-80%)</>
-                      ) : (
-                        <>
-                          +{fmt(catalog?.instagram_daily ?? DEFAULT_CATALOG.instagram_daily)}/día
-                          <span className="block text-xs font-semibold text-blue-600">$990/día con Pro</span>
-                        </>
-                      )}
-                    </span>
+                        +{fmt(upsellDaily(catalog, 'instagram', isPro))}/día
+                        {!isPro && (
+                          <span className="block text-xs font-semibold text-blue-600">
+                            {fmt(upsellDaily(catalog, 'instagram', true))}/día con Pro
+                          </span>
+                        )}
+                      </span>
                     </label>
                   </div>
-                  {item.highlight_home && pricing.items.find((p) => p.promo_id === id)?.available_dates && (
+                  {item.highlight_home && priced && priced.available_dates.length > 0 && (
                     <div className="mt-2 rounded-card border border-sand-300 p-2">
-                      <p className="mb-1 text-xs font-medium text-ink-soft">Días para Destacar en Inicio</p>
+                      <p className="mb-1 text-xs font-medium text-ink-soft">
+                        Días para Destacar en Inicio ({item.highlight_home_dates.length} de {priced.available_dates.length})
+                      </p>
                       <div className="flex flex-wrap gap-1">
-                        {pricing.items
-                          .find((p) => p.promo_id === id)
-                          ?.available_dates.map((d) => {
+                        {priced.available_dates.map((d) => {
                             const dt = new Date(d + 'T12:00:00');
                             const label = `${dt.getDate()}/${dt.getMonth() + 1}`;
                             const selected = (item.highlight_home_dates ?? []).includes(d);
@@ -319,13 +367,13 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                       </div>
                     </div>
                   )}
-                  {item.highlight_instagram && pricing.items.find((p) => p.promo_id === id)?.available_dates && (
+                  {item.highlight_instagram && priced && priced.available_dates.length > 0 && (
                     <div className="mt-2 rounded-card border border-sand-300 p-2">
-                      <p className="mb-1 text-xs font-medium text-ink-soft">Días para Publicar en Instagram</p>
+                      <p className="mb-1 text-xs font-medium text-ink-soft">
+                        Días para Publicar en Instagram ({item.highlight_instagram_dates.length} de {priced.available_dates.length})
+                      </p>
                       <div className="flex flex-wrap gap-1">
-                        {pricing.items
-                          .find((p) => p.promo_id === id)
-                          ?.available_dates.map((d) => {
+                        {priced.available_dates.map((d) => {
                             const dt = new Date(d + 'T12:00:00');
                             const label = `${dt.getDate()}/${dt.getMonth() + 1}`;
                             const selected = (item.highlight_instagram_dates ?? []).includes(d);
@@ -356,7 +404,9 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
           );
         })}
 
-        {availableToAdd.length > 0 && (
+        {/* Con el cupo lleno no tiene sentido ofrecer agregar más: el aviso de arriba
+            ya explica cómo liberar un lugar. */}
+        {availableToAdd.length > 0 && cartItems.length < cuposLibres && (
           <div className="flex items-center gap-2">
             <select
               value={addingId}
@@ -382,20 +432,26 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
             <div className="flex flex-col gap-2">
               {pricing.items.map((item) => {
                 const draft = drafts.find((d) => d.id === item.promo_id);
-                const totalDays = item.total_days;
-                const blocksLabel = item.blocks
+                const blocksLabel = item.block_prices
                   .map((b) => {
-                    const dates = b.dates.map((d) => {
+                    const dates = b.fechas.map((d) => {
                       const dt = new Date(d + 'T12:00:00');
                       return `${dt.getDate()}/${dt.getMonth() + 1}`;
                     }).join(', ');
-                    return `${b.duration === '1d' ? '1d' : b.duration === '3d' ? '3d' : '7d'} (${dates})`;
+                    return `${b.dias} ${b.dias === 1 ? 'día' : 'días'} (${dates})`;
                   })
                   .join(' + ');
                 return (
-                  <div key={item.promo_id} className="flex justify-between text-sm">
-                    <span className="text-ink-soft">{draft?.nombre ?? 'Publicación'} — {blocksLabel}</span>
-                    <span>{item.base_price === 0 ? 'Gratis' : fmt(item.base_price)}</span>
+                  <div key={item.promo_id} className="flex justify-between gap-3 text-sm">
+                    <span className="text-ink-soft">
+                      {draft?.nombre ?? 'Publicación'} — {blocksLabel}
+                      {item.base_price > 0 && (
+                        <span className="block text-xs">
+                          {item.block_prices.map((b) => `${b.dias} × ${fmt(b.precio_unitario)}`).join(' + ')}
+                        </span>
+                      )}
+                    </span>
+                    <span className="shrink-0">{item.base_price === 0 ? 'Gratis' : fmt(item.base_price)}</span>
                   </div>
                 );
               })}
@@ -407,12 +463,20 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                     .filter((i) => i.upsell_price > 0)
                     .map((item) => {
                       const draft = drafts.find((d) => d.id === item.promo_id);
+                      const parts = [
+                        item.home_cost > 0
+                          ? `Destacar ${item.highlight_home_dates.length} × ${fmt(item.home_unit_price)}`
+                          : '',
+                        item.instagram_cost > 0
+                          ? `Instagram ${item.highlight_instagram_dates.length} × ${fmt(item.instagram_unit_price)}`
+                          : '',
+                      ].filter(Boolean);
                       return (
-                        <div key={`upsell-${item.promo_id}`} className="flex justify-between text-sm">
+                        <div key={`upsell-${item.promo_id}`} className="flex justify-between gap-3 text-sm">
                           <span className="text-ink-soft">
-                            {draft?.nombre} — upsells ({item.total_days} días)
+                            {draft?.nombre} — {parts.join(' + ')}
                           </span>
-                          <span>{fmt(item.upsell_price)}</span>
+                          <span className="shrink-0">{fmt(item.upsell_price)}</span>
                         </div>
                       );
                     })}
@@ -434,8 +498,11 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
             </div>
 
             {errorMsg && <p className="mt-3 text-sm text-brand-dark">{errorMsg}</p>}
-
-            <button onClick={handleFinalize} disabled={submitting || !allHaveDates} className="btn-primary mt-5 w-full">
+            <button
+              onClick={handleFinalize}
+              disabled={submitting || !allHaveDates || excedeElLimite}
+              className="btn-primary mt-5 w-full"
+            >
               {submitting ? 'Procesando…' : pricing.total === 0 ? 'Publicar gratis' : 'Proceder al pago'}
             </button>
           </div>

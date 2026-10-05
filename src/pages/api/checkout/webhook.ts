@@ -1,32 +1,66 @@
 import { getPaymentClient } from '../../../lib/mercadopago';
 import { getSupabaseServiceClient } from '../../../lib/supabaseServer';
-import { loadPriceCatalog, loadPublicationPlanIds } from '../../../lib/priceCatalog';
+import { loadPublicationPlanIds } from '../../../lib/priceCatalog';
+import { countActivePromos, getSellerComercioIds, ESTADOS_PROMO_ACTIVA } from '../../../lib/sellerAuth';
+import { activePromosLimitMessage, maxActivePromos } from '../../../lib/pricing';
+
 export const POST = async ({ request, url }: any) => {
   const body = await request.json().catch(() => ({}));
   const paymentId = body?.data?.id ?? url.searchParams.get('data.id') ?? url.searchParams.get('id');
   if (!paymentId) return new Response('ok', { status: 200 });
+
   const supabase = getSupabaseServiceClient();
+
   try {
     const payment = await getPaymentClient().get({ id: paymentId });
     const orderId = payment.external_reference;
     if (!orderId) return new Response('ok', { status: 200 });
+
     const { data: order } = await supabase.from('orden').select('*').eq('id', orderId).maybeSingle();
     if (!order) return new Response('ok', { status: 200 });
+
     if (order.estado === 'PAID') return new Response('ok', { status: 200 });
+
+    // `orden_estado` no tiene 'REJECTED': un pago rechazado deja la orden
+    // CANCELLED (README 15.1).
     const newEstado =
-      payment.status === 'approved' ? 'PAID' : payment.status === 'rejected' ? 'REJECTED' : order.estado;
-    await supabase
+      payment.status === 'approved' ? 'PAID' : payment.status === 'rejected' ? 'CANCELLED' : order.estado;
+
+    if (payment.status === 'approved') {
+      // El total quedó congelado en la orden: si lo que cobró Mercado Pago no
+      // coincide, la publicación no se confirma.
+      const charged = Number(payment.transaction_amount ?? 0);
+      const expected = Number(order.total);
+      if (!Number.isFinite(charged) || Math.abs(charged - expected) >= 0.01) {
+        console.error(`Monto pagado (${charged}) distinto del total de la orden ${orderId} (${expected})`);
+        return new Response('ok', { status: 200 });
+      }
+    }
+
+    const { error: orderError } = await supabase
       .from('orden')
       .update({ estado: newEstado })
       .eq('id', orderId);
+    if (orderError) {
+      console.error('No se pudo actualizar la orden:', orderError.message);
+      return new Response('ok', { status: 200 });
+    }
+
     if (newEstado === 'PAID') {
       const { data: items } = await supabase.from('orden_item').select('*').eq('id_orden', orderId);
       const now = new Date();
-      const [planByDays, catalog] = await Promise.all([
-        loadPublicationPlanIds(supabase),
-        loadPriceCatalog({ client: supabase }),
-      ]);
-      const byPromo = new Map<string, typeof items>();
+
+      const pagoRow = {
+        id_orden: orderId,
+        proveedor: 'MERCADO_PAGO',
+        proveedor_id: String(paymentId),
+        valor: Number(payment.transaction_amount ?? order.total),
+        moneda: 'ARS',
+        metodo_pago: payment.payment_method?.id ?? null,
+        pagado_en: now.toISOString(),
+      };
+
+      const byPromo = new Map<string, NonNullable<typeof items>>();
       for (const item of items ?? []) {
         if (item.descripcion === 'pro_subscription') continue;
         if (!item.id_promo) continue;
@@ -34,8 +68,52 @@ export const POST = async ({ request, url }: any) => {
         list.push(item);
         byPromo.set(item.id_promo, list);
       }
+
+      // Última puerta del límite de promos activas. `create-preference` ya lo
+      // validó, pero entre el pago y este webhook el vendedor puede haber
+      // publicado otras promos, así que se re-chequea acá: si se pasó, no se
+      // publica, la orden queda CANCELLED y el pago se registra igual para que
+      // quede pendiente de reembolso (`pago.estado` → REFUNDED).
+      const { data: activeSub } = await supabase
+        .from('suscripcion')
+        .select('id, fin')
+        .eq('id_vendedor', order.id_vendedor)
+        .eq('estado', 'ACTIVE')
+        .order('inicio', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      // Si la propia orden trae el Plan Pro, la suscripción se activa más abajo
+      // en este mismo webhook: para el límite ya cuenta como Pro.
+      const compraPro = (items ?? []).some((i: any) => i.descripcion === 'pro_subscription');
+      const subVigente = !!activeSub && (!activeSub.fin || new Date(activeSub.fin) > now);
+      const limit = maxActivePromos(compraPro || subVigente);
+      const comercioIds = await getSellerComercioIds(supabase, order.id_vendedor);
+      const activeCount = await countActivePromos(supabase, comercioIds);
+
+      // Re-publicar una promo que ya está activa no consume cupo nuevo.
+      const { data: yaActivas } = await supabase
+        .from('promo')
+        .select('id')
+        .in('id', [...byPromo.keys()])
+        .in('estado', [...ESTADOS_PROMO_ACTIVA]);
+      const nuevas = byPromo.size - (yaActivas ?? []).length;
+
+      if (byPromo.size > 0 && activeCount + nuevas > limit) {
+        console.error(
+          `Orden ${orderId}: ${activeCount} promos activas + ${nuevas} por publicar supera el límite de ${limit}. ${activePromosLimitMessage(limit, compraPro || subVigente)} Orden cancelada.`,
+        );
+        await supabase.from('pago').insert({ ...pagoRow, estado: 'APPROVED' });
+        await supabase.from('orden').update({ estado: 'CANCELLED' }).eq('id', orderId);
+        return new Response('ok', { status: 200 });
+      }
+
+      await supabase.from('pago').insert({ ...pagoRow, estado: 'APPROVED' });
+
+      const planByDays = await loadPublicationPlanIds(supabase);
+
       for (const [promoId, promoItems] of byPromo) {
-        const promoRows = promoItems!.filter((i: any) => i.descripcion?.startsWith('promo_'));
+        const promoRows = promoItems.filter((i: any) => String(i.descripcion).startsWith('promo_'));
         const allDates: string[] = [];
         for (const row of promoRows) {
           if (row.fechas && Array.isArray(row.fechas)) {
@@ -44,31 +122,41 @@ export const POST = async ({ request, url }: any) => {
         }
         const uniqueDates = [...new Set(allDates)].sort();
         if (uniqueDates.length === 0) continue;
-          const homeItem = promoItems!.find((i: any) => i.descripcion === 'highlight_home');
-          const igItem = promoItems!.find((i: any) => i.descripcion === 'highlight_instagram');
-          const hasHome = !!homeItem;
-          const hasInstagram = !!igItem;
-          const homeDates: string[] = homeItem?.fechas && Array.isArray(homeItem.fechas) ? [...homeItem.fechas].sort() : [];
-          const igDates: string[] = igItem?.fechas && Array.isArray(igItem.fechas) ? [...igItem.fechas].sort() : [];
-        const basePrice = promoRows.reduce((acc: number, i: any) => acc + (i.subtotal ?? 0), 0);
-        const upsellPrice = promoItems!
-          .filter((i: any) => !i.descripcion?.startsWith('promo_') && i.descripcion !== 'discount')
-          .reduce((acc: number, i: any) => acc + (i.subtotal ?? 0), 0);
-        const totalPrice = promoItems!.reduce((acc: number, i: any) => acc + (i.subtotal ?? 0), 0);
-        const inicio = uniqueDates[0] + 'T00:00:00Z';
-        const lastDate = uniqueDates[uniqueDates.length - 1];
-        const finDate = new Date(lastDate + 'T00:00:00');
-        finDate.setDate(finDate.getDate() + 1);
+
+        const homeItem = promoItems.find((i: any) => i.descripcion === 'highlight_home');
+        const igItem = promoItems.find((i: any) => i.descripcion === 'highlight_instagram');
+        const hasHome = !!homeItem;
+        const hasInstagram = !!igItem;
+
+        // `precio_base`/`precio_adicionales`/`precio_total` salen de los ítems
+        // congelados: precio_por_dia × días ya está en `subtotal`.
+        const basePrice = promoRows.reduce((acc: number, i: any) => acc + Number(i.subtotal ?? 0), 0);
+        const upsellPrice = promoItems
+          .filter((i: any) => !String(i.descripcion).startsWith('promo_'))
+          .reduce((acc: number, i: any) => acc + Number(i.subtotal ?? 0), 0);
+        const totalPrice = basePrice + upsellPrice;
+
+        const inicio = uniqueDates[0] + 'T00:00:00.000Z';
+        const finDate = new Date(uniqueDates[uniqueDates.length - 1] + 'T00:00:00.000Z');
+        finDate.setUTCDate(finDate.getUTCDate() + 1);
         const fin = finDate.toISOString();
-        const totalDays = uniqueDates.length;
-        const planId = planByDays.get(totalDays) ?? null;
+
+        // El plan se busca por la cantidad de días publicados. Si el vendedor
+        // combinó bloques de duraciones distintas no hay un plan que lo cubra:
+        // se deja el id en NULL en vez de apuntar a un plan equivocado.
+        const planId = planByDays.get(uniqueDates.length) ?? null;
+
         await supabase
           .from('promo')
           .update({ estado: 'PUBLISHED', updated_at: now.toISOString() })
           .eq('id', promoId);
+
+        // Publicación financiada con compra individual: `id_plan_publicacion` /
+        // `id_orden_item` y nunca `id_suscripcion` (README 12.1, regla de origen).
         await supabase.from('promo_publicacion').insert({
           id_promo: promoId,
           id_plan_publicacion: planId,
+          id_orden_item: promoRows[0]?.id ?? null,
           inicio,
           fin,
           fechas: uniqueDates,
@@ -80,6 +168,7 @@ export const POST = async ({ request, url }: any) => {
           estado: 'CONFIRMED',
         });
       }
+
       const hasSubscription = (items ?? []).some((i: any) => i.descripcion === 'pro_subscription');
       if (hasSubscription) {
         const DAY_MS = 24 * 60 * 60 * 1000;
@@ -88,6 +177,7 @@ export const POST = async ({ request, url }: any) => {
           .select('id')
           .eq('tipo', 'PRO')
           .single();
+
         if (proPlan) {
           const periodEnd = new Date(now.getTime() + 30 * DAY_MS);
           await supabase.from('suscripcion').insert({
@@ -100,6 +190,7 @@ export const POST = async ({ request, url }: any) => {
         }
       }
     }
+
     return new Response('ok', { status: 200 });
   } catch (err) {
     console.error('Error procesando webhook de Mercado Pago:', err);

@@ -5,6 +5,8 @@ import SmartContact from '../../components/SmartContact.tsx';
 import ContactLogos from '../../components/ContactLogos.astro';
 import PromoCard from '../../components/PromoCard.astro';
 import { mapEmbeddedPromo, type EmbeddedPromoRow } from '../../lib/promos';
+import { getOnboardingStatus } from '../../lib/sellerOnboarding';
+import OnboardingProgress from '../../components/OnboardingProgress.astro';
 
 const { user, supabase } = Astro.locals;
 const seller = await getOwnSeller(supabase, user!.id);
@@ -12,6 +14,8 @@ const seller = await getOwnSeller(supabase, user!.id);
 if (!seller) {
   return Astro.redirect('/seller/nuevo-comercio');
 }
+
+const onboarding = await getOnboardingStatus(supabase, seller.id);
 
 const { data: comercio } = await supabase
   .from('comercio')
@@ -80,6 +84,11 @@ const activePromos = (promoRows ?? []).map((row) =>
   </a>
 
   <main id="contenido" class="flex-1 pb-16 pt-6">
+
+    <!-- Aviso de perfil incompleto -->
+    <div class="mx-auto max-w-4xl px-4 sm:px-6">
+      <OnboardingProgress progress={onboarding.progress} />
+    </div>
 
     <!-- Hero banner -->
     <div class="mx-auto max-w-4xl px-4 sm:px-6">

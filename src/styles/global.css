@@ -4,6 +4,18 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Los `stop` del SVG no aceptan utilidades de Tailwind, así que su color se anima
+   a mano. Mismo ciclo de 12s que `gradiente-movido` para que el ícono quede
+   sincronizado con el fondo y el texto. */
+@keyframes gradiente-stop-movido {
+  0%, 100% {
+    stop-color: #22d3ee;
+  }
+  50% {
+    stop-color: #2563eb;
+  }
+}
+
 @layer base {
   html {
     @apply bg-white text-ink font-body scroll-smooth;
@@ -17,13 +29,38 @@
   h1, h2, h3, h4 {
     @apply font-display text-ink;
   }
-  :focus-visible {
+:focus-visible {
     outline: 2px solid theme('colors.brand.DEFAULT');
     outline-offset: 2px;
+  }
+  /* El gradiente animado es decorativo: sin movimiento para quien lo pidió así. */
+  @media (prefers-reduced-motion: reduce) {
+    .animate-gradiente-movido,
+    .gradiente-pro-stop {
+      animation: none;
+    }
   }
 }
 
 @layer components {
+  /* Gradiente celeste -> azul de la página de Plan Pro, en las tres variantes:
+     relleno (fondo, badge, botón), texto y trazo de ícono. El movimiento es el
+     mismo en todas: el fondo se desplaza en `gradiente-movido` (tailwind.config)
+     y los `stop` del SVG alternan color en `gradiente-stop-movido` (abajo), para
+     que el ícono respire junto con el resto de la tarjeta. */
+  .gradiente-pro {
+    @apply animate-gradiente-movido bg-gradient-to-br from-cyan-400 via-sky-500 to-blue-600 bg-[length:200%_200%];
+  }
+  .gradiente-pro-texto {
+    @apply animate-gradiente-movido bg-gradient-to-r from-cyan-400 via-sky-500 to-blue-600 bg-[length:200%_200%] bg-clip-text text-transparent;
+  }
+  .gradiente-pro-trazo {
+    stroke: url(#gradiente-pro);
+  }
+  .gradiente-pro-stop {
+    animation: gradiente-stop-movido 12s ease-in-out infinite;
+  }
+
   .btn-primary {
     @apply inline-flex items-center justify-center gap-2 rounded-card bg-brand px-5 py-2.5 font-medium text-white transition-colors hover:bg-brand-dark disabled:opacity-50 disabled:pointer-events-none;
   }

@@ -1,45 +1,89 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+/**
+ * Los pasos del onboarding, en el mismo orden que el wizard de
+ * `/seller/onboarding`. El progreso es `completados / steps.length`, así que
+ * agregar un paso al wizard obliga a agregarlo acá.
+ */
+export const ONBOARDING_STEP_KEYS = [
+  'nombre',
+  'ubicacion',
+  'logo',
+  'descripcion',
+  'horarios',
+  'contactos',
+] as const;
+
+export type OnboardingStepKey = (typeof ONBOARDING_STEP_KEYS)[number];
+
+export interface OnboardingStep {
+  key: OnboardingStepKey;
+  label: string;
+  done: boolean;
+}
+
 export interface OnboardingStatus {
-  needsDescripcion: boolean;
-  needsContactos: boolean;
-  needsHorarios: boolean;
+  steps: OnboardingStep[];
+  total: number;
+  completed: number;
   isComplete: boolean;
   progress: number;
 }
+
+const STEP_LABELS: Record<OnboardingStepKey, string> = {
+  nombre: 'el nombre',
+  ubicacion: 'la dirección',
+  logo: 'el logo',
+  descripcion: 'la descripción',
+  horarios: 'los horarios',
+  contactos: 'un contacto',
+};
 
 export async function getOnboardingStatus(
   supabase: SupabaseClient,
   comercioId: string,
 ): Promise<OnboardingStatus> {
-  const [{ data: comercio }, { data: contactos }, { data: horarios }] = await Promise.all([
+  const [comercioRes, horariosRes, contactosRes] = await Promise.all([
     supabase
       .from('comercio')
-      .select('descripcion, logo_path')
+      .select('nombre, descripcion, logo_path, online, id_direccion, direccion:direccion ( id_ciudad, calle )')
       .eq('id', comercioId)
-      .single(),
-    supabase
-      .from('comercio_contacto')
-      .select('id')
-      .eq('id_comercio', comercioId),
-    supabase
-      .from('comercio_horario')
-      .select('id')
-      .eq('id_comercio', comercioId),
+      .maybeSingle(),
+    supabase.from('comercio_horario').select('id').eq('id_comercio', comercioId),
+    supabase.from('comercio_contacto').select('id').eq('id_comercio', comercioId),
   ]);
 
-  const needsDescripcion = !comercio?.descripcion;
-  const needsContactos = !contactos || contactos.length === 0;
-  const needsHorarios = !horarios || horarios.length === 0;
+  const comercio = comercioRes.data as any;
+  const direccion = comercio?.direccion;
 
-  const totalSteps = 3;
-  const completedSteps = [needsDescripcion, needsContactos, needsHorarios].filter(x => !x).length;
+  // Un comercio online no tiene dirección que completar: no lo dejamos nunca en
+  // 100% por un dato que no aplica.
+  const ubicacionDone = comercio?.online
+    ? true
+    : !!comercio?.id_direccion && !!direccion?.id_ciudad && !!String(direccion?.calle ?? '').trim();
+
+  const done: Record<OnboardingStepKey, boolean> = {
+    nombre: !!String(comercio?.nombre ?? '').trim(),
+    ubicacion: ubicacionDone,
+    logo: !!String(comercio?.logo_path ?? '').trim(),
+    descripcion: !!String(comercio?.descripcion ?? '').trim(),
+    horarios: (horariosRes.data?.length ?? 0) > 0,
+    contactos: (contactosRes.data?.length ?? 0) > 0,
+  };
+
+  const steps: OnboardingStep[] = ONBOARDING_STEP_KEYS.map((key) => ({
+    key,
+    label: STEP_LABELS[key],
+    done: done[key],
+  }));
+
+  const completed = steps.filter((s) => s.done).length;
 
   return {
-    needsDescripcion,
-    needsContactos,
-    needsHorarios,
-    isComplete: completedSteps === totalSteps,
-    progress: Math.round((completedSteps / totalSteps) * 100),
+    steps,
+    total: steps.length,
+    completed,
+    isComplete: completed === steps.length,
+    progress: Math.round((completed / steps.length) * 100),
   };
 }

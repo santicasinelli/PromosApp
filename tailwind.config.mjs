@@ -44,6 +44,18 @@ export default {
       borderRadius: {
         card: '14px',
       },
+      keyframes: {
+        // El gradiente del título de Plan Pro: el fondo se desplaza de celeste a
+        // azul y vuelve, sin mover la caja del texto.
+        'gradiente-movido': {
+          '0%, 100%': { backgroundPosition: '0% 50%' },
+          '50%': { backgroundPosition: '100% 50%' },
+        },
+      },
+      animation: {
+        // 12s: lo bastante lento para que se lea como brillo, no como efecto.
+        'gradiente-movido': 'gradiente-movido 12s ease-in-out infinite',
+      },
       boxShadow: {
         card: '0 1px 2px rgba(35,31,26,0.06), 0 6px 16px -8px rgba(35,31,26,0.12)',
       },

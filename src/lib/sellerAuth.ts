@@ -11,6 +11,45 @@ export interface SellerRecord {
 }
 
 /**
+ * Estados de `promo` (enum `promo_estado`) que cuentan como "promo activa" para
+ * el límite de promos simultáneas del plan. Los `DRAFT` no ocupan cupo y los
+ * `FINISHED`/`CANCELLED` ya no están publicadas.
+ */
+export const ESTADOS_PROMO_ACTIVA = ['PUBLISHED', 'ACTIVE'] as const;
+
+/**
+ * Ids de todos los `comercio` del vendedor. Hoy la app soporta uno solo (ver
+ * `getOwnSeller`), pero el límite se cuenta sobre todos para no cambiar el
+ * criterio si mañana se admite más de uno.
+ */
+export async function getSellerComercioIds(
+  supabase: SupabaseClient,
+  ownerId: string,
+): Promise<string[]> {
+  const { data, error } = await supabase.from('comercio').select('id').eq('id_vendedor', ownerId);
+  if (error) throw error;
+  return (data ?? []).map((c: any) => c.id as string);
+}
+
+/**
+ * Cuántas promos activas tiene el vendedor ahora. Es la base del límite de
+ * `pricing.maxActivePromos`: `activas + a publicar` no puede pasarse.
+ */
+export async function countActivePromos(
+  supabase: SupabaseClient,
+  comercioIds: string[],
+): Promise<number> {
+  if (comercioIds.length === 0) return 0;
+  const { count, error } = await supabase
+    .from('promo')
+    .select('id', { count: 'exact', head: true })
+    .in('id_comercio', comercioIds)
+    .in('estado', [...ESTADOS_PROMO_ACTIVA]);
+  if (error) throw error;
+  return count ?? 0;
+}
+
+/**
  * Un vendedor (`usuario`) puede tener varios `comercio`, pero la app hoy
  * solo soporta "un comercio por vendedor" (ver flujo de onboarding), así
  * que tomamos el primero. `is_pro` no es una columna: se deriva de tener una

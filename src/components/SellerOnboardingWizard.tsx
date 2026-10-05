@@ -1,16 +1,23 @@
-import { useState, useEffect } from 'react';
-import { getSupabaseBrowserClient } from '../lib/supabaseBrowser';
-import { toWebpBlob } from '../lib/imageUtils';
+import { useState, useEffect, useRef } from "react";
+import { getSupabaseBrowserClient } from "../lib/supabaseBrowser";
+import { toWebpBlob } from "../lib/imageUtils";
 
 const LOGO_MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
-const LOGO_ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const LOGO_ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 interface Props {
   comercioId: string;
 }
 
+interface CityOption {
+  id: string;
+  nombre: string;
+  provincia: string;
+  pais: string;
+}
+
 interface ContactoData {
-  tipo: 'WHATSAPP' | 'INSTAGRAM' | 'FACEBOOK' | 'WEBSITE' | 'EMAIL';
+  tipo: "WHATSAPP" | "INSTAGRAM" | "FACEBOOK" | "WEBSITE" | "EMAIL";
   valor: string;
 }
 
@@ -24,18 +31,24 @@ interface TurnoDia {
 type TurnoCol = 1 | 2;
 
 const DIAS_SEMANA = [
-  { value: 1, label: 'Lunes' },
-  { value: 2, label: 'Martes' },
-  { value: 3, label: 'Miércoles' },
-  { value: 4, label: 'Jueves' },
-  { value: 5, label: 'Viernes' },
-  { value: 6, label: 'Sábado' },
-  { value: 7, label: 'Domingo' },
+  { value: 1, label: "Lunes" },
+  { value: 2, label: "Martes" },
+  { value: 3, label: "Miércoles" },
+  { value: 4, label: "Jueves" },
+  { value: 5, label: "Viernes" },
+  { value: 6, label: "Sábado" },
+  { value: 7, label: "Domingo" },
 ];
 
-const TURNO_DIA_VACIO: TurnoDia = { apertura: null, cierre: null, apertura_2: null, cierre_2: null };
+const TURNO_DIA_VACIO: TurnoDia = {
+  apertura: null,
+  cierre: null,
+  apertura_2: null,
+  cierre_2: null,
+};
 
-const fmtHora = (t: string | null): string => (t ? t.replace(/:\d{2}$/, '') : '');
+const fmtHora = (t: string | null): string =>
+  t ? t.replace(/:\d{2}$/, "") : "";
 
 const parseMin = (t: string | null): number | null => {
   if (!t) return null;
@@ -95,7 +108,7 @@ function TurnoCell({
       // Horario 2 requiere Horario 1 y debe empezar después de su cierre.
       if (!t1Existe) {
         canSave = false;
-        invalido = 'Primero asigná el Horario 1.';
+        invalido = "Primero asigná el Horario 1.";
       } else if (aMin != null && t1CierreMin != null && aMin <= t1CierreMin) {
         canSave = false;
         invalido = `El Horario 2 debe abrir después del cierre del Horario 1 (${fmtHora(day.cierre)}).`;
@@ -107,14 +120,18 @@ function TurnoCell({
         <input
           type="time"
           value={editValue.apertura}
-          onChange={(e) => onEditValue({ ...editValue, apertura: e.target.value })}
+          onChange={(e) =>
+            onEditValue({ ...editValue, apertura: e.target.value })
+          }
           className="w-full rounded border border-blue-200 bg-white px-1 py-1 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
         />
         <span className="text-center text-[10px] text-gray-400">hasta</span>
         <input
           type="time"
           value={editValue.cierre}
-          onChange={(e) => onEditValue({ ...editValue, cierre: e.target.value })}
+          onChange={(e) =>
+            onEditValue({ ...editValue, cierre: e.target.value })
+          }
           className="w-full rounded border border-blue-200 bg-white px-1 py-1 text-sm focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
         />
         {invalido ? (
@@ -184,81 +201,137 @@ function TurnoCell({
 }
 
 const STEPS = [
-  { title: '¿Cómo se llama tu comercio?', desc: 'El nombre es lo primero que ven los clientes para reconocerte.' },
-  { title: 'Subí tu logo', desc: 'Un logo atractivo hace que tu comercio sea más memorable.' },
-  { title: 'Describí tu comercio', desc: 'Contanos qué hacés, qué ofrecés, tu historia...' },
-  { title: 'Horarios de atención', desc: 'Configurá los días y horarios en que tu comercio está abierto.' },
-  { title: '¿Cómo pueden contactarte?', desc: 'Agregá los canales de contacto para que los clientes te encuentren fácil.' },
+  {
+    title: "¿Cómo se llama tu comercio?",
+    desc: "El nombre es lo primero que ven los clientes para reconocerte.",
+  },
+  {
+    title: "¿Dónde está tu comercio?",
+    desc: "La dirección y la ciudad con la que te van a encontrar en el mapa.",
+  },
+  {
+    title: "Subí tu logo",
+    desc: "Un logo atractivo hace que tu comercio sea más memorable.",
+  },
+  {
+    title: "Describí tu comercio",
+    desc: "Contanos qué hacés, qué ofrecés, tu historia...",
+  },
+  {
+    title: "Horarios de atención",
+    desc: "Configurá los días y horarios en que tu comercio está abierto.",
+  },
+  {
+    title: "¿Cómo pueden contactarte?",
+    desc: "Agregá los canales de contacto para que los clientes te encuentren fácil.",
+  },
 ];
+
+const TOTAL_STEPS = STEPS.length;
 
 export default function SellerOnboardingWizard({ comercioId }: Props) {
   const supabase = getSupabaseBrowserClient();
 
   const getLogoUrl = (path: string | null | undefined): string | null => {
     if (!path) return null;
-    if (path.startsWith('http') || path.startsWith('data:')) return path;
-    const { data } = supabase.storage.from('logos').getPublicUrl(path);
+    if (path.startsWith("http") || path.startsWith("data:")) return path;
+    const { data } = supabase.storage.from("logos").getPublicUrl(path);
     return data.publicUrl;
   };
 
-  // 5 datos (pasos 0..4) + pantalla final (paso 5)
+  // Pasos 0..TOTAL_STEPS-1 + pantalla final (paso TOTAL_STEPS)
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Paso 0: Nombre
-  const [nombre, setNombre] = useState('');
+  const [nombre, setNombre] = useState("");
 
-  // Paso 1: Logo
+  // Paso 1: Ubicación (dirección + ciudad). Los datos del comercio ya no se
+  // piden en el registro (ver AuthForm): se cargan o se editan acá.
+  const [calle, setCalle] = useState("");
+  const [nro, setNro] = useState("");
+  const [cityQuery, setCityQuery] = useState("");
+  const [cityOptions, setCityOptions] = useState<CityOption[]>([]);
+  const [selectedCity, setSelectedCity] = useState<CityOption | null>(null);
+  const cityDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Un comercio solo online no tiene dirección: el paso Ubicación no la exige.
+  const [esOnline, setEsOnline] = useState(false);
+
+  // Paso 2: Logo
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
 
-  // Paso 2: Descripción
-  const [descripcion, setDescripcion] = useState('');
+  // Paso 3: Descripción
+  const [descripcion, setDescripcion] = useState("");
 
-  // Paso 3: Horarios (matriz 7 días × 2 turnos)
+  // Paso 4: Horarios (matriz 7 días × 2 turnos)
   const [horarios, setHorarios] = useState<Record<number, TurnoDia>>({});
-  const [editTarget, setEditTarget] = useState<{ dia: number; turno: TurnoCol } | null>(null);
-  const [editValue, setEditValue] = useState<{ apertura: string; cierre: string }>({ apertura: '09:00', cierre: '18:00' });
+  const [editTarget, setEditTarget] = useState<{
+    dia: number;
+    turno: TurnoCol;
+  } | null>(null);
+  const [editValue, setEditValue] = useState<{
+    apertura: string;
+    cierre: string;
+  }>({ apertura: "09:00", cierre: "18:00" });
 
-  // Paso 4: Contactos
+  // Paso 5: Contactos
   const [contactos, setContactos] = useState<ContactoData[]>([
-    { tipo: 'WHATSAPP', valor: '' },
+    { tipo: "WHATSAPP", valor: "" },
   ]);
 
   // Load existing data
   useEffect(() => {
     async function loadData() {
       const { data: comercio } = await supabase
-        .from('comercio')
-        .select('nombre, descripcion, logo_path')
-        .eq('id', comercioId)
+        .from("comercio")
+        .select(
+          "nombre, descripcion, logo_path, online, id_direccion, direccion:direccion ( calle, nro, ciudad:ciudad ( id, nombre ) )",
+        )
+        .eq("id", comercioId)
         .single();
 
       if (comercio) {
         if (comercio.nombre) setNombre(comercio.nombre);
-        setDescripcion(comercio.descripcion || '');
+        setDescripcion(comercio.descripcion || "");
         if (comercio.logo_path) setLogoPreview(getLogoUrl(comercio.logo_path));
+        setEsOnline(comercio.online === true);
+
+        const dir = (comercio as any).direccion;
+        if (dir) {
+          setCalle(dir.calle ?? "");
+          setNro(dir.nro ?? "");
+          if (dir.ciudad) {
+            setSelectedCity({
+              id: dir.ciudad.id,
+              nombre: dir.ciudad.nombre,
+              provincia: "",
+              pais: "",
+            });
+            setCityQuery(dir.ciudad.nombre);
+          }
+        }
       }
 
       const { data: contactosData } = await supabase
-        .from('comercio_contacto')
-        .select('tipo, valor')
-        .eq('id_comercio', comercioId);
+        .from("comercio_contacto")
+        .select("tipo, valor")
+        .eq("id_comercio", comercioId);
 
       if (contactosData && contactosData.length > 0) {
         setContactos(contactosData);
       }
 
       const { data: horariosData } = await supabase
-        .from('comercio_horario')
-        .select('dia, apertura, cierre, apertura_2, cierre_2')
-        .eq('id_comercio', comercioId)
-        .order('dia');
+        .from("comercio_horario")
+        .select("dia, apertura, cierre, apertura_2, cierre_2")
+        .eq("id_comercio", comercioId)
+        .order("dia");
 
       if (horariosData && horariosData.length > 0) {
         const mapa: Record<number, TurnoDia> = {};
-        for (const h of (horariosData as any[])) {
+        for (const h of horariosData as any[]) {
           mapa[h.dia] = {
             apertura: h.apertura ?? null,
             cierre: h.cierre ?? null,
@@ -272,17 +345,48 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
     loadData();
   }, [comercioId]);
 
+  // Autocomplete de ciudad: hace falta el id real de `ciudad` para la dirección,
+  // así que la selección tiene que salir de la lista, no de un texto libre.
+  useEffect(() => {
+    setSelectedCity((prev) =>
+      prev && prev.nombre === cityQuery ? prev : null,
+    );
+
+    if (cityDebounceRef.current) clearTimeout(cityDebounceRef.current);
+    if (cityQuery.trim().length < 2) {
+      setCityOptions([]);
+      return;
+    }
+    cityDebounceRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/ciudades?q=${encodeURIComponent(cityQuery.trim())}`,
+        );
+        const data = await res.json();
+        setCityOptions(Array.isArray(data) ? data : []);
+      } catch {
+        setCityOptions([]);
+      }
+    }, 250);
+  }, [cityQuery]);
+
+  const pickCity = (option: CityOption) => {
+    setSelectedCity(option);
+    setCityQuery(option.nombre);
+    setCityOptions([]);
+  };
+
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!LOGO_ALLOWED_TYPES.includes(file.type)) {
-      setError('Formato no permitido. Usá JPG, PNG o WebP.');
-      e.target.value = '';
+      setError("Formato no permitido. Usá JPG, PNG o WebP.");
+      e.target.value = "";
       return;
     }
     if (file.size > LOGO_MAX_FILE_SIZE) {
-      setError('El logo supera los 5 MB.');
-      e.target.value = '';
+      setError("El logo supera los 5 MB.");
+      e.target.value = "";
       return;
     }
     setError(null);
@@ -293,28 +397,40 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
   };
 
   const addContacto = () => {
-    setContactos([...contactos, { tipo: 'WHATSAPP', valor: '' }]);
+    setContactos([...contactos, { tipo: "WHATSAPP", valor: "" }]);
   };
 
   const removeContacto = (index: number) => {
     setContactos(contactos.filter((_, i) => i !== index));
   };
 
-  const updateContacto = (index: number, field: keyof ContactoData, value: string) => {
+  const updateContacto = (
+    index: number,
+    field: keyof ContactoData,
+    value: string,
+  ) => {
     const updated = [...contactos];
     updated[index] = { ...updated[index], [field]: value };
     setContactos(updated);
   };
 
-  const getTurno = (dia: number, turno: TurnoCol): { apertura: string | null; cierre: string | null } => {
+  const getTurno = (
+    dia: number,
+    turno: TurnoCol,
+  ): { apertura: string | null; cierre: string | null } => {
     const d = horarios[dia];
     if (!d) return { apertura: null, cierre: null };
     if (turno === 1) return { apertura: d.apertura, cierre: d.cierre };
     return { apertura: d.apertura_2, cierre: d.cierre_2 };
   };
 
-  const setTurno = (dia: number, turno: TurnoCol, apertura: string | null, cierre: string | null) => {
-    setHorarios(prev => {
+  const setTurno = (
+    dia: number,
+    turno: TurnoCol,
+    apertura: string | null,
+    cierre: string | null,
+  ) => {
+    setHorarios((prev) => {
       const base = prev[dia] ? { ...prev[dia] } : { ...TURNO_DIA_VACIO };
       if (turno === 1) {
         base.apertura = apertura;
@@ -330,8 +446,8 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
   const startEdit = (dia: number, turno: TurnoCol) => {
     const cur = getTurno(dia, turno);
     setEditValue({
-      apertura: cur.apertura ?? (turno === 1 ? '09:00' : ''),
-      cierre: cur.cierre ?? (turno === 1 ? '18:00' : ''),
+      apertura: cur.apertura ?? (turno === 1 ? "09:00" : ""),
+      cierre: cur.cierre ?? (turno === 1 ? "18:00" : ""),
     });
     setEditTarget({ dia, turno });
   };
@@ -341,24 +457,91 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
     const a = parseMin(editValue.apertura);
     const c = parseMin(editValue.cierre);
     if (a == null || c == null || a >= c) return;
-    setTurno(editTarget.dia, editTarget.turno, editValue.apertura, editValue.cierre);
+    setTurno(
+      editTarget.dia,
+      editTarget.turno,
+      editValue.apertura,
+      editValue.cierre,
+    );
     setEditTarget(null);
   };
 
   const clearTurno = (dia: number, turno: TurnoCol) => {
     setTurno(dia, turno, null, null);
-    if (editTarget?.dia === dia && editTarget.turno === turno) setEditTarget(null);
+    if (editTarget?.dia === dia && editTarget.turno === turno)
+      setEditTarget(null);
   };
 
   const validarPaso = (): string | null => {
-    if (step === 0 && !nombre.trim()) return 'El nombre es obligatorio.';
+    if (step === 0 && !nombre.trim()) return "El nombre es obligatorio.";
+    if (step === 1 && !esOnline) {
+      if (!calle.trim()) return "Completá la calle.";
+      if (!selectedCity) return "Elegí la ciudad de la lista.";
+    }
     if (
-      step === 3 &&
-      !Object.values(horarios).some(d => Boolean(d.apertura && d.cierre))
+      step === 4 &&
+      !Object.values(horarios).some((d) => Boolean(d.apertura && d.cierre))
     ) {
-      return 'Configurá al menos un día con horario.';
+      return "Configurá al menos un día con horario.";
     }
     return null;
+  };
+
+  const guardarUbicacion = async () => {
+    const geoRes = await fetch(
+      `/api/geocode-forward?address=${encodeURIComponent(`${calle} ${nro}`.trim())}&city=${encodeURIComponent(selectedCity!.nombre)}`,
+    );
+    const geo = await geoRes.json();
+    if (geo.lat == null || geo.lon == null) {
+      throw new Error(
+        "No pudimos ubicar esa dirección en el mapa. Revisá que esté bien escrita e incluya la ciudad.",
+      );
+    }
+
+    const datos = {
+      id_ciudad: selectedCity!.id,
+      calle: calle.trim(),
+      nro: nro.trim() || null,
+      localizacion: `SRID=4326;POINT(${geo.lon} ${geo.lat})`,
+    };
+
+    const { data: comercio, error: comercioError } = await supabase
+      .from("comercio")
+      .select("id_direccion")
+      .eq("id", comercioId)
+      .single();
+    if (comercioError || !comercio)
+      throw comercioError ?? new Error("No encontramos tu comercio.");
+
+    // Un comercio sin dirección (online, o creado sin ella) recibe una nueva;
+    // si ya tenía, se editó la existente para no dejar huérfana la anterior.
+    if (!comercio.id_direccion) {
+      const { data: nueva, error: insertError } = await supabase
+        .from("direccion")
+        .insert(datos)
+        .select("id")
+        .single();
+      if (insertError) throw insertError;
+
+      const { error } = await supabase
+        .from("comercio")
+        .update({ id_direccion: nueva.id })
+        .eq("id", comercioId);
+      if (error) throw error;
+      return;
+    }
+
+    const { data: actualizada, error } = await supabase
+      .from("direccion")
+      .update(datos)
+      .eq("id", comercio.id_direccion)
+      .select("id")
+      .maybeSingle();
+    if (error) throw error;
+    if (!actualizada)
+      throw new Error(
+        "No encontramos la dirección de tu comercio. Probá de nuevo.",
+      );
   };
 
   const continuar = async () => {
@@ -375,56 +558,81 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
       switch (step) {
         case 0: {
           const { error } = await supabase
-            .from('comercio')
+            .from("comercio")
             .update({ nombre: nombre.trim() })
-            .eq('id', comercioId);
+            .eq("id", comercioId);
           if (error) throw error;
           break;
         }
         case 1: {
+          if (esOnline) {
+            // Solo cambia la bandera: el comercio queda sin dirección.
+            const { error } = await supabase
+              .from("comercio")
+              .update({ online: true })
+              .eq("id", comercioId);
+            if (error) throw error;
+          } else {
+            // Pasó de online a físico: la dirección vuelve a contar.
+            const { error } = await supabase
+              .from("comercio")
+              .update({ online: false })
+              .eq("id", comercioId);
+            if (error) throw error;
+            await guardarUbicacion();
+          }
+          break;
+        }
+        case 2: {
           if (logoFile) {
-            const blob = await toWebpBlob(logoFile, { maxSize: 512, quality: 0.9 });
-            const isWebp = blob.type === 'image/webp';
-            const fileExt = isWebp ? 'webp' : logoFile.name.split('.').pop();
+            const blob = await toWebpBlob(logoFile, {
+              maxSize: 512,
+              quality: 0.9,
+            });
+            const isWebp = blob.type === "image/webp";
+            const fileExt = isWebp ? "webp" : logoFile.name.split(".").pop();
             const fileName = `${comercioId}-${Date.now()}.${fileExt}`;
             const { error: uploadError } = await supabase.storage
-              .from('logos')
-              .upload(fileName, blob, { contentType: blob.type || 'image/webp' });
+              .from("logos")
+              .upload(fileName, blob, {
+                contentType: blob.type || "image/webp",
+              });
             if (uploadError) throw uploadError;
             const { error: updateError } = await supabase
-              .from('comercio')
+              .from("comercio")
               .update({ logo_path: fileName })
-              .eq('id', comercioId);
+              .eq("id", comercioId);
             if (updateError) throw updateError;
             setLogoFile(null);
           }
           break;
         }
-        case 2: {
+        case 3: {
           const { error } = await supabase
-            .from('comercio')
+            .from("comercio")
             .update({ descripcion: descripcion || null })
-            .eq('id', comercioId);
+            .eq("id", comercioId);
           if (error) throw error;
           break;
         }
-        case 3: {
+        case 4: {
           await supabase
-            .from('comercio_horario')
+            .from("comercio_horario")
             .delete()
-            .eq('id_comercio', comercioId);
+            .eq("id_comercio", comercioId);
 
           const diasDefinidos = Object.entries(horarios)
             .filter(([, d]) => Boolean(d.apertura && d.cierre))
             .map(([k]) => parseInt(k, 10));
 
           if (diasDefinidos.length > 0) {
-            const filas = diasDefinidos.map(dia => {
+            const filas = diasDefinidos.map((dia) => {
               const d = horarios[dia];
               // El 2º turno solo se guarda si arranca después del cierre del 1º.
               const validoTurno2 = Boolean(
-                d.apertura_2 && d.cierre_2 &&
-                parseMin(d.apertura_2)! > parseMin(d.cierre)!
+                d.apertura_2 &&
+                d.cierre_2 &&
+                parseMin(d.apertura_2)! > parseMin(d.cierre)!,
               );
               return {
                 id_comercio: comercioId,
@@ -436,28 +644,28 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
               };
             });
             const { error: insertError } = await supabase
-              .from('comercio_horario')
+              .from("comercio_horario")
               .insert(filas);
             if (insertError) throw insertError;
           }
           break;
         }
-        case 4: {
+        case 5: {
           await supabase
-            .from('comercio_contacto')
+            .from("comercio_contacto")
             .delete()
-            .eq('id_comercio', comercioId);
+            .eq("id_comercio", comercioId);
 
-          const validContactos = contactos.filter(c => c.valor.trim());
+          const validContactos = contactos.filter((c) => c.valor.trim());
           if (validContactos.length > 0) {
             const { error: insertError } = await supabase
-              .from('comercio_contacto')
+              .from("comercio_contacto")
               .insert(
-                validContactos.map(c => ({
+                validContactos.map((c) => ({
                   id_comercio: comercioId,
                   tipo: c.tipo,
                   valor: c.valor.trim(),
-                }))
+                })),
               );
             if (insertError) throw insertError;
           }
@@ -465,9 +673,9 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
         }
       }
 
-      setStep(s => s + 1);
+      setStep((s) => s + 1);
     } catch (err: any) {
-      setError(err.message || 'Error al guardar');
+      setError(err.message || "Error al guardar");
     } finally {
       setLoading(false);
     }
@@ -493,7 +701,146 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
       );
     }
 
+    // Paso 1: Ubicación
     if (step === 1) {
+      return (
+        <div className="space-y-4">
+          <fieldset>
+            <legend className="block text-sm font-medium text-gray-700">
+              ¿Tu comercio tiene un local físico?
+            </legend>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              {[
+                {
+                  valor: false,
+                  titulo: "Sí, tiene local",
+                  ayuda: "Va a aparecer en el mapa.",
+                },
+                {
+                  valor: true,
+                  titulo: "No, es solo online",
+                  ayuda: "Las promos se redimen online.",
+                },
+              ].map((opcion) => (
+                <label
+                  key={String(opcion.valor)}
+                  className={`flex cursor-pointer items-start gap-2 rounded-md border p-3 ${
+                    esOnline === opcion.valor
+                      ? "border-brand bg-brand/5"
+                      : "border-gray-300 hover:bg-gray-50"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="wizardTipoComercio"
+                    checked={esOnline === opcion.valor}
+                    onChange={() => {
+                      setEsOnline(opcion.valor);
+                      setError(null);
+                    }}
+                    className="mt-0.5 border-gray-300 text-brand focus:ring-brand"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-gray-800">
+                      {opcion.titulo}
+                    </span>
+                    <span className="block text-xs text-gray-500">
+                      {opcion.ayuda}
+                    </span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          {esOnline ? (
+            <p className="rounded-md bg-gray-50 p-3 text-sm text-gray-600">
+              No hace falta cargar una dirección: las promociones de un comercio
+              online se redimen desde la web y no se muestra en el mapa.
+            </p>
+          ) : (
+            <>
+              <div>
+                <label
+                  htmlFor="wizardCalle"
+                  className="block text-sm font-medium text-gray-700"
+                >
+                  Calle
+                </label>
+                <div className="mt-1 flex gap-2">
+                  <input
+                    id="wizardCalle"
+                    type="text"
+                    value={calle}
+                    onChange={(e) => setCalle(e.target.value)}
+                    autoFocus
+                    maxLength={200}
+                    placeholder="Ej.: Av. Corrientes"
+                    className="flex-1 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                  />
+                  <input
+                    type="text"
+                    value={nro}
+                    onChange={(e) => setNro(e.target.value)}
+                    maxLength={20}
+                    placeholder="N°"
+                    aria-label="Número"
+                    className="w-28 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                  />
+                </div>
+              </div>
+
+              <div className="relative">
+                <label
+                  htmlFor="wizardCity"
+                  className="block text-sm font-medium text-gray-700"
+                >
+                  Ciudad
+                </label>
+                <input
+                  id="wizardCity"
+                  type="text"
+                  value={cityQuery}
+                  onChange={(e) => setCityQuery(e.target.value)}
+                  placeholder="Empezá a escribir tu ciudad…"
+                  autoComplete="off"
+                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                />
+                {cityOptions.length > 0 && (
+                  <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-md border border-gray-300 bg-white shadow-lg">
+                    {cityOptions.map((c) => (
+                      <li key={c.id}>
+                        <button
+                          type="button"
+                          onClick={() => pickCity(c)}
+                          className="block w-full px-3 py-2 text-left text-sm hover:bg-gray-50"
+                        >
+                          {c.nombre}{" "}
+                          <span className="text-gray-500">— {c.provincia}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {!selectedCity && cityQuery.trim().length >= 2 && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Elegí una ciudad de la lista.
+                  </p>
+                )}
+              </div>
+
+              <p className="text-xs text-gray-500">
+                La dirección se usa para mostrarte en el mapa y para que los
+                clientes te encuentren.
+              </p>
+            </>
+          )}
+        </div>
+      );
+    }
+
+    // Paso 2: Logo
+    if (step === 2) {
       return (
         <div>
           <label className="block text-sm font-medium text-gray-700">
@@ -501,11 +848,25 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
           </label>
           <div className="mt-1 flex items-center space-x-4">
             {logoPreview ? (
-              <img src={getLogoUrl(logoPreview) ?? logoPreview} alt="Logo preview" className="h-20 w-20 rounded-lg object-cover" />
+              <img
+                src={getLogoUrl(logoPreview) ?? logoPreview}
+                alt="Logo preview"
+                className="h-20 w-20 rounded-lg object-cover"
+              />
             ) : (
               <div className="h-20 w-20 rounded-lg bg-gray-100 flex items-center justify-center">
-                <svg className="h-8 w-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                <svg
+                  className="h-8 w-8 text-gray-400"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                  />
                 </svg>
               </div>
             )}
@@ -520,14 +881,15 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
               htmlFor="logo-upload"
               className="cursor-pointer rounded-md bg-white px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50"
             >
-              {logoPreview ? 'Cambiar logo' : 'Subir logo'}
+              {logoPreview ? "Cambiar logo" : "Subir logo"}
             </label>
           </div>
         </div>
       );
     }
 
-    if (step === 2) {
+    // Paso 3: Descripción
+    if (step === 3) {
       return (
         <div>
           <label className="block text-sm font-medium text-gray-700">
@@ -545,17 +907,27 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
       );
     }
 
-    if (step === 3) {
+    // Paso 4: Horarios
+    if (step === 4) {
       return (
         <div className="space-y-4">
           <div className="grid grid-cols-[4rem_1fr_1fr] gap-2">
-            <span className="pl-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Día</span>
-            <span className="text-center text-xs font-semibold uppercase tracking-wide text-gray-500">Horario 1</span>
-            <span className="text-center text-xs font-semibold uppercase tracking-wide text-gray-500">Horario 2</span>
+            <span className="pl-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+              Día
+            </span>
+            <span className="text-center text-xs font-semibold uppercase tracking-wide text-gray-500">
+              Horario 1
+            </span>
+            <span className="text-center text-xs font-semibold uppercase tracking-wide text-gray-500">
+              Horario 2
+            </span>
           </div>
 
-          {DIAS_SEMANA.map(dia => (
-            <div key={dia.value} className="grid grid-cols-[4rem_1fr_1fr] items-stretch gap-2">
+          {DIAS_SEMANA.map((dia) => (
+            <div
+              key={dia.value}
+              className="grid grid-cols-[4rem_1fr_1fr] items-stretch gap-2"
+            >
               <span className="flex items-center rounded-lg bg-gray-50 px-2 py-2 text-sm font-medium text-gray-800">
                 {dia.label}
               </span>
@@ -593,7 +965,7 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
       );
     }
 
-    // Paso 4: Contactos
+    // Paso 5: Contactos
     return (
       <div className="space-y-4">
         <div className="space-y-4">
@@ -601,7 +973,7 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
             <div key={index} className="flex gap-2">
               <select
                 value={contacto.tipo}
-                onChange={(e) => updateContacto(index, 'tipo', e.target.value)}
+                onChange={(e) => updateContacto(index, "tipo", e.target.value)}
                 className="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
               >
                 <option value="WHATSAPP">WhatsApp</option>
@@ -613,13 +985,16 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
               <input
                 type="text"
                 value={contacto.valor}
-                onChange={(e) => updateContacto(index, 'valor', e.target.value)}
+                onChange={(e) => updateContacto(index, "valor", e.target.value)}
                 autoFocus={index === 0}
                 placeholder={
-                  contacto.tipo === 'WHATSAPP' ? '5491123456789' :
-                  contacto.tipo === 'INSTAGRAM' ? '@tuusuario' :
-                  contacto.tipo === 'EMAIL' ? 'email@ejemplo.com' :
-                  'Valor'
+                  contacto.tipo === "WHATSAPP"
+                    ? "5491123456789"
+                    : contacto.tipo === "INSTAGRAM"
+                      ? "@tuusuario"
+                      : contacto.tipo === "EMAIL"
+                        ? "email@ejemplo.com"
+                        : "Valor"
                 }
                 className="flex-1 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
               />
@@ -649,13 +1024,26 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
     <div className="space-y-6">
       <div className="text-center">
         <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
-          <svg className="h-8 w-8 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+          <svg
+            className="h-8 w-8 text-green-600"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M5 13l4 4L19 7"
+            />
           </svg>
         </div>
-        <h2 className="mt-4 text-2xl font-bold text-gray-900">¡Tu comercio está listo!</h2>
+        <h2 className="mt-4 text-2xl font-bold text-gray-900">
+          ¡Tu comercio está listo!
+        </h2>
         <p className="mt-2 text-gray-600">
-          Ya completaste toda la información necesaria. Ahora es momento de empezar a promocionar.
+          Ya completaste toda la información necesaria. Ahora es momento de
+          empezar a promocionar.
         </p>
       </div>
 
@@ -670,12 +1058,12 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
 
   const irAtras = () => {
     setError(null);
-    setStep(s => s - 1);
+    setStep((s) => s - 1);
   };
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
-      {step < 5 && (
+      {step < TOTAL_STEPS && (
         <div className="mb-8">
           {/* Dots: permiten volver a pasos anteriores */}
           <div className="flex justify-center gap-3">
@@ -688,10 +1076,10 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
                 aria-label={`Paso ${i + 1}: ${s.title}`}
                 className={`h-2.5 w-2.5 rounded-full transition-colors ${
                   i === step
-                    ? 'bg-blue-600 scale-125'
+                    ? "bg-blue-600 scale-125"
                     : i < step
-                      ? 'bg-gray-400 hover:bg-gray-500 cursor-pointer'
-                      : 'bg-gray-200'
+                      ? "bg-gray-400 hover:bg-gray-500 cursor-pointer"
+                      : "bg-gray-200"
                 }`}
               />
             ))}
@@ -699,10 +1087,12 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
         </div>
       )}
 
-      {step < 5 ? (
+      {step < TOTAL_STEPS ? (
         <div className="space-y-6">
           <div>
-            <h2 className="text-2xl font-bold text-gray-900">{STEPS[step].title}</h2>
+            <h2 className="text-2xl font-bold text-gray-900">
+              {STEPS[step].title}
+            </h2>
             <p className="mt-2 text-gray-600">{STEPS[step].desc}</p>
           </div>
 
@@ -722,9 +1112,13 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
             <button
               onClick={continuar}
               disabled={loading}
-              className={`rounded-md bg-blue-600 px-4 py-3 text-white font-medium hover:bg-blue-700 disabled:bg-gray-400 ${step === 0 ? 'w-full' : 'flex-1'}`}
+              className={`rounded-md bg-blue-600 px-4 py-3 text-white font-medium hover:bg-blue-700 disabled:bg-gray-400 ${step === 0 ? "w-full" : "flex-1"}`}
             >
-              {loading ? 'Guardando...' : step === 4 ? 'Finalizar' : 'Continuar'}
+              {loading
+                ? "Guardando..."
+                : step === TOTAL_STEPS - 1
+                  ? "Finalizar"
+                  : "Continuar"}
             </button>
           </div>
         </div>

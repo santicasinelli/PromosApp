@@ -756,14 +756,15 @@ EXPIRED
 
 El precio de la orden debe quedar congelado en la propia orden.
 
-Por ejemplo:
+El precio de publicación sale de `plan_publicacion.precio_por_dia` multiplicado
+por la cantidad de días publicados:
 
 ```text
 Plan Semanal
-precio actual = $5198
+precio_por_dia = $670
 
-Orden creada:
-total = $5198
+7 días publicados:
+subtotal = 7 × $670 = $4690
 ```
 
 Aunque posteriormente el plan cambie de precio, la orden existente mantiene su valor.

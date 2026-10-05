@@ -1,5 +1,13 @@
 import { useMemo, useState } from 'react';
-import { DURATION_DAYS, DURATION_LABELS, type DateBlock, type Duration, type PriceCatalog } from '../lib/pricing';
+import {
+  DEFAULT_CATALOG,
+  DURATION_DAYS,
+  DURATION_LABELS,
+  planTotal,
+  type DateBlock,
+  type Duration,
+  type PriceCatalog,
+} from '../lib/pricing';
 
 const DAYS_ES = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 const MONTHS_ES = [
@@ -158,7 +166,16 @@ export default function DateCalendar({ blocks, onBlocksChange, selectedDuration,
             />
             <span className="block font-medium">{d === '1d' ? 'Relámpago (1 día)' : d === '3d' ? 'Fin de semana (3 días)' : 'Semanal (7 días)'}</span>
             <span className="block text-ink-soft">
-              {isPro ? 'Gratis' : `${fmt((catalog?.plan_daily ?? { '1d': 990, '3d': 830, '7d': 670 })[d])}/día`}
+              {isPro ? (
+                'Gratis'
+              ) : (
+                <>
+                  {fmt(planTotal(catalog ?? DEFAULT_CATALOG, d))}
+                  <span className="block text-xs">
+                    {fmt((catalog ?? DEFAULT_CATALOG).plan_daily[d])}/día
+                  </span>
+                </>
+              )}
             </span>
             {!isPro && <span className="block text-xs font-semibold text-blue-600">$0 con Pro</span>}
           </label>

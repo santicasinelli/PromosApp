@@ -15,15 +15,11 @@ const onboarding = await getOnboardingStatus(supabase, seller.id);
 ---
 <Layout title="Mis promociones — PromosApp">
   <main class="flex-1">
-    {!onboarding.isComplete && (
-      <a
-        href="/seller/onboarding"
-        class="block bg-amber-50 border-b border-amber-200 px-4 py-3 text-center text-sm text-amber-900 hover:bg-amber-100 transition-colors"
-      >
-        <span class="font-medium">Completá tu perfil de comercio ({onboarding.progress}% listo)</span>
-        <span class="text-amber-700"> →</span>
-      </a>
-    )}
-    <SellerDashboard client:load isPro={seller.is_pro} comercioId={seller.id} onboardingComplete={onboarding.isComplete} />
+    <SellerDashboard
+      client:load
+      isPro={seller.is_pro}
+      comercioId={seller.id}
+      onboardingComplete={onboarding.isComplete}
+    />
   </main>
 </Layout>

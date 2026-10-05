@@ -28,7 +28,7 @@ export function clearPriceCatalogCache() {
   cache = null;
 }
 
-/**plan_publicacion.id indexado por `duracion_dias`. Para `promo_publicacion`. */
+/** `plan_publicacion.id` indexado por `duracion_dias`. Para `promo_publicacion`. */
 export async function loadPublicationPlanIds(
   client?: SupabaseClient,
 ): Promise<Map<number, string>> {
@@ -48,6 +48,23 @@ export async function loadPublicationPlanIds(
     byDays.set(Number(row.duracion_dias), row.id as string);
   }
   return byDays;
+}
+
+/** `adicional.id` indexado por nombre normalizado. Para `orden_item.id_adicional`. */
+export async function loadAdditionalIds(client?: SupabaseClient): Promise<Map<string, string>> {
+  const supabase = client ?? getSupabaseServiceClient();
+
+  const { data, error } = await supabase.from('adicional').select('id, nombre').eq('activo', true);
+
+  if (error) {
+    throw new PriceCatalogError(`No se pudo leer adicional: ${error.message}`);
+  }
+
+  const byName = new Map<string, string>();
+  for (const row of data ?? []) {
+    byName.set(String(row.nombre).trim().toLowerCase(), row.id as string);
+  }
+  return byName;
 }
 
 export async function loadPriceCatalog(options?: {

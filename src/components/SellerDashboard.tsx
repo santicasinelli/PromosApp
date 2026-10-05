@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { maxActivePromos } from '../lib/pricing';
 
 // Estados de `promo.estado` (enum `promo_estado`, ver PromosApp_base_de_datos.md §9.1).
 type Estado = 'DRAFT' | 'PENDING' | 'ACTIVE' | 'PUBLISHED' | 'FINISHED' | 'CANCELLED';
@@ -66,20 +67,12 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
     ? promos.filter((p) => p.estado === 'PUBLISHED' || p.estado === 'ACTIVE')
     : promos.filter((p) => p.estado === tab);
   const activeCount = promos.filter((p) => p.estado === 'PUBLISHED' || p.estado === 'ACTIVE').length;
+  const maxActivas = maxActivePromos(isPro);
+  const sinCupo = activeCount >= maxActivas;
   const hasNoPromos = promos.length === 0;
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8">
-      {!onboardingComplete && (
-        <div className="mb-6 rounded-lg bg-amber-50 border border-amber-200 p-4 flex items-center justify-between">
-          <div>
-            <h3 className="font-medium text-amber-900">Tu perfil de comercio está incompleto</h3>
-            <p className="text-sm text-amber-700 mt-1">Completá la información para que tus clientes te encuentren más fácil.</p>
-          </div>
-          <a href="/seller/onboarding" className="btn-primary shrink-0 ml-4">Completar</a>
-        </div>
-      )}
-
       {!isPro && (
         <a
           href="/seller/plan-pro"
@@ -98,9 +91,17 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="font-display text-2xl font-bold">Mis promociones</h1>
-          {isPro && (
-            <p className="text-sm text-moss">
-              Plan Pro activo · {activeCount}/10 promos activas simultáneas
+          <p className={`text-sm ${sinCupo && !isPro ? 'text-red-600' : 'text-moss'}`}>
+            {isPro ? 'Plan Pro activo · ' : 'Plan Inicial · '}
+            {activeCount}/{maxActivas} promos activas simultáneas
+          </p>
+          {sinCupo && !isPro && (
+            <p className="mt-1 text-sm text-ink-soft">
+              Llegaste al máximo del Plan Inicial.{' '}
+              <a href="/seller/plan-pro" className="font-medium text-brand hover:underline">
+                Actualizá a Plan Pro
+              </a>{' '}
+              para publicar más.
             </p>
           )}
         </div>

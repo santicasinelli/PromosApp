@@ -1,7 +1,18 @@
-import { getOwnSeller } from '../../../lib/sellerAuth';
-import { priceCart, PRO_PLAN_PRICE, type CartItemInput } from '../../../lib/pricing';
+import {
+  getOwnSeller,
+  countActivePromos,
+  getSellerComercioIds,
+  ESTADOS_PROMO_ACTIVA,
+} from '../../../lib/sellerAuth';
+import {
+  priceCart,
+  activePromosLimitMessage,
+  maxActivePromos,
+  PRO_PLAN_PRICE,
+  type CartItemInput,
+} from '../../../lib/pricing';
 import { getPreferenceClient } from '../../../lib/mercadopago';
-import { loadPriceCatalog } from '../../../lib/priceCatalog';
+import { loadAdditionalIds, loadPriceCatalog } from '../../../lib/priceCatalog';
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -13,69 +24,67 @@ interface OrderItemPayload {
   unit_price: number;
   subtotal: number;
   fechas: string[] | null;
-  cantidad?: number;
-  dias?: number;
+  cantidad: number;
+  dias: number | null;
+  id_adicional: string | null;
 }
 
+/**
+ * Una fila de `orden_item` por concepto comprado.
+ *
+ * El descuento por combinar promos NO va como fila: la base exige
+ * `precio_unitario >= 0` y que la fila referencie plan, adicional o promo, así
+ * que un ítem negativo sin referencia es rechazado. El descuento queda
+ * congelado en `orden.descuento`.
+ *
+ * `unit_price` es lo que se cobra por día (0 con Plan Pro), nunca el precio de
+ * catálogo, para respetar `CHECK (subtotal = cantidad × precio_unitario)`.
+ */
 function buildOrderItemsPayload(
   pricing: ReturnType<typeof priceCart>,
-  catalog: Awaited<ReturnType<typeof loadPriceCatalog>>,
-  isPro: boolean,
+  adicionales: Map<string, string>,
 ) {
   const rows: OrderItemPayload[] = [];
 
-  const destacarDaily = isPro ? (catalog.destacar_daily_pro ?? catalog.destacar_daily) : catalog.destacar_daily;
-  const instagramDaily = isPro ? (catalog.instagram_daily_pro ?? catalog.instagram_daily) : catalog.instagram_daily;
-
   for (const item of pricing.items) {
-    const allDates = [...new Set(item.blocks.flatMap((b) => b.dates))].sort();
-
-
     for (const block of item.block_prices) {
       rows.push({
         promo_id: item.promo_id,
         item_type: `promo_${block.duration}`,
-        unit_price: block.precio_por_dia,
+        unit_price: block.precio_unitario,
         subtotal: block.subtotal,
         fechas: block.fechas,
         cantidad: block.dias,
         dias: block.dias,
+        id_adicional: null,
       });
     }
 
-
     if (item.home_cost > 0) {
       rows.push({
-      promo_id: item.promo_id,
-      item_type: 'highlight_home',
-        unit_price: destacarDaily,
-      subtotal: item.home_cost,
-      fechas: (item as any).highlight_home_dates ?? allDates,
-      cantidad: ((item as any).highlight_home_dates ?? allDates).length,
-      dias: ((item as any).highlight_home_dates ?? allDates).length,
-    });
-  }
-  if (item.instagram_cost > 0) {
-    rows.push({
-      promo_id: item.promo_id,
-      item_type: 'highlight_instagram',
-        unit_price: instagramDaily,
-      subtotal: item.instagram_cost,
-      fechas: (item as any).highlight_instagram_dates ?? allDates,
-      cantidad: ((item as any).highlight_instagram_dates ?? allDates).length,
-      dias: ((item as any).highlight_instagram_dates ?? allDates).length,
-    });
-  }
-  }
+        promo_id: item.promo_id,
+        item_type: 'highlight_home',
+        unit_price: item.home_unit_price,
+        subtotal: item.home_cost,
+        fechas: item.highlight_home_dates,
+        cantidad: item.highlight_home_dates.length,
+        dias: item.highlight_home_dates.length,
+        id_adicional: adicionales.get('destacar') ?? null,
+      });
+    }
 
-  if (pricing.discount > 0) {
-    rows.push({
-      promo_id: null,
-      item_type: 'discount',
-      unit_price: -pricing.discount,
-      subtotal: -pricing.discount,
-      fechas: null,
-    });
+    if (item.instagram_cost > 0) {
+      rows.push({
+        promo_id: item.promo_id,
+        item_type: 'highlight_instagram',
+        unit_price: item.instagram_unit_price,
+        subtotal: item.instagram_cost,
+        fechas: item.highlight_instagram_dates,
+        cantidad: item.highlight_instagram_dates.length,
+        dias: item.highlight_instagram_dates.length,
+        id_adicional: adicionales.get('instagram') ?? null,
+      });
+    }
   }
 
   return rows;
@@ -91,13 +100,25 @@ export const POST = async ({ request, locals }: any) => {
   const type: 'promos' | 'subscription' = body.type;
 
   let total = 0;
+  let subtotal = 0;
+  let descuento = 0;
   let orderItemsPayload: OrderItemPayload[] = [];
   let mpTitle = '';
 
   if (type === 'subscription') {
     total = PRO_PLAN_PRICE;
+    subtotal = total;
     orderItemsPayload = [
-      { promo_id: null, item_type: 'pro_subscription', unit_price: total, subtotal: total, fechas: null },
+      {
+        promo_id: null,
+        item_type: 'pro_subscription',
+        unit_price: total,
+        subtotal: total,
+        fechas: null,
+        cantidad: 1,
+        dias: null,
+        id_adicional: null,
+      },
     ];
     mpTitle = 'PromosApp — Plan Pro (mensual)';
   } else {
@@ -111,16 +132,11 @@ export const POST = async ({ request, locals }: any) => {
       }
     }
 
-    const { data: comercios } = await locals.supabase
-      .from('comercio')
-      .select('id')
-      .eq('id_vendedor', seller.owner_id);
-
-    const comercioIds = (comercios ?? []).map((c) => c.id);
+    const comercioIds = await getSellerComercioIds(locals.supabase, seller.owner_id);
 
     const { data: ownPromos } = await locals.supabase
       .from('promo')
-      .select('id')
+      .select('id, estado')
       .in('id_comercio', comercioIds)
       .in('id', items.map((i) => i.promo_id));
 
@@ -129,10 +145,39 @@ export const POST = async ({ request, locals }: any) => {
       return json({ error: 'Alguna promo del carrito no te pertenece' }, 403);
     }
 
-    const catalog = await loadPriceCatalog();
+    // Límite de promos activas simultáneas del plan. Se valida acá y no en el
+    // webhook para no cobrar por promos que después no se van a publicar: el
+    // vendedor ya avisado puede finalizar o borrar una promo y reintentar.
+    // Re-publicar una promo que ya está activa no consume cupo nuevo, así que
+    // solo cuentan las del carrito que hoy no están activas.
+    const limit = maxActivePromos(seller.is_pro);
+    const activeCount = await countActivePromos(locals.supabase, comercioIds);
+    const aPublicar = (ownPromos ?? []).filter(
+      (p: any) => !ESTADOS_PROMO_ACTIVA.includes(p.estado),
+    ).length;
+    if (activeCount + aPublicar > limit) {
+      return json(
+        {
+          error: activePromosLimitMessage(limit, seller.is_pro),
+          limite: { max_activas: limit, activas: activeCount, a_publicar: aPublicar },
+        },
+        400,
+      );
+    }
+
+    // El total a cobrar se recalcula desde la base: nunca se confía en el del cliente.
+    const [catalog, adicionales] = await Promise.all([loadPriceCatalog(), loadAdditionalIds()]);
     const pricing = priceCart(items, catalog, seller.is_pro);
+
     total = pricing.total;
-      orderItemsPayload = buildOrderItemsPayload(pricing, catalog, seller.is_pro);
+    subtotal = pricing.subtotal;
+    descuento = pricing.discount;
+    orderItemsPayload = buildOrderItemsPayload(pricing, adicionales);
+
+    if (orderItemsPayload.reduce((acc, it) => acc + it.subtotal, 0) !== subtotal) {
+      return json({ error: 'No se pudo calcular el total de la orden.' }, 500);
+    }
+
     mpTitle =
       items.length > 1 ? `PromosApp — ${items.length} publicaciones` : 'PromosApp — Publicación de promo';
   }
@@ -143,19 +188,6 @@ export const POST = async ({ request, locals }: any) => {
       400,
     );
   }
-
-  const subtotal = orderItemsPayload
-    .filter(
-      (it) =>
-        it.item_type.startsWith('promo_') ||
-        it.item_type === 'highlight_home' ||
-        it.item_type === 'highlight_instagram',
-    )
-    .reduce((acc, it) => acc + it.subtotal, 0);
-
-  const descuento = orderItemsPayload
-    .filter((it) => it.item_type === 'discount')
-    .reduce((acc, it) => acc + Math.abs(it.subtotal), 0);
 
   const { data: order, error: orderError } = await locals.supabase
     .from('orden')
@@ -170,18 +202,24 @@ export const POST = async ({ request, locals }: any) => {
     .single();
   if (orderError) return json({ error: orderError.message }, 500);
 
-  await locals.supabase.from('orden_item').insert(
+  const { error: itemsError } = await locals.supabase.from('orden_item').insert(
     orderItemsPayload.map((it) => ({
       id_orden: order.id,
-      cantidad: it.cantidad ?? 1,
+      cantidad: it.cantidad,
       precio_unitario: it.unit_price,
       subtotal: it.subtotal,
       id_promo: it.promo_id,
+      id_adicional: it.id_adicional,
       descripcion: it.item_type,
       fechas: it.fechas,
-      dias: it.dias ?? null,
+      dias: it.dias,
     })),
   );
+  if (itemsError) {
+    // La orden sin sus ítems no es pagable: se da de baja para no dejar basura.
+    await locals.supabase.from('orden').delete().eq('id', order.id);
+    return json({ error: itemsError.message }, 500);
+  }
 
   const siteUrl = 'https://promosapp.ar';
   const isProduction = import.meta.env.PROD;
@@ -207,4 +245,4 @@ export const POST = async ({ request, locals }: any) => {
   } catch (err: any) {
     return json({ error: err.message ?? 'Error creando la preferencia de pago en Mercado Pago' }, 500);
   }
-}
+};

@@ -1,7 +1,8 @@
 import type { APIRoute } from 'astro';
 import { NO_CACHE_HEADERS } from '../../../lib/cache';
-import { getOwnSeller } from '../../../lib/sellerAuth';
+import { getOwnSeller, ESTADOS_PROMO_ACTIVA } from '../../../lib/sellerAuth';
 import { normalizarCanal } from '../../../lib/promos';
+import { maxActivePromos } from '../../../lib/pricing';
 import { loadPriceCatalog, loadPublicationPlanIds } from '../../../lib/priceCatalog';
 
 const json = (body: unknown, status = 200) =>
@@ -57,12 +58,24 @@ export const GET: APIRoute = async ({ locals }) => {
   ]);
 
   if (error) return json({ error: error.message }, 500);
+  const promos = (data ?? []).map(withImageUrl);
+
+  // Cupo de promos activas del plan, para que el frontend pueda avisar antes de
+  // llegar al checkout (la validación real vive en los endpoints de checkout).
+  const maxActivas = maxActivePromos(seller.is_pro);
+
   return json({
     seller,
-    promos: (data ?? []).map(withImageUrl),
+    promos,
     pricing: {
       catalog: catalog ?? null,
       planByDays: Array.from(planByDays.entries()).map(([d, id]) => ({ duracion_dias: d, id })),
+    },
+    limites: {
+      max_activas: maxActivas,
+      activas: promos.filter((p: any) =>
+        (ESTADOS_PROMO_ACTIVA as readonly string[]).includes(p.estado),
+      ).length,
     },
   });
 };

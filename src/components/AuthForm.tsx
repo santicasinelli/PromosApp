@@ -1,16 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { getSupabaseBrowserClient } from '../lib/supabaseBrowser';
 
 interface Props {
   mode: 'login' | 'register';
   redirectTo?: string;
-}
-
-interface CityOption {
-  id: string;
-  nombre: string;
-  provincia: string;
-  pais: string;
 }
 
 export default function AuthForm({ mode, redirectTo = '/' }: Props) {
@@ -28,19 +21,10 @@ export default function AuthForm({ mode, redirectTo = '/' }: Props) {
   const [nombre, setNombre] = useState(prefillNombre);
   const [apellido, setApellido] = useState(prefillApellido);
   const [isSeller, setIsSeller] = useState(false);
-  const [businessName, setBusinessName] = useState('');
-  const [calle, setCalle] = useState('');
-  const [nro, setNro] = useState('');
-
-  const [cityQuery, setCityQuery] = useState('');
-  const [cityOptions, setCityOptions] = useState<CityOption[]>([]);
-  const [selectedCity, setSelectedCity] = useState<CityOption | null>(null);
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
-
-  const cityDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Si el callback de OAuth falló, Supabase redirige acá con `auth_error` y lo
   // mostramos en lugar de dejar un redirect silencioso.
@@ -52,34 +36,6 @@ export default function AuthForm({ mode, redirectTo = '/' }: Props) {
       setInfoMsg('Tu mail ya está verificado con Google. Completá tus datos para terminar el registro.');
     }
   }, []);
-
-  // Autocomplete de ciudad: `registrar_comercio` necesita el id real de
-  // `ciudad`, así que la selección tiene que salir de esta lista, no de un
-  // texto libre.
-  useEffect(() => {
-    setSelectedCity((prev) => (prev && prev.nombre === cityQuery ? prev : null));
-
-    if (cityDebounceRef.current) clearTimeout(cityDebounceRef.current);
-    if (cityQuery.trim().length < 2) {
-      setCityOptions([]);
-      return;
-    }
-    cityDebounceRef.current = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/ciudades?q=${encodeURIComponent(cityQuery.trim())}`);
-        const data = await res.json();
-        setCityOptions(Array.isArray(data) ? data : []);
-      } catch {
-        setCityOptions([]);
-      }
-    }, 250);
-  }, [cityQuery]);
-
-  function pickCity(option: CityOption) {
-    setSelectedCity(option);
-    setCityQuery(option.nombre);
-    setCityOptions([]);
-  }
 
   async function ensureUsuario(userId: string) {
     // El trigger `on_auth_user_created` (SECURITY DEFINER) ya crea la fila en
@@ -104,50 +60,26 @@ export default function AuthForm({ mode, redirectTo = '/' }: Props) {
 
     try {
       if (mode === 'register') {
-        if (isSeller && (!businessName.trim() || !calle.trim() || !selectedCity)) {
-          throw new Error('Completá nombre del comercio, dirección y ciudad (elegida de la lista).');
-        }
-
-        // Geocodificamos ANTES del signUp: como Supabase pide confirmación por
-        // email, `signUp()` no devuelve sesión acá y `registrar_comercio` (que
-        // depende de auth.uid()) no podría correrse. El alta del comercio la
-        // hace el trigger `handle_new_user` (SECURITY DEFINER) a partir de este
-        // metadata, dentro de la misma transacción que crea el auth user.
-        let geoLat: number | null = null;
-        let geoLon: number | null = null;
-        if (isSeller) {
-          const geoRes = await fetch(
-            `/api/geocode-forward?address=${encodeURIComponent(`${calle} ${nro}`.trim())}&city=${encodeURIComponent(selectedCity!.nombre)}`,
-          );
-          const geo = await geoRes.json();
-          if (geo.lat == null || geo.lon == null) {
-            throw new Error(
-              'No pudimos ubicar esa dirección en el mapa. Revisá que esté bien escrita e incluya la ciudad.',
-            );
-          }
-          geoLat = geo.lat;
-          geoLon = geo.lon;
-        }
-
+        // El registro solo define la cuenta y si es vendedor. Los datos del
+        // comercio (nombre, dirección y ciudad) se piden después, en
+        // /seller/nuevo-comercio, y se editan en /seller/onboarding: por eso
+        // acá no se geocodifica nada. El trigger `handle_new_user` marca
+        // `usuario.tipo='V'` y deja el alta del comercio para ese paso.
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
+            // Si Supabase pide confirmar el email, el link vuelve por acá. Sin
+            // esto el vendedor caería en el home sin saber que le falta cargar
+            // el comercio.
+            emailRedirectTo: `${window.location.origin}/api/auth/callback?redirect=${encodeURIComponent(
+              isSeller ? '/seller/nuevo-comercio' : redirectTo,
+            )}`,
             data: {
               nombre: nombre.trim(),
               apellido: apellido.trim(),
               full_name: `${nombre} ${apellido}`.trim(),
-              ...(isSeller
-                ? {
-                    es_vendedor: true,
-                    comercio_nombre: businessName.trim(),
-                    comercio_id_ciudad: selectedCity!.id,
-                    comercio_calle: calle.trim(),
-                    comercio_nro: nro.trim() || null,
-                    comercio_lat: geoLat,
-                    comercio_lon: geoLon,
-                  }
-                : {}),
+              ...(isSeller ? { es_vendedor: true } : {}),
             },
           },
         });
@@ -155,11 +87,11 @@ export default function AuthForm({ mode, redirectTo = '/' }: Props) {
 
         if (!data.session) {
           // Supabase pide confirmación por email antes de dar sesión. La fila de
-          // `usuario` (y `comercio` con tipo='V' si era vendedor) ya la creó el
-          // trigger `handle_new_user`; solo falta que confirme el email.
+          // `usuario` (con tipo='V' si era vendedor) ya la creó el trigger
+          // `handle_new_user`; al confirmar el link lo manda a cargar el comercio.
           setInfoMsg(
             isSeller
-              ? '¡Listo! Te enviamos un email para confirmar tu cuenta. Al confirmar, tu comercio queda dado de alta automáticamente.'
+              ? '¡Listo! Te enviamos un email para confirmar tu cuenta. Al confirmar, te vamos a pedir los datos de tu comercio.'
               : '¡Listo! Te enviamos un email para confirmar tu cuenta antes de poder ingresar.',
           );
           setLoading(false);
@@ -168,6 +100,21 @@ export default function AuthForm({ mode, redirectTo = '/' }: Props) {
 
         if (data.user) {
           await ensureUsuario(data.user.id);
+        }
+
+        // Vendedor sin comercio todavía: al dashboard no puede entrar
+        // (`getOwnSeller` devuelve null), así que va directo a cargarlo.
+        if (isSeller) {
+          const { data: comercio } = await supabase
+            .from('comercio')
+            .select('id')
+            .eq('id_vendedor', data.user!.id)
+            .limit(1)
+            .maybeSingle();
+          if (!comercio) {
+            window.location.href = '/seller/nuevo-comercio';
+            return;
+          }
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
@@ -272,9 +219,10 @@ export default function AuthForm({ mode, redirectTo = '/' }: Props) {
         </div>
 
         {mode === 'register' && (
-          <>
-            <label className="mt-1 flex items-center gap-2 text-sm font-medium">
+          <div className="rounded-card border border-sand-300 bg-sand-100 p-4">
+            <label htmlFor="isSeller" className="flex items-center gap-2 text-sm font-medium">
               <input
+                id="isSeller"
                 type="checkbox"
                 checked={isSeller}
                 onChange={(e) => setIsSeller(e.target.checked)}
@@ -282,81 +230,12 @@ export default function AuthForm({ mode, redirectTo = '/' }: Props) {
               />
               Soy vendedor
             </label>
-
             {isSeller && (
-              <div className="flex flex-col gap-3 rounded-card border border-sand-300 bg-sand-100 p-4">
-                <div>
-                  <label htmlFor="businessName" className="mb-1 block text-sm font-medium">
-                    Nombre del comercio
-                  </label>
-                  <input
-                    id="businessName"
-                    value={businessName}
-                    onChange={(e) => setBusinessName(e.target.value)}
-                    required={isSeller}
-                    className="input-field"
-                  />
-                </div>
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="col-span-2">
-                    <label htmlFor="calle" className="mb-1 block text-sm font-medium">
-                      Calle
-                    </label>
-                    <input
-                      id="calle"
-                      value={calle}
-                      onChange={(e) => setCalle(e.target.value)}
-                      required={isSeller}
-                      className="input-field"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="nro" className="mb-1 block text-sm font-medium">
-                      Número
-                    </label>
-                    <input
-                      id="nro"
-                      value={nro}
-                      onChange={(e) => setNro(e.target.value)}
-                      className="input-field"
-                    />
-                  </div>
-                </div>
-                <div className="relative">
-                  <label htmlFor="sellerCity" className="mb-1 block text-sm font-medium">
-                    Ciudad
-                  </label>
-                  <input
-                    id="sellerCity"
-                    value={cityQuery}
-                    onChange={(e) => setCityQuery(e.target.value)}
-                    placeholder="Empezá a escribir tu ciudad…"
-                    autoComplete="off"
-                    required={isSeller}
-                    className="input-field"
-                  />
-                  {cityOptions.length > 0 && (
-                    <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-card border border-sand-300 bg-white shadow-card">
-                      {cityOptions.map((c) => (
-                        <li key={c.id}>
-                          <button
-                            type="button"
-                            onClick={() => pickCity(c)}
-                            className="block w-full px-3 py-2 text-left text-sm hover:bg-sand-100"
-                          >
-                            {c.nombre} <span className="text-ink-soft">— {c.provincia}</span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {!selectedCity && cityQuery.trim().length >= 2 && (
-                    <p className="mt-1 text-xs text-ink-soft">Elegí una ciudad de la lista.</p>
-                  )}
-                </div>
-              </div>
+              <p className="mt-1.5 text-xs text-ink-soft">
+                Vas a poder publicar promociones. Te vamos a pedir los datos de tu comercio en el proximo paso.
+              </p>
             )}
-          </>
+          </div>
         )}
 
         {errorMsg && <p className="text-sm text-brand-dark">{errorMsg}</p>}
