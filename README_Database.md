@@ -126,7 +126,7 @@ Representa las ciudades disponibles.
 | Campo | Tipo | Restricciones | Descripción |
 |---|---|---|---|
 | `id` | `uuid` | PK | Identificador |
-| `id_provincia` | `uuid` | FK → `provincia.id` | Provincia |
+| `id_provincia` | `uuid` | FK → `provincia.id`, única junto a `nombre` | Provincia |
 | `nombre` | `text` | — | Nombre de la ciudad |
 
 Relaciones:
@@ -134,6 +134,19 @@ Relaciones:
 ```text
 provincia 1 ─── N ciudad
 ```
+
+Catálogo: 3.867 ciudades en las 24 provincias argentinas, cargadas desde
+`supabase/seeds/ciudades_argentina.csv` (datos oficiales de la API Georef de
+datos.gob.ar). En un entorno nuevo, después de aplicar las migraciones:
+
+```bash
+node scripts/seed-ciudades.mjs
+```
+
+El seed es idempotente: usa `on conflict do nothing`, así que se puede re-corrir
+para refrescar el catálogo. El autocomplete (`/api/ciudades`) consulta el RPC
+`listar_ciudades`, que normaliza acentos y rankea por coincidencia exacta,
+después por prefijo y recién después el resto.
 
 ---
 
