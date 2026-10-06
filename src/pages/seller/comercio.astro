@@ -60,6 +60,16 @@ const getLogoUrl = (path: string | null | undefined): string | null => {
 
 const isOnline = comercio?.online === true;
 
+// Un comercio online guarda su web en `comercio_contacto` (tipo WEBSITE).
+const websiteRaw =
+  ((contactos as ContactRow[] | null) ?? []).find((c) => c.tipo === 'WEBSITE')?.valor ?? null;
+const website = websiteRaw
+  ? /^https?:\/\//i.test(websiteRaw)
+    ? websiteRaw
+    : `https://${websiteRaw}`
+  : null;
+const websiteLabel = website?.replace(/^https?:\/\//i, '').replace(/\/$/, '') ?? null;
+
 const { data: promoRows } = await supabase
   .from('promo')
   .select(`
@@ -104,13 +114,6 @@ const activePromos = (promoRows ?? []).map((row) =>
               </div>
             )}
           </div>
-          {isOnline && (
-            <div class="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-moss text-xs text-white" title="Solo online">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="h-3.5 w-3.5">
-                <path d="M12 21a10 10 0 1 0 0-20 10 10 0 0 0 0 20z"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
-              </svg>
-            </div>
-          )}
         </div>
 
         <!-- Info -->
@@ -133,7 +136,18 @@ const activePromos = (promoRows ?? []).map((row) =>
                 Pro
               </span>
             )}
-            {isOnline ? (
+            {isOnline && websiteLabel ? (
+              <a
+                href={website}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 rounded-full bg-moss/10 px-3 py-1 text-xs font-medium text-moss"
+                title="Web de tu comercio"
+              >
+                <span class="h-1.5 w-1.5 rounded-full bg-moss"></span>
+                {websiteLabel}
+              </a>
+            ) : isOnline ? (
               <span class="inline-flex items-center gap-1.5 rounded-full bg-moss/10 px-3 py-1 text-xs font-medium text-moss">
                 <span class="h-1.5 w-1.5 rounded-full bg-moss"></span>
                 Online
