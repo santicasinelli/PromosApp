@@ -18,16 +18,8 @@ export default function FavoritesSection() {
 
   if (state.loading) return null;
 
-  // Flujo 3.4: "Favoritas (Oculto o pide login si no está autenticado)".
-  if (!state.authenticated) {
-    return (
-      <section className="mx-auto max-w-6xl px-4 py-2">
-        <a href="/login" className="text-sm font-medium text-brand hover:underline">
-          Iniciá sesión para ver y guardar tus favoritas →
-        </a>
-      </section>
-    );
-  }
+  // Sin sesión el carrusel de favoritas no se muestra (Flujo 3.4 quedó oculto).
+  if (!state.authenticated) return null;
 
   if (state.favorites.length === 0) return null;
 

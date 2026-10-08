@@ -327,8 +327,11 @@ export default function PromoEditor({
       {/* Izquierda: formulario de carga */}
       <div>
         <div className="relative mb-4 flex items-center justify-center">
-          <a href="/seller/dashboard" className="absolute left-0 text-sm font-medium text-ink-soft transition-colors hover:text-brand">
-            ← volver
+          <a href="/seller/dashboard" className="absolute left-0 inline-flex items-center gap-1 text-sm font-medium text-ink-soft transition-colors hover:text-brand">
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
+            </svg>
+            volver
           </a>
           <h1 className="font-display text-xl font-bold">Crear publicación</h1>
         </div>

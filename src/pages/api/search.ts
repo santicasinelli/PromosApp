@@ -5,8 +5,8 @@ import { RADIO_CERCA_TUYO_M } from '../../lib/promos';
 /**
  * Búsqueda de promos (flujo 6). Delega todo el trabajo pesado (joins +
  * normalización de texto sin acentos) al RPC `buscar_promos`, que ya filtra
- * por ciudad, categoría (por id, tabla `categoria`), texto libre y filtro
- * (slug de la tabla `filtros`).
+ * por ciudad, categoría (por id, tabla `categoria`), texto libre y filtros
+ * (slugs de la tabla `filtros`, combinables: todos deben cumplirse).
  *
  * "Cerca tuyo" es el único filtro que necesita coordenadas: no se materializa
  * en `promo_filtro` porque depende de dónde esté el usuario, no de la promo.
@@ -17,8 +17,9 @@ export const GET: APIRoute = async ({ url, locals }) => {
   const q = url.searchParams.get('q')?.trim() || null;
   // El id de categoría (uuid de la tabla `categoria`), no un slug: ver CategoryPills.astro.
   const categoriaId = url.searchParams.get('categoria')?.trim() || null;
-  // El slug del filtro (tabla `filtros`), no un id: es lo que viaja en la URL.
-  const filtro = url.searchParams.get('filtro')?.trim() || null;
+  // Slugs de la tabla `filtros`, repetibles: `?filtro=nuevas&filtro=online`.
+  // Una promo tiene que cumplir TODOS los seleccionados.
+  const filtros = [...new Set((url.searchParams.getAll('filtro') as string[]).map((s) => s.trim()).filter(Boolean))];
 
   if (!city) {
     return new Response(JSON.stringify({ error: 'Falta el parámetro ciudad' }), { status: 400 });
@@ -34,7 +35,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
     p_q: q,
     p_categoria_id: categoriaId,
     p_limite: 40,
-    p_filtro: filtro,
+    p_filtros: filtros.length > 0 ? filtros : null,
     p_lat: hasCoords ? lat : null,
     p_lon: hasCoords ? lon : null,
     p_radius_m: Number.isFinite(radiusM) ? radiusM : RADIO_CERCA_TUYO_M,

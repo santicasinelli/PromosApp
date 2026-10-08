@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { getSupabaseBrowserClient } from "../lib/supabaseBrowser";
 import { toWebpBlob } from "../lib/imageUtils";
+import { normalizeUrl } from "../lib/url";
 
 const LOGO_MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const LOGO_ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -207,7 +208,7 @@ const STEPS = [
   },
   {
     title: "¿Dónde está tu comercio?",
-    desc: "La dirección y la ciudad con la que te van a encontrar en el mapa.",
+    desc: "La dirección (o tu web si sos solo online) con la que te van a encontrar.",
   },
   {
     title: "Subí tu logo",
@@ -257,6 +258,9 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
   const cityDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Un comercio solo online no tiene dirección: el paso Ubicación no la exige.
   const [esOnline, setEsOnline] = useState(false);
+  // Para un comercio online, su web es el análogo a la dirección: se guarda en
+  // `comercio.web` (no es un canal de contacto) y la muestra la ficha.
+  const [webUrl, setWebUrl] = useState("");
 
   // Paso 2: Logo
   const [logoFile, setLogoFile] = useState<File | null>(null);
@@ -287,7 +291,7 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
       const { data: comercio } = await supabase
         .from("comercio")
         .select(
-          "nombre, descripcion, logo_path, online, id_direccion, direccion:direccion ( calle, nro, ciudad:ciudad ( id, nombre ) )",
+          "nombre, descripcion, logo_path, online, web, id_direccion, direccion:direccion ( calle, nro, ciudad:ciudad ( id, nombre ) )",
         )
         .eq("id", comercioId)
         .single();
@@ -297,6 +301,7 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
         setDescripcion(comercio.descripcion || "");
         if (comercio.logo_path) setLogoPreview(getLogoUrl(comercio.logo_path));
         setEsOnline(comercio.online === true);
+        setWebUrl((comercio as any).web ?? "");
 
         const dir = (comercio as any).direccion;
         if (dir) {
@@ -320,7 +325,9 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
         .eq("id_comercio", comercioId);
 
       if (contactosData && contactosData.length > 0) {
-        setContactos(contactosData);
+        // La web del comercio se administra en el paso Ubicación (paso 1), no
+        // como un contacto manual en este paso.
+        setContactos(contactosData.filter((c) => c.tipo !== "WEBSITE"));
       }
 
       const { data: horariosData } = await supabase
@@ -478,8 +485,13 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
       if (!calle.trim()) return "Completá la calle.";
       if (!selectedCity) return "Elegí la ciudad de la lista.";
     }
+    if (step === 1 && esOnline) {
+      if (!normalizeUrl(webUrl))
+        return "Completá la web de tu comercio (ej.: mitienda.com).";
+    }
     if (
       step === 4 &&
+      !esOnline &&
       !Object.values(horarios).some((d) => Boolean(d.apertura && d.cierre))
     ) {
       return "Configurá al menos un día con horario.";
@@ -544,6 +556,18 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
       );
   };
 
+  // La web de un comercio online es un dato del comercio: se guarda en
+  // `comercio.web` (paso Ubicación) y el paso 5 no la mezcla con los contactos,
+  // así nunca aparece como un canal de contacto editable.
+  const guardarWeb = async (web: string | null) => {
+    const { error } = await supabase
+      .from("comercio")
+      .update({ web })
+      .eq("id", comercioId);
+    if (error) throw error;
+    setWebUrl(web ?? "");
+  };
+
   const continuar = async () => {
     const invalido = validarPaso();
     if (invalido) {
@@ -566,7 +590,8 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
         }
         case 1: {
           if (esOnline) {
-            // Solo cambia la bandera: el comercio queda sin dirección.
+            // Solo cambia la bandera y la web: el comercio queda sin dirección.
+            await guardarWeb(webUrl.trim() ? normalizeUrl(webUrl) : null);
             const { error } = await supabase
               .from("comercio")
               .update({ online: true })
@@ -616,6 +641,8 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
           break;
         }
         case 4: {
+          // Un comercio solo online no tiene horarios de local que configurar.
+          if (esOnline) break;
           await supabase
             .from("comercio_horario")
             .delete()
@@ -657,16 +684,15 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
             .eq("id_comercio", comercioId);
 
           const validContactos = contactos.filter((c) => c.valor.trim());
-          if (validContactos.length > 0) {
+          const filas = validContactos.map((c) => ({
+            id_comercio: comercioId,
+            tipo: c.tipo,
+            valor: c.valor.trim(),
+          }));
+          if (filas.length > 0) {
             const { error: insertError } = await supabase
               .from("comercio_contacto")
-              .insert(
-                validContactos.map((c) => ({
-                  id_comercio: comercioId,
-                  tipo: c.tipo,
-                  valor: c.valor.trim(),
-                })),
-              );
+              .insert(filas);
             if (insertError) throw insertError;
           }
           break;
@@ -754,10 +780,33 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
           </fieldset>
 
           {esOnline ? (
-            <p className="rounded-md bg-gray-50 p-3 text-sm text-gray-600">
-              No hace falta cargar una dirección: las promociones de un comercio
-              online se redimen desde la web y no se muestra en el mapa.
-            </p>
+            <>
+              <div>
+                <label
+                  htmlFor="wizardWeb"
+                  className="block text-sm font-medium text-gray-700"
+                >
+                  Web de tu comercio
+                </label>
+                <input
+                  id="wizardWeb"
+                  type="text"
+                  inputMode="url"
+                  autoComplete="url"
+                  value={webUrl}
+                  onChange={(e) => setWebUrl(e.target.value)}
+                  autoFocus
+                  maxLength={200}
+                  placeholder="Ej.: mitienda.com"
+                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                />
+              </div>
+              <p className="rounded-md bg-gray-50 p-3 text-sm text-gray-600">
+                No hace falta cargar una dirección: las promociones de un
+                comercio online se redimen desde la web y no se muestra en el
+                mapa.
+              </p>
+            </>
           ) : (
             <>
               <div>
@@ -909,6 +958,16 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
 
     // Paso 4: Horarios
     if (step === 4) {
+      // Paso 4: Horarios. Un comercio solo online no los necesita.
+      if (esOnline) {
+        return (
+          <div className="rounded-md bg-gray-50 p-4 text-sm text-gray-600">
+            Como tu comercio es solo online no hace falta configurar horarios
+            de atención.
+          </div>
+        );
+      }
+
       return (
         <div className="space-y-4">
           <div className="grid grid-cols-[4rem_1fr_1fr] gap-2">
@@ -979,7 +1038,6 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
                 <option value="WHATSAPP">WhatsApp</option>
                 <option value="INSTAGRAM">Instagram</option>
                 <option value="FACEBOOK">Facebook</option>
-                <option value="WEBSITE">Sitio web</option>
                 <option value="EMAIL">Email</option>
               </select>
               <input

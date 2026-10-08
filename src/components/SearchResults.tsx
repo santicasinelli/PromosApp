@@ -6,44 +6,44 @@ import { FILTROS_GEOLOCALIZADOS, RADIO_CERCA_TUYO_M } from '../lib/promos';
 interface SearchParams {
   q: string | null;
   categoria: string | null;
-  filtro: string | null;
+  filtros: string[];
 }
 
 export default function SearchResults() {
   const [city, setCity] = useState<string | null>(null);
-  const [filtroNombre, setFiltroNombre] = useState<string | null>(null);
+  const [filtrosNombres, setFiltrosNombres] = useState<string[]>([]);
   const [results, setResults] = useState<PromoCardData[]>([]);
   const [loading, setLoading] = useState(true);
-  const [params, setParams] = useState<SearchParams>({ q: null, categoria: null, filtro: null });
+  const [params, setParams] = useState<SearchParams>({ q: null, categoria: null, filtros: [] });
 
   useEffect(() => {
     const url = new URL(window.location.href);
     setParams({
       q: url.searchParams.get('q'),
       categoria: url.searchParams.get('categoria'),
-      filtro: url.searchParams.get('filtro'),
+      filtros: url.searchParams.getAll('filtro'),
     });
 
     const cookieMatch = document.cookie.match(/(?:^|; )promosapp_city=([^;]+)/);
     setCity(cookieMatch ? decodeURIComponent(cookieMatch[1]) : localStorage.getItem('promosapp_city'));
 
-    // "Cerca tuyo" necesita la ubicación del usuario. El geolocalizador es
-    // asíncrono y no siempre está disponible (permiso denegado, sin GPS), así
-    // que el nombre del filtro se resuelve aparte y la búsqueda igual arranca
-    // con lo que haya.
+    // Los nombres de los filtros activos se resuelven aparte (el catálogo viene
+    // de la base); el geolocalizador y la búsqueda arrancan igual con lo que haya.
     fetch('/api/filtros')
       .then((r) => r.json())
       .then((data: { filtros?: { slug: string; nombre: string }[] }) => {
-        const slug = new URL(window.location.href).searchParams.get('filtro');
-        const found = data.filtros?.find((f) => f.slug === slug);
-        if (found) setFiltroNombre(found.nombre);
+        const active = new URL(window.location.href).searchParams.getAll('filtro');
+        const names = (data.filtros ?? [])
+          .filter((f) => active.includes(f.slug))
+          .map((f) => f.nombre);
+        setFiltrosNombres(names);
       })
       .catch(() => {});
   }, []);
 
   const necesitaGeo = useMemo(
-    () => !!params.filtro && FILTROS_GEOLOCALIZADOS.has(params.filtro),
-    [params.filtro]
+    () => params.filtros.some((f) => FILTROS_GEOLOCALIZADOS.has(f)),
+    [params.filtros]
   );
 
   const [geo, setGeo] = useState<{ lat: number; lon: number } | null>(null);
@@ -75,7 +75,7 @@ export default function SearchResults() {
     const qs = new URLSearchParams({ ciudad: city });
     if (params.q) qs.set('q', params.q);
     if (params.categoria) qs.set('categoria', params.categoria);
-    if (params.filtro) qs.set('filtro', params.filtro);
+    for (const f of params.filtros) qs.append('filtro', f);
     if (necesitaGeo && geo) {
       qs.set('lat', String(geo.lat));
       qs.set('lon', String(geo.lon));
@@ -100,8 +100,8 @@ export default function SearchResults() {
 
   const titulo = params.q
     ? `Resultados para "${params.q}"`
-    : filtroNombre
-      ? filtroNombre
+    : filtrosNombres.length > 0
+      ? filtrosNombres.join(' · ')
       : params.categoria
         ? 'Resultados por categoría'
         : 'Todas las promos';

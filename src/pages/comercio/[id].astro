@@ -14,7 +14,7 @@ const { supabase } = Astro.locals;
 // (contactos, horarios, mapa) es visible para cualquiera vía RLS.
 const { data: comercio } = await supabase
   .from('comercio')
-  .select('id, nombre, descripcion, logo_path, online, fecha_creacion, id_direccion, direccion:direccion ( calle, nro, codigo_postal, ciudad:ciudad ( nombre ) )')
+  .select('id, nombre, descripcion, logo_path, online, web, fecha_creacion, id_direccion, direccion:direccion ( calle, nro, codigo_postal, ciudad:ciudad ( nombre ) )')
   .eq('id', id)
   .maybeSingle();
 
@@ -57,6 +57,15 @@ const getLogoUrl = (path: string | null | undefined): string | null => {
 };
 
 const isOnline = comercio?.online === true;
+
+// Un comercio online guarda su web en `comercio.web`; no es un contacto.
+const websiteRaw = (comercio as any)?.web ?? null;
+const website = websiteRaw
+  ? /^https?:\/\//i.test(websiteRaw)
+    ? websiteRaw
+    : `https://${websiteRaw}`
+  : null;
+const websiteLabel = website?.replace(/^https?:\/\//i, '').replace(/\/$/, '') ?? null;
 
 // Mismos estados que promosapp_card_base (Home) y que la vista del vendedor:
 // promos PUBLISHED/ACTIVE con publicación ACTIVE/CONFIRMED.
@@ -116,7 +125,18 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
           <h1 class="font-display text-3xl font-bold leading-tight text-ink sm:text-4xl">{comercio.nombre ?? 'Sin nombre'}</h1>
 
           <div class="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-            {isOnline ? (
+            {isOnline && websiteLabel ? (
+              <a
+                href={website}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 rounded-full bg-moss/10 px-3 py-1 text-xs font-medium text-moss"
+                title="Web del comercio"
+              >
+                <span class="h-1.5 w-1.5 rounded-full bg-moss"></span>
+                {websiteLabel}
+              </a>
+            ) : isOnline ? (
               <span class="inline-flex items-center gap-1.5 rounded-full bg-moss/10 px-3 py-1 text-xs font-medium text-moss">
                 <span class="h-1.5 w-1.5 rounded-full bg-moss"></span>
                 Online

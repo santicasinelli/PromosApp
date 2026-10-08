@@ -27,6 +27,7 @@ interface OrderItemPayload {
   cantidad: number;
   dias: number | null;
   id_adicional: string | null;
+  id_plan: string | null;
 }
 
 /**
@@ -57,6 +58,7 @@ function buildOrderItemsPayload(
         cantidad: block.dias,
         dias: block.dias,
         id_adicional: null,
+        id_plan: null,
       });
     }
 
@@ -70,6 +72,7 @@ function buildOrderItemsPayload(
         cantidad: item.highlight_home_dates.length,
         dias: item.highlight_home_dates.length,
         id_adicional: adicionales.get('destacar') ?? null,
+        id_plan: null,
       });
     }
 
@@ -83,6 +86,7 @@ function buildOrderItemsPayload(
         cantidad: item.highlight_instagram_dates.length,
         dias: item.highlight_instagram_dates.length,
         id_adicional: adicionales.get('instagram') ?? null,
+        id_plan: null,
       });
     }
   }
@@ -106,6 +110,17 @@ export const POST = async ({ request, locals }: any) => {
   let mpTitle = '';
 
   if (type === 'subscription') {
+    // No se vende Plan Pro encima de otro Plan Pro vigente.
+    if (seller.is_pro) return json({ error: 'Ya tenés Plan Pro activo' }, 400);
+
+    // `orden_item` exige que cada fila referencie plan, adicional o promo.
+    const { data: proPlan } = await locals.supabase
+      .from('plan')
+      .select('id')
+      .eq('tipo', 'PRO')
+      .single();
+    if (!proPlan) return json({ error: 'Plan Pro no disponible' }, 500);
+
     total = PRO_PLAN_PRICE;
     subtotal = total;
     orderItemsPayload = [
@@ -118,6 +133,7 @@ export const POST = async ({ request, locals }: any) => {
         cantidad: 1,
         dias: null,
         id_adicional: null,
+        id_plan: proPlan.id,
       },
     ];
     mpTitle = 'PromosApp — Plan Pro (mensual)';
@@ -210,6 +226,7 @@ export const POST = async ({ request, locals }: any) => {
       subtotal: it.subtotal,
       id_promo: it.promo_id,
       id_adicional: it.id_adicional,
+      id_plan: it.id_plan,
       descripcion: it.item_type,
       fechas: it.fechas,
       dias: it.dias,

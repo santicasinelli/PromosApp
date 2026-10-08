@@ -76,13 +76,13 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
       {!isPro && (
         <a
           href="/seller/plan-pro"
-          className="group mb-6 block overflow-hidden rounded-card shadow-card"
+          className="group mb-6 block overflow-hidden"
           aria-label="Plan Pro: conocé más"
         >
           <img
             src="/banners/banner_pro.webp"
             alt="Plan Pro"
-            className="mx-auto h-auto w-full max-w-lg transition-transform duration-300 group-hover:scale-[1.02]"
+            className="mx-auto h-auto w-full max-w-lg rounded-card transition-transform duration-300 group-hover:scale-[1.02]"
             loading="lazy"
           />
         </a>

@@ -2,7 +2,6 @@ import { useState } from 'react';
 
 interface Props {
   isPro: boolean;
-  comercioId: string;
 }
 
 /**
@@ -21,26 +20,26 @@ const CHECK_ICON = (
   </svg>
 );
 
-export default function PlanProContent({ isPro, comercioId }: Props) {
+export default function PlanProContent({ isPro }: Props) {
   const [loading, setLoading] = useState(false);
 
   const handleUpgrade = async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/seller/upgrade-pro', {
+      const response = await fetch('/api/checkout/create-preference', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ comercioId }),
+        body: JSON.stringify({ type: 'subscription' }),
       });
       const data = await response.json();
-      if (data.success) {
-        window.location.reload();
+      if (data.init_point) {
+        window.location.href = data.init_point;
       } else {
-        alert(data.error || 'Error al activar Plan Pro');
+        alert(data.error || 'Error al iniciar el pago de Plan Pro');
+        setLoading(false);
       }
     } catch (err) {
       alert('Error al procesar la solicitud');
-    } finally {
       setLoading(false);
     }
   };

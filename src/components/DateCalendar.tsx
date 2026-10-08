@@ -3,7 +3,6 @@ import {
   DEFAULT_CATALOG,
   DURATION_DAYS,
   DURATION_LABELS,
-  planTotal,
   type DateBlock,
   type Duration,
   type PriceCatalog,
@@ -164,20 +163,17 @@ export default function DateCalendar({ blocks, onBlocksChange, selectedDuration,
               checked={selectedDuration === d}
               onChange={() => onDurationChange(d)}
             />
-            <span className="block font-medium">{d === '1d' ? 'Relámpago (1 día)' : d === '3d' ? 'Fin de semana (3 días)' : 'Semanal (7 días)'}</span>
-            <span className="block text-ink-soft">
-              {isPro ? (
-                'Gratis'
-              ) : (
-                <>
-                  {fmt(planTotal(catalog ?? DEFAULT_CATALOG, d))}
-                  <span className="block text-xs">
-                    {fmt((catalog ?? DEFAULT_CATALOG).plan_daily[d])}/día
-                  </span>
-                </>
-              )}
-            </span>
-            {!isPro && <span className="block text-xs font-semibold text-blue-600">$0 con Pro</span>}
+            <span className="block text-sm font-medium text-brand">{d === '1d' ? 'Relámpago (1 día)' : d === '3d' ? 'Fin de semana (3 días)' : 'Semanal (7 días)'}</span>
+            {isPro ? (
+              <span className="block text-ink-soft">Gratis</span>
+            ) : (
+              <>
+                <span className="block text-ink-soft">
+                  {fmt((catalog ?? DEFAULT_CATALOG).plan_daily[d])}/día
+                </span>
+                <span className="gradiente-pro-texto block text-xs font-semibold">$0 con Pro</span>
+              </>
+            )}
           </label>
         ))}
       </div>

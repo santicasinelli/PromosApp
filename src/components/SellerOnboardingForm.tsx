@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { getSupabaseBrowserClient } from "../lib/supabaseBrowser";
+import { normalizeUrl } from "../lib/url";
 
 interface CityOption {
   id: string;
@@ -93,23 +94,6 @@ export default function SellerOnboardingForm() {
     setCityOptions([]);
   }
 
-  /** Acepta `www.tienda.com` o `https://tienda.com` y devuelve una URL usable. */
-  function normalizeUrl(raw: string): string | null {
-    const trimmed = raw.trim();
-    if (!trimmed) return null;
-    const withProtocol = /^https?:\/\//i.test(trimmed)
-      ? trimmed
-      : `https://${trimmed}`;
-    try {
-      const url = new URL(withProtocol);
-      // Evita que "https://hola" cuente como una web válida.
-      if (!url.hostname.includes(".")) return null;
-      return url.toString();
-    } catch {
-      return null;
-    }
-  }
-
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
@@ -127,8 +111,7 @@ export default function SellerOnboardingForm() {
     }
 
     // Un comercio solo online no tiene dónde canjear en el local: la web queda
-    // como contacto tipo WEBSITE, que es lo que muestra `ContactLogos` en la
-    // ficha del comercio.
+    // en `comercio.web`, que es lo que muestra la ficha del comercio.
     let web: string | null = null;
     if (esOnline) {
       web = normalizeUrl(webUrl);
@@ -183,7 +166,7 @@ export default function SellerOnboardingForm() {
         lon = geo.lon;
       }
 
-      const { data: creado, error } = await supabase.rpc("registrar_comercio", {
+      const { error } = await supabase.rpc("registrar_comercio", {
         p_nombre: businessName.trim(),
         p_descripcion: null,
         p_id_ciudad: esOnline ? null : selectedCity!.id,
@@ -193,17 +176,9 @@ export default function SellerOnboardingForm() {
         p_lat: lat,
         p_lon: lon,
         p_online: esOnline,
+        p_web: esOnline ? web : null,
       });
       if (error) throw error;
-
-      const comercioId = (creado as unknown as { id: string }[] | null)?.[0]
-        ?.id;
-      if (esOnline && comercioId) {
-        const { error: contactoError } = await supabase
-          .from("comercio_contacto")
-          .insert({ id_comercio: comercioId, tipo: "WEBSITE", valor: web });
-        if (contactoError) throw contactoError;
-      }
 
       window.location.href = "/seller/dashboard";
     } catch (err: any) {

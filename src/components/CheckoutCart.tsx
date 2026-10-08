@@ -298,11 +298,11 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                         }}
                         className="sr-only"
                       />
-                      <span className="block font-medium">Destacar en Inicio</span>
+                      <span className="block text-sm font-medium text-brand">Destacar en Inicio</span>
                       <span className="block text-ink-soft">
                         +{fmt(upsellDaily(catalog, 'destacar', isPro))}/día
                         {!isPro && (
-                          <span className="block text-xs font-semibold text-blue-600">
+                          <span className="gradiente-pro-texto block text-xs font-semibold">
                             {fmt(upsellDaily(catalog, 'destacar', true))}/día con Pro
                           </span>
                         )}
@@ -325,11 +325,11 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                         }}
                         className="sr-only"
                       />
-                      <span className="block font-medium">Publicar en Instagram</span>
+                      <span className="block text-sm font-medium text-brand">Publicar en Instagram</span>
                       <span className="block text-ink-soft">
                         +{fmt(upsellDaily(catalog, 'instagram', isPro))}/día
                         {!isPro && (
-                          <span className="block text-xs font-semibold text-blue-600">
+                          <span className="gradiente-pro-texto block text-xs font-semibold">
                             {fmt(upsellDaily(catalog, 'instagram', true))}/día con Pro
                           </span>
                         )}

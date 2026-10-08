@@ -56,8 +56,8 @@ export async function getOnboardingStatus(
   const comercio = comercioRes.data as any;
   const direccion = comercio?.direccion;
 
-  // Un comercio online no tiene dirección que completar: no lo dejamos nunca en
-  // 100% por un dato que no aplica.
+  // Un comercio online no tiene dirección ni horarios de local que completar:
+  // no lo dejamos nunca en 100% por datos que no aplican.
   const ubicacionDone = comercio?.online
     ? true
     : !!comercio?.id_direccion && !!direccion?.id_ciudad && !!String(direccion?.calle ?? '').trim();
@@ -67,7 +67,7 @@ export async function getOnboardingStatus(
     ubicacion: ubicacionDone,
     logo: !!String(comercio?.logo_path ?? '').trim(),
     descripcion: !!String(comercio?.descripcion ?? '').trim(),
-    horarios: (horariosRes.data?.length ?? 0) > 0,
+    horarios: comercio?.online ? true : (horariosRes.data?.length ?? 0) > 0,
     contactos: (contactosRes.data?.length ?? 0) > 0,
   };
 

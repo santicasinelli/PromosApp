@@ -19,7 +19,7 @@ const onboarding = await getOnboardingStatus(supabase, seller.id);
 
 const { data: comercio } = await supabase
   .from('comercio')
-  .select('id, nombre, descripcion, logo_path, online, fecha_creacion, id_direccion, direccion:direccion ( calle, nro, codigo_postal, ciudad:ciudad ( nombre ) )')
+  .select('id, nombre, descripcion, logo_path, online, web, fecha_creacion, id_direccion, direccion:direccion ( calle, nro, codigo_postal, ciudad:ciudad ( nombre ) )')
   .eq('id', seller.id)
   .maybeSingle();
 
@@ -60,9 +60,8 @@ const getLogoUrl = (path: string | null | undefined): string | null => {
 
 const isOnline = comercio?.online === true;
 
-// Un comercio online guarda su web en `comercio_contacto` (tipo WEBSITE).
-const websiteRaw =
-  ((contactos as ContactRow[] | null) ?? []).find((c) => c.tipo === 'WEBSITE')?.valor ?? null;
+// Un comercio online guarda su web en `comercio.web`; no es un contacto.
+const websiteRaw = (comercio as any)?.web ?? null;
 const website = websiteRaw
   ? /^https?:\/\//i.test(websiteRaw)
     ? websiteRaw
@@ -148,10 +147,14 @@ const activePromos = (promoRows ?? []).map((row) =>
                 {websiteLabel}
               </a>
             ) : isOnline ? (
-              <span class="inline-flex items-center gap-1.5 rounded-full bg-moss/10 px-3 py-1 text-xs font-medium text-moss">
+              <a
+                href="/seller/onboarding"
+                class="inline-flex items-center gap-1.5 rounded-full bg-moss/10 px-3 py-1 text-xs font-medium text-moss"
+                title="Agregá la web de tu comercio"
+              >
                 <span class="h-1.5 w-1.5 rounded-full bg-moss"></span>
-                Online
-              </span>
+                Agregá tu web
+              </a>
             ) : addressLine ? (
               <span class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-ink-soft">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4 shrink-0 text-brand">

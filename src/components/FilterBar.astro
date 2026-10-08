@@ -17,7 +17,9 @@ const chips = filtros.map((f) => ({
   iconUrl: filterIconUrl(supabase, f.icono),
 }));
 
-const activo = Astro.url.searchParams.get('filtro');
+// Los filtros son combinables: en la URL viajan repetidos (`?filtro=a&filtro=b`)
+// y un chip se enciende/apaga sin tocar el resto.
+const activos = Astro.url.searchParams.getAll('filtro');
 // El texto y la categoría sobreviven al cambio de filtro: buscar "mc" y
 // luego acotar a "Nuevas" tiene que ser un refinamiento, no empezar de cero.
 const otros = ['q', 'categoria'].filter((k) => Astro.url.searchParams.get(k));
@@ -26,17 +28,23 @@ const chipClass = (slug: string) =>
   [
     'flex h-12 shrink-0 items-center rounded-full px-4 text-sm font-medium transition-colors',
     ['', 'nuevas', 'vencepronto', 'enlocal'].includes(slug) ? 'gap-1.5' : 'gap-2.5',
-    slug === activo
+    activos.includes(slug)
       ? 'bg-offer text-ink shadow-sm'
       : 'bg-sand-200 text-ink-soft hover:bg-sand-300',
   ].join(' ');
 
-// El filtro viaja por la URL, no en estado de React: así el resultado es
+// Los filtros viajan por la URL, no en estado de React: así el resultado es
 // compartible y el botón atrás del browser funciona.
 const href = (slug: string) => {
   const p = new URLSearchParams();
-  if (slug) p.set('filtro', slug);
   for (const k of otros) p.set(k, Astro.url.searchParams.get(k) as string);
+  if (slug) {
+    // Mantiene el resto de los filtros activos y apaga/enciende el que se tocó.
+    for (const a of Astro.url.searchParams.getAll('filtro')) {
+      if (a !== slug) p.append('filtro', a);
+    }
+    if (!activos.includes(slug)) p.append('filtro', slug);
+  }
   const qs = p.toString();
   return qs ? `/buscar?${qs}` : '/buscar';
 };
@@ -48,11 +56,11 @@ const href = (slug: string) => {
       class="w-full overflow-x-auto px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       <div class="flex w-max min-w-full items-center justify-center gap-2">
-      <a href={href('')} aria-current={activo ? undefined : 'page'} class={chipClass('')}>
+      <a href={href('')} aria-current={activos.length === 0 ? 'page' : undefined} class={chipClass('')}>
         <img src="/filtros/todas.webp" alt="" width={28} height={28} loading="lazy" class="h-8 w-8 object-contain" />
         Todas</a>
       {chips.map((f) => (
-        <a href={href(f.slug)} aria-current={f.slug === activo ? 'page' : undefined} class={chipClass(f.slug)}>
+        <a href={href(f.slug)} aria-current={activos.includes(f.slug) ? 'page' : undefined} class={chipClass(f.slug)}>
           {f.iconUrl && (
             <img
               src={f.iconUrl}
