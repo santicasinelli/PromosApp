@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
-import type { CategoryData } from '../lib/promos';
+import type { CategoryData, PromoCardData } from '../lib/promos';
 
 interface Pin {
-  promo_id: string;
+  id: string;
   title: string;
   promo_price: number | null;
   seller_id: string;
@@ -11,6 +11,9 @@ interface Pin {
   lat: number;
   lon: number;
   categoria?: string | null;
+  /** Card completa (imagen, precios, descripción, logo), para que el Drawer
+   * abierto desde el mapa muestre la misma vista que desde la Home. */
+  promo?: PromoCardData | null;
 }
 
 const fmt = (n: number) =>
@@ -206,16 +209,18 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         btn.onclick = () => {
           window.dispatchEvent(
             new CustomEvent('promosapp:open-promo', {
-              detail: {
-                id: pin.promo_id,
-                title: pin.title,
-                image_url: null,
-                original_price: null,
-                promo_price: pin.promo_price,
-                is_gold: false,
-                fromMap: true,
-                seller: { id: pin.seller_id, business_name: pin.business_name, city: '' },
-              },
+              detail: pin.promo
+                ? { ...pin.promo, fromMap: true }
+                : {
+                    id: pin.id,
+                    title: pin.title,
+                    image_url: null,
+                    original_price: null,
+                    promo_price: pin.promo_price,
+                    is_gold: false,
+                    fromMap: true,
+                    seller: { id: pin.seller_id, business_name: pin.business_name, city: '' },
+                  },
             }),
           );
         };

@@ -261,6 +261,24 @@ const { showSearch = false } = Astro.props;
     pointer-events: none;
   }
 
+  /* ----- Fix franja blanca abajo del documento -----
+     Mismo caso que la franja de arriba, pero en el borde inferior: al colapsar
+     el toolbar del navegador en móvil, el documento no llega a cubrir el área
+     que el toolbar libera y se asoma el fondo blanco del documento. Pintamos
+     una franja del color de marca por debajo del viewport para que se vea
+     roja en vez de blanca. */
+  .mobile-gap-fix::after {
+    content: '';
+    position: fixed;
+    bottom: -240px;
+    left: 0;
+    right: 0;
+    height: 240px;
+    background-color: #d6293b;
+    z-index: -1;
+    pointer-events: none;
+  }
+
   /* Búsqueda móvil: círculo blanco con lupa que se expande en una barra */
   .search-container {
     --search-height: 40px;
