@@ -26,7 +26,7 @@
     scrollbar-width: none;
   }
   body {
-    @apply bg-white;
+    @apply bg-brand;
   }
   * {
     scrollbar-width: none;
