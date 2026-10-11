@@ -9,7 +9,8 @@ const { showSearch = false } = Astro.props;
 // dentro de la ventana de caché). Siempre arranca con el texto default y
 // el script de abajo lo corrige en el cliente con el dato real.
 ---
-<header class="sticky top-0 z-30 text-white mobile-gap-fix">
+  <header class="sticky top-0 z-30 bg-brand text-white mobile-gap-fix pt-[env(safe-area-inset-top)]">
+
   <div class="bg-brand relative z-10">
     <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-4 sm:gap-6 sm:py-3">
       <a href="/" class="shrink-0">
@@ -253,24 +254,6 @@ const { showSearch = false } = Astro.props;
     content: '';
     position: fixed;
     top: -240px;
-    left: 0;
-    right: 0;
-    height: 240px;
-    background-color: #d6293b;
-    z-index: -1;
-    pointer-events: none;
-  }
-
-  /* ----- Fix franja blanca abajo del documento -----
-     Mismo caso que la franja de arriba, pero en el borde inferior: al colapsar
-     el toolbar del navegador en móvil, el documento no llega a cubrir el área
-     que el toolbar libera y se asoma el fondo blanco del documento. Pintamos
-     una franja del color de marca por debajo del viewport para que se vea
-     roja en vez de blanca. */
-  .mobile-gap-fix::after {
-    content: '';
-    position: fixed;
-    bottom: -240px;
     left: 0;
     right: 0;
     height: 240px;
