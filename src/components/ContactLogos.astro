@@ -57,6 +57,11 @@ function buildHref(contact: Contact): string | null {
   if (tipo === 'INSTAGRAM') {
     return `https://instagram.com/${val.replace(/^@/, '')}`;
   }
+  if (tipo === 'FACEBOOK') {
+    const v = val.trim();
+    if (/^https?:\/\//i.test(v)) return v;
+    return `https://www.facebook.com/search/top?q=${encodeURIComponent(v)}`;
+  }
   if (tipo === 'EMAIL') {
     return `mailto:${val}`;
   }
