@@ -200,12 +200,6 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
         Revisá los detalles de tu promoción y elegí las opciones de publicación.
       </p>
 
-      {seller?.is_pro && (
-        <p className="mb-4 rounded-card bg-moss-light px-4 py-2.5 text-sm text-moss">
-          Tenés Plan Pro activo: publicar no tiene costo (salvo que elijas upsells).
-        </p>
-      )}
-
       {/* Aviso de cupo: se muestra siempre que queden pocas publicaciones
           libres, y en rojo cuando el carrito ya no entra en el plan. */}
       {!isPro && (cartelSinCupo || excedeElLimite) && (
@@ -299,8 +293,10 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                         className="sr-only"
                       />
                       <span className="block text-sm font-medium text-brand">Destacar en Inicio</span>
-                      <span className="block text-ink-soft">
-                        +{fmt(upsellDaily(catalog, 'destacar', isPro))}/día
+                      <span className="block">
+                        <span className="gradiente-pro-texto text-xs font-semibold">
+                          +{fmt(upsellDaily(catalog, 'destacar', isPro))}/día
+                        </span>
                         {!isPro && (
                           <span className="gradiente-pro-texto block text-xs font-semibold">
                             {fmt(upsellDaily(catalog, 'destacar', true))}/día con Pro
@@ -326,8 +322,10 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                         className="sr-only"
                       />
                       <span className="block text-sm font-medium text-brand">Publicar en Instagram</span>
-                      <span className="block text-ink-soft">
-                        +{fmt(upsellDaily(catalog, 'instagram', isPro))}/día
+                      <span className="block">
+                        <span className="gradiente-pro-texto text-xs font-semibold">
+                          +{fmt(upsellDaily(catalog, 'instagram', isPro))}/día
+                        </span>
                         {!isPro && (
                           <span className="gradiente-pro-texto block text-xs font-semibold">
                             {fmt(upsellDaily(catalog, 'instagram', true))}/día con Pro

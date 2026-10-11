@@ -165,7 +165,7 @@ export default function DateCalendar({ blocks, onBlocksChange, selectedDuration,
             />
             <span className="block text-sm font-medium text-brand">{d === '1d' ? 'Relámpago (1 día)' : d === '3d' ? 'Fin de semana (3 días)' : 'Semanal (7 días)'}</span>
             {isPro ? (
-              <span className="block text-ink-soft">Gratis</span>
+              <span className="gradiente-pro-texto block text-xs font-semibold">Gratis</span>
             ) : (
               <>
                 <span className="block text-ink-soft">

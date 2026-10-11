@@ -101,7 +101,10 @@ export default function PromoDrawer() {
   return (
     <div className="fixed inset-0 z-40 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={`Detalle de ${promo.title}`}>
       <div className="absolute inset-0 bg-ink/40" onClick={() => setPromo(null)} />
-      <aside className="relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-card bg-white shadow-xl">
+      <aside
+        className="relative flex w-full flex-col overflow-hidden rounded-card bg-white shadow-xl"
+        style={{ aspectRatio: '3 / 4', maxWidth: 'min(28rem, 67.5vh)' }}
+      >
         {/* Fondo: la imagen de la promo. Al principio nítida en la parte
             superior; al hacer scroll se va difuminando. */}
         <div className="absolute inset-0 overflow-hidden">
@@ -109,8 +112,8 @@ export default function PromoDrawer() {
             <img
               src={promo.image_url}
               alt=""
-              className="h-full w-full object-cover transition-[filter] duration-150"
-              style={{ transform: 'scale(1.08)', filter: `blur(${blur}px)` }}
+              className="h-full w-full object-cover object-top transition-[filter] duration-150"
+              style={{ filter: `blur(${blur}px)` }}
             />
           )}
         </div>

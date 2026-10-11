@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PromoCardReact from './PromoCardReact';
+import ImageCropper from './ImageCropper';
 import { getSupabaseBrowserClient } from '../lib/supabaseBrowser';
 import { CANALES, MEDIOS_PAGO, normalizarCanal } from '../lib/promos';
-import { toWebpBlob } from '../lib/imageUtils';
 import type { PromoCanal, FiltroManual } from '../lib/promos';
+
+// La portada de la tarjeta y el fondo del drawer son verticales (3:4).
+const PROMO_IMAGE_ASPECT = 3 / 4;
 
 const supabase = getSupabaseBrowserClient();
 
@@ -261,8 +264,13 @@ export default function PromoEditor({
     }));
   }
 
-  const handleImageUpload = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [cropFile, setCropFile] = useState<File | null>(null);
+
+  // El archivo elegido no se sube directo: primero pasa por la vista de
+  // recorte, para que la foto entre en la portada (3:4) sin deformarse.
+  function handleImageSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
 
     setUploadError(null);
@@ -277,15 +285,19 @@ export default function PromoEditor({
       return;
     }
 
+    setCropFile(file);
+  }
+
+  async function uploadBlob(blob: Blob) {
+    setUploadError(null);
     setUploading(true);
     try {
-      const blob = await toWebpBlob(file, { maxSize: 1280, quality: 0.82 });
       const isWebp = blob.type === 'image/webp';
-      const ext = isWebp ? 'webp' : file.name.split('.').pop() || 'jpg';
+      const ext = isWebp ? 'webp' : 'jpg';
       const fileName = `${promoId || 'temp'}_${Date.now()}.${ext}`;
       const filePath = `promos/${fileName}`;
 
-      const { data, error } = await supabase.storage
+      const { error } = await supabase.storage
         .from('promo-images')
         .upload(filePath, blob, { contentType: blob.type || 'image/webp' });
 
@@ -301,7 +313,7 @@ export default function PromoEditor({
     } finally {
       setUploading(false);
     }
-  }, [promoId]);
+  }
 
   const offerLabel =
     form.oferta_personalizada.trim() ||
@@ -387,7 +399,7 @@ export default function PromoEditor({
                 ref={fileInputRef}
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                onChange={handleImageUpload}
+                onChange={handleImageSelect}
                 className="hidden"
               />
               <button
@@ -418,7 +430,8 @@ export default function PromoEditor({
                 <p className="text-xs text-red-600">{uploadError}</p>
               )}
               <p className="text-xs text-ink-soft">
-                JPG, PNG o WebP. Máximo 5 MB.
+                JPG, PNG o WebP. Máximo 5 MB. Después vas a poder recortarla para
+                la portada.
               </p>
               {form.image_url && (
                 <img
@@ -660,6 +673,18 @@ export default function PromoEditor({
 
       {/* Divisor vertical: gris suave transparente, del header al footer */}
       <div className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-px -translate-x-1/2 bg-ink-soft/20 lg:block" />
+
+      {cropFile && (
+        <ImageCropper
+          file={cropFile}
+          aspect={PROMO_IMAGE_ASPECT}
+          onCancel={() => setCropFile(null)}
+          onConfirm={(blob) => {
+            setCropFile(null);
+            uploadBlob(blob);
+          }}
+        />
+      )}
     </div>
   );
 }

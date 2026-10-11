@@ -1,12 +1,15 @@
 import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { PromoCardData } from '../lib/promos';
 import { subscribeFavorites, toggleFavorite } from '../lib/favoriteStore';
+import LoginPromptModal from './LoginPromptModal';
 
 export default function PromoCardReact({ promo, showFavorite = true }: { promo: PromoCardData; showFavorite?: boolean }) {
   const offerLabel = promo.offer_label?.trim();
   const sellerLogo = promo.seller.logo_url;
   const [fav, setFav] = useState(false);
   const [auth, setAuth] = useState(false);
+  const [loginPromptOpen, setLoginPromptOpen] = useState(false);
+  const [loginRedirect, setLoginRedirect] = useState('/');
 
   useEffect(() => {
     return subscribeFavorites((s) => {
@@ -19,8 +22,10 @@ export default function PromoCardReact({ promo, showFavorite = true }: { promo: 
     e.preventDefault();
     e.stopPropagation();
     if (!auth) {
-      const path = `${window.location.pathname}${window.location.search}`;
-      window.location.href = `/login?redirect=${encodeURIComponent(path)}`;
+      // Sin sesión se incentiva a entrar antes de cortar con un redirect: la
+      // vista (LoginPromptModal) explica por qué hace falta la cuenta.
+      setLoginRedirect(`${window.location.pathname}${window.location.search}`);
+      setLoginPromptOpen(true);
       return;
     }
     void toggleFavorite(promo);
@@ -31,8 +36,7 @@ export default function PromoCardReact({ promo, showFavorite = true }: { promo: 
       e.preventDefault();
       e.stopPropagation();
       if (!auth) {
-        const path = `${window.location.pathname}${window.location.search}`;
-        window.location.href = `/login?redirect=${encodeURIComponent(path)}`;
+        setLoginPromptOpen(true);
         return;
       }
       void toggleFavorite(promo);
@@ -142,6 +146,12 @@ export default function PromoCardReact({ promo, showFavorite = true }: { promo: 
           </svg>
         </span>
       )}
+
+      <LoginPromptModal
+        open={loginPromptOpen}
+        onClose={() => setLoginPromptOpen(false)}
+        redirectTo={loginRedirect}
+      />
     </div>
   );
 }
