@@ -36,7 +36,7 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
     <ViewTransitions />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
-  <body class="min-h-screen flex flex-col">
+  <body class="min-h-dvh flex flex-col">
     {showHeader && <Header showSearch={showSearch} />}
     <div class="relative flex flex-1 flex-col">
       <slot />

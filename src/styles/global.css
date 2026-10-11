@@ -18,16 +18,7 @@
 
 @layer base {
   html {
-    /* El color de canvas es el que iOS pinta en el área bajo el pie (rubber-band
-       y safe area inferior). Rojo de marca para que el pie "continúe" hacia abajo
-       en vez de cortarse contra una franja blanca. El contenido va sobre `body`
-       (blanco) así que esto solo se ve por debajo del pie / en el overscroll. */
-    @apply bg-brand text-ink font-body scroll-smooth;
-    scrollbar-width: none;
-  }
-
-  body {
-    @apply bg-white;
+    @apply bg-white text-ink font-body scroll-smooth;
     scrollbar-width: none;
   }
   * {
