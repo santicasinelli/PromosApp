@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { logoUrl } from './promos';
 
 export interface SellerRecord {
   id: string;
@@ -8,6 +9,7 @@ export interface SellerRecord {
   online: boolean;
   is_pro: boolean;
   pro_active_until: string | null;
+  logo_url: string | null;
 }
 
 /**
@@ -62,7 +64,7 @@ export async function getOwnSeller(
 ): Promise<SellerRecord | null> {
   const { data: comercio, error: comercioError } = await supabase
     .from('comercio')
-    .select('id, id_vendedor, nombre, online, direccion:direccion ( ciudad:ciudad ( nombre ) )')
+    .select('id, id_vendedor, nombre, online, logo_path, direccion:direccion ( ciudad:ciudad ( nombre ) )')
     .eq('id_vendedor', userId)
     .order('fecha_creacion', { ascending: true })
     .limit(1)
@@ -95,5 +97,6 @@ export async function getOwnSeller(
     online: comercio.online,
     is_pro: !!activeSub,
     pro_active_until: activeSub?.fin ?? null,
+    logo_url: logoUrl(supabase, (comercio as any).logo_path),
   };
 }

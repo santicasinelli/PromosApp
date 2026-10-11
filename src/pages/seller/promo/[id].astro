@@ -15,6 +15,6 @@ if (!promo) return new Response(null, { status: 404 });
 ---
 <Layout title="Editar publicación — PromosApp">
   <main class="flex-1">
-    <PromoEditor client:load promoId={id} businessName={seller.business_name} />
+    <PromoEditor client:load promoId={id} businessName={seller.business_name} logoUrl={seller.logo_url} />
   </main>
 </Layout>

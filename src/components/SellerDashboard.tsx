@@ -157,7 +157,7 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
                 {p.precio != null && <p className="font-display font-bold text-brand">{fmt(p.precio)}</p>}
                 {p.estado === 'PUBLISHED' && (
                   <>
-                    <span className="inline-block mt-0.5 rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700">
+                    <span className="gradiente-pro inline-block mt-0.5 rounded-full px-2 py-0.5 text-xs font-medium text-white">
                       Publicada
                     </span>
                     {p.fechas && p.fechas.length > 0 && (

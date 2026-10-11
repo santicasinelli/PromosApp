@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { getSupabaseBrowserClient } from "../lib/supabaseBrowser";
 import { toWebpBlob } from "../lib/imageUtils";
 import { normalizeUrl } from "../lib/url";
+import ImageCropper from "./ImageCropper";
 
 const LOGO_MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const LOGO_ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
@@ -235,7 +236,7 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
 
   const getLogoUrl = (path: string | null | undefined): string | null => {
     if (!path) return null;
-    if (path.startsWith("http") || path.startsWith("data:")) return path;
+    if (path.startsWith("http") || path.startsWith("data:") || path.startsWith("blob:")) return path;
     const { data } = supabase.storage.from("logos").getPublicUrl(path);
     return data.publicUrl;
   };
@@ -265,6 +266,7 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
   // Paso 2: Logo
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const [cropLogoFile, setCropLogoFile] = useState<File | null>(null);
 
   // Paso 3: Descripción
   const [descripcion, setDescripcion] = useState("");
@@ -385,22 +387,29 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
 
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
     if (!LOGO_ALLOWED_TYPES.includes(file.type)) {
       setError("Formato no permitido. Usá JPG, PNG o WebP.");
-      e.target.value = "";
       return;
     }
     if (file.size > LOGO_MAX_FILE_SIZE) {
       setError("El logo supera los 5 MB.");
-      e.target.value = "";
       return;
     }
     setError(null);
+    // El logo no se sube directo: pasa por la vista de recorte (1:1) para que
+    // quede cuadrado, como se muestra en las tarjetas y en la ficha.
+    setCropLogoFile(file);
+  };
+
+  const handleLogoCropped = (blob: Blob) => {
+    setCropLogoFile(null);
+    const file = new File([blob], `logo-${Date.now()}.webp`, {
+      type: blob.type || "image/webp",
+    });
     setLogoFile(file);
-    const reader = new FileReader();
-    reader.onloadend = () => setLogoPreview(reader.result as string);
-    reader.readAsDataURL(file);
+    setLogoPreview(URL.createObjectURL(blob));
   };
 
   const addContacto = () => {
@@ -1182,6 +1191,15 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
         </div>
       ) : (
         renderDone()
+      )}
+
+      {cropLogoFile && (
+        <ImageCropper
+          file={cropLogoFile}
+          aspect={1}
+          onCancel={() => setCropLogoFile(null)}
+          onConfirm={handleLogoCropped}
+        />
       )}
     </div>
   );

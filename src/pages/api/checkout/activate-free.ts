@@ -39,6 +39,17 @@ export const POST = async ({ request, locals }: any) => {
 
   const comercioIds = await getSellerComercioIds(locals.supabase, seller.owner_id);
 
+  // La categoría es obligatoria: sin ella la promo no aparece en el mapa
+  // (map_promos hace INNER JOIN con categoria). Se valida acá, antes de publicar.
+  const { data: cartPromos } = await locals.supabase
+    .from('promo')
+    .select('id, id_categoria')
+    .in('id_comercio', comercioIds)
+    .in('id', items.map((i) => i.promo_id));
+  if ((cartPromos ?? []).some((p: any) => !p.id_categoria)) {
+    return json({ error: 'Elegí una categoría antes de publicar la promo.' }, 400);
+  }
+
   const limit = maxActivePromos(true);
   const activeCount = await countActivePromos(locals.supabase, comercioIds);
   if (activeCount + items.length > limit) {

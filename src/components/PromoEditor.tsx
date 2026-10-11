@@ -56,9 +56,11 @@ type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 export default function PromoEditor({
   promoId: initialId,
   businessName,
+  logoUrl,
 }: {
   promoId?: string;
   businessName: string;
+  logoUrl?: string | null;
 }) {
   const [promoId, setPromoId] = useState<string | undefined>(initialId);
   const [form, setForm] = useState<PromoForm>(EMPTY_FORM);
@@ -124,6 +126,7 @@ export default function PromoEditor({
 
   function nextStep() {
     if (step === 0 && !form.nombre.trim()) return;
+    if (step === 3 && !form.id_categoria) return;
     if (step < STEP_COUNT - 1) setStep(step + 1);
   }
 
@@ -331,7 +334,7 @@ export default function PromoEditor({
     exclusiva: form.exclusiva,
     offer_label: offerLabel || null,
     description: form.descripcion.trim() || null,
-    seller: { id: 'preview', business_name: businessName, city: '' },
+    seller: { id: 'preview', business_name: businessName, city: '', logo_url: logoUrl ?? null },
   };
 
   return (
@@ -461,6 +464,11 @@ export default function PromoEditor({
                   </option>
                 ))}
               </select>
+              {!form.id_categoria && (
+                <p className="mt-1 text-xs text-red-600">
+                  Elegí una categoría para publicar la promo.
+                </p>
+              )}
             </section>
 
             {/* PASO 5: Precio */}
@@ -647,9 +655,20 @@ export default function PromoEditor({
                 Siguiente →
               </button>
             ) : promoId ? (
-              <a href={`/checkout?promo=${promoId}`} className="btn-primary shrink-0">
-                {published ? 'Aplicar cambios' : 'Continuar a publicar →'}
-              </a>
+              form.id_categoria ? (
+                <a href={`/checkout?promo=${promoId}`} className="btn-primary shrink-0">
+                  {published ? 'Aplicar cambios' : 'Continuar a publicar →'}
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  title="Elegí una categoría para publicar"
+                  className="btn-primary shrink-0"
+                >
+                  Elegí una categoría
+                </button>
+              )
             ) : (
               <button type="button" disabled className="btn-primary shrink-0">
                 Publicar…

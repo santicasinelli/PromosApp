@@ -152,13 +152,19 @@ export const POST = async ({ request, locals }: any) => {
 
     const { data: ownPromos } = await locals.supabase
       .from('promo')
-      .select('id, estado')
+      .select('id, estado, id_categoria')
       .in('id_comercio', comercioIds)
       .in('id', items.map((i) => i.promo_id));
 
     const ownIds = new Set((ownPromos ?? []).map((p: any) => p.id));
     if (items.some((i) => !ownIds.has(i.promo_id))) {
       return json({ error: 'Alguna promo del carrito no te pertenece' }, 403);
+    }
+
+    // La categoría es obligatoria: sin ella la promo no aparece en el mapa
+    // (map_promos hace INNER JOIN con categoria). Se valida antes de cobrar.
+    if ((ownPromos ?? []).some((p: any) => !p.id_categoria)) {
+      return json({ error: 'Elegí una categoría antes de publicar la promo.' }, 400);
     }
 
     // Límite de promos activas simultáneas del plan. Se valida acá y no en el

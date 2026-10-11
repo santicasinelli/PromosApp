@@ -198,8 +198,7 @@ export default function ImageCropper({ file, aspect, onCancel, onConfirm }: Prop
       <div className="card w-full max-w-sm p-5">
         <h2 className="text-center text-lg font-semibold">Recortá tu imagen</h2>
         <p className="mt-1 text-center text-xs text-ink-soft">
-          Ajustá el encuadre para la portada de la promo. Arrastrá para mover y
-          usá el control para acercar.
+          Ajustá el encuadre: arrastrá para mover y usá el control para acercar.
         </p>
 
         <div

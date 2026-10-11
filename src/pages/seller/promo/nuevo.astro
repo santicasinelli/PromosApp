@@ -9,6 +9,6 @@ if (!seller) return Astro.redirect('/seller/nuevo-comercio');
 ---
 <Layout title="Crear publicación — PromosApp">
   <main class="flex-1">
-    <PromoEditor client:load businessName={seller.business_name} />
+    <PromoEditor client:load businessName={seller.business_name} logoUrl={seller.logo_url} />
   </main>
 </Layout>
