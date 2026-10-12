@@ -1129,7 +1129,11 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
   };
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8">
+    <div
+      className={`mx-auto max-w-2xl px-4 py-8 ${
+        step >= TOTAL_STEPS ? "flex flex-1 flex-col justify-center" : ""
+      }`}
+    >
       {step < TOTAL_STEPS && (
         <div className="mb-8">
           {/* Dots: permiten volver a pasos anteriores */}
