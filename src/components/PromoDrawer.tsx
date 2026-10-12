@@ -105,7 +105,7 @@ export default function PromoDrawer() {
         className="relative w-full rounded-card bg-white shadow-xl"
         style={{ aspectRatio: '3 / 4', maxWidth: 'min(28rem, 67.5vh)' }}
       >
-        <aside className="isolate flex h-full w-full flex-col overflow-hidden rounded-card bg-white">
+        <aside className="relative isolate flex h-full w-full flex-col overflow-hidden rounded-card bg-white">
         {/* Fondo: la imagen de la promo. Al principio nítida en la parte
             superior; al hacer scroll se va difuminando. */}
         <div className="absolute inset-0 overflow-hidden">
