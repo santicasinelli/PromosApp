@@ -26,7 +26,7 @@ export default function FavoritesSection() {
   return (
     <section className="mx-auto max-w-6xl px-4 py-5">
       <h2 className="mb-3 text-lg font-semibold">Favoritas</h2>
-      <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="full-bleed flex snap-x gap-3 overflow-x-auto bleed-gutter pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {state.favorites.map((p) => (
           <div key={p.id} className="w-40 shrink-0 snap-start sm:w-56">
             <PromoCardReact promo={p} />

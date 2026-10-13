@@ -62,7 +62,7 @@ function Row({
         <div className="flex flex-col gap-3">
           <div
             ref={trackRef}
-            className="-mx-4 flex snap-x gap-3 overflow-x-auto pb-2 pr-4 pl-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="full-bleed flex snap-x gap-3 overflow-x-auto bleed-gutter pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {first.map((p) => (
               <div key={p.id} data-card-width className="w-40 shrink-0 snap-start sm:w-56">
@@ -71,7 +71,7 @@ function Row({
             ))}
           </div>
           {rest.length > 0 && (
-            <div className="-mx-4 flex snap-x gap-3 overflow-x-auto pb-2 pr-4 pl-8 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="full-bleed flex snap-x gap-3 overflow-x-auto bleed-gutter-indent pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {rest.map((p) => (
                 <div key={p.id} className="w-40 shrink-0 snap-start sm:w-56">
                   <PromoCardReact promo={p} />
@@ -93,7 +93,7 @@ function SkeletonRow() {
       <div className="mb-3 h-5 w-40 animate-pulse rounded bg-sand-300" />
       <div className="flex flex-col gap-3">
         {[0, 1].map((r) => (
-          <div key={r} className={`-mx-4 flex gap-3 overflow-hidden pr-4 ${r === 1 ? 'pl-8' : 'pl-4'}`}>
+          <div key={r} className={`full-bleed flex gap-3 overflow-hidden ${r === 1 ? 'bleed-gutter-indent' : 'bleed-gutter'}`}>
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="h-56 w-40 shrink-0 animate-pulse rounded-card bg-sand-200 sm:h-72 sm:w-56" />
             ))}
