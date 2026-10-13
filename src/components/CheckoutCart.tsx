@@ -331,7 +331,7 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                         </InfoTip>
                       </span>
                       <span className="block">
-                        <span className="text-ink-soft text-xs font-semibold">
+                        <span className="text-ink-soft text-xs">
                           +{fmt(upsellDaily(catalog, 'destacar', isPro))}/día
                         </span>
                         {!isPro && (
@@ -367,7 +367,7 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                         </InfoTip>
                       </span>
                       <span className="block">
-                        <span className="text-ink-soft text-xs font-semibold">
+                        <span className="text-ink-soft text-xs">
                           +{fmt(upsellDaily(catalog, 'instagram', isPro))}/día
                         </span>
                         {!isPro && (
