@@ -61,9 +61,9 @@ export const PRO_PLAN_DAYS = 30;
  * Máximo de promos **activas al mismo tiempo** por plan. Cuenta las filas de
  * `promo` en estado PUBLISHED/ACTIVE (no las fechas de cada publicación): es el
  * límite que se muestra en la página de planes y el que se valida antes de
- * publicar, para que el Plan Inicial no se acumulen más de 5.
+ * publicar. Hoy el Plan Inicial y el Plan Pro comparten el mismo tope (10).
  */
-export const FREE_MAX_ACTIVE_PROMOS = 5;
+export const FREE_MAX_ACTIVE_PROMOS = 10;
 export const PRO_MAX_ACTIVE_PROMOS = 10;
 
 export function maxActivePromos(isPro: boolean): number {
@@ -77,7 +77,7 @@ export function maxActivePromos(isPro: boolean): number {
 export function activePromosLimitMessage(limit: number, isPro: boolean): string {
   return isPro
     ? `Con Plan Pro podés tener hasta ${limit} promos activas al mismo tiempo.`
-    : `El Plan Inicial permite hasta ${limit} promos activas al mismo tiempo. Actualizá a Plan Pro para publicar más.`;
+    : `El Plan Inicial permite hasta ${limit} promos activas al mismo tiempo.`;
 }
 
 export const MULTI_PROMO_DISCOUNT = 0.1;

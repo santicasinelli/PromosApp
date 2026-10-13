@@ -96,7 +96,7 @@ export default function PlanProContent({ isPro }: Props) {
                 <svg className="mr-1.5 mt-[3px] h-4 w-4 shrink-0 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
-                <span className="text-[13px] leading-snug text-gray-700">5 promociones activas simultáneas</span>
+                <span className="text-[13px] leading-snug text-gray-700">10 promociones activas simultáneas</span>
               </li>
               <li className="flex items-start">
                 <svg className="mr-1.5 mt-[3px] h-4 w-4 shrink-0 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
