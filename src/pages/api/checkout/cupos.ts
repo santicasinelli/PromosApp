@@ -1,0 +1,66 @@
+import type { APIRoute } from 'astro';
+import { NO_CACHE_HEADERS } from '../../../lib/cache';
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...NO_CACHE_HEADERS },
+  });
+
+function addDays(iso: string, n: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() + n);
+  return dt.toISOString().slice(0, 10);
+}
+
+/**
+ * Disponibilidad de los cupos diarios de "Destacar en Inicio" e "Instagram"
+ * para las fechas pedidas. La UI lo usa para agrisar los días sin lugar.
+ *
+ * La reserva real vive en `reservar_cupos_publicacion` (service_role) y se
+ * valida al publicar; acá solo se consulta la tabla `cupo_promocion_dia` vía
+ * `consultar_cupos_publicacion`. Esa función trabaja con fechas locales
+ * (`America/Argentina/Buenos_Aires`), por eso se le pasan los timestamps con
+ * offset -03:00 y el fin es el día siguiente al máximo.
+ */
+export const GET: APIRoute = async ({ locals, url }) => {
+  if (!locals.user) return json({ error: 'No autenticado' }, 401);
+
+  const pedidas = [
+    ...new Set(
+      (url.searchParams.get('fechas') ?? '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f)),
+    ),
+  ].sort();
+
+  if (pedidas.length === 0) return json({ cupos: {} });
+  if (pedidas.length > 62) return json({ error: 'Demasiadas fechas' }, 400);
+
+  const min = pedidas[0];
+  const max = pedidas[pedidas.length - 1];
+
+  const { data, error } = await locals.supabase.rpc('consultar_cupos_publicacion', {
+    p_inicio: `${min}T12:00:00-03:00`,
+    p_fin: `${addDays(max, 1)}T12:00:00-03:00`,
+  });
+  if (error) return json({ error: error.message }, 500);
+
+  // Fechas sin fila en `cupo_promocion_dia` no tienen reservas: cupo completo.
+  const cupos: Record<string, { destacadas: number; instagram: number }> = {};
+  for (const f of pedidas) cupos[f] = { destacadas: 10, instagram: 10 };
+
+  const queridas = new Set(pedidas);
+  for (const row of (data ?? []) as any[]) {
+    const key = String(row.fecha);
+    if (!queridas.has(key)) continue;
+    cupos[key] = {
+      destacadas: Number(row.destacadas_disponibles ?? 0),
+      instagram: Number(row.instagram_disponibles ?? 0),
+    };
+  }
+
+  return json({ cupos });
+};

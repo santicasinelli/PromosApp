@@ -551,7 +551,7 @@ export default function PromoEditor({
                 <span>
                   <span className="block text-sm font-semibold text-ink">Es exclusiva</span>
                   <span className="block text-xs text-ink-soft">
-                    Solo se muestra en PromosApp, no la encuentra en Google.
+                    Solo se muestra en PromosApp, no la encuentra en otro lado.
                   </span>
                 </span>
               </label>

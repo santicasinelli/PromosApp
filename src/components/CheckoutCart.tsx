@@ -13,6 +13,7 @@ import {
   DEFAULT_CATALOG,
 } from '../lib/pricing';
 import DateCalendar from './DateCalendar';
+import InfoTip from './InfoTip';
 
 interface DraftPromo {
   id: string;
@@ -47,6 +48,8 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [cupos, setCupos] = useState<Record<string, { destacadas: number; instagram: number }>>({});
+  const [cupoWarning, setCupoWarning] = useState<string | null>(null);
 
   const REPUBLISHABLE = ['DRAFT', 'FINISHED'];
 
@@ -78,6 +81,31 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
   }, [initialPromoId]);
 
   const cartItems = Object.values(cart);
+
+  // Días publicados en todo el carrito: son los únicos para los que la UI puede
+  // ofrecer "Destacar"/"Instagram", así que alcanza con consultar esos cupos.
+  const cupoDates = useMemo(
+    () => [...new Set(cartItems.flatMap((i) => i.blocks.flatMap((b) => b.dates)))].sort(),
+    [cartItems],
+  );
+  const cuposKey = cupoDates.join(',');
+
+  useEffect(() => {
+    if (!cuposKey) {
+      setCupos({});
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/checkout/cupos?fechas=${cuposKey}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!cancelled) setCupos(data.cupos ?? {});
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [cuposKey]);
 
   const pricing = useMemo(
     () => priceCart(cartItems, catalog, seller?.is_pro ?? false),
@@ -284,7 +312,11 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                         type="checkbox"
                         checked={item.highlight_home}
                         onChange={(e) => {
-                          const available = [...new Set(item.blocks.flatMap((b) => b.dates))].sort();
+                          // No se preseleccionan los días sin cupo: quedan en gris
+                          // y el aviso salta si el vendedor los intenta elegir.
+                          const available = [...new Set(item.blocks.flatMap((b) => b.dates))]
+                            .filter((d) => (cupos[d]?.destacadas ?? 10) > 0)
+                            .sort();
                           updateItem(id, {
                             highlight_home: e.target.checked,
                             highlight_home_dates: e.target.checked ? available : [],
@@ -292,7 +324,12 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                         }}
                         className="sr-only"
                       />
-                      <span className="block text-sm font-medium text-brand">Destacar en Inicio</span>
+                      <span className="flex items-center justify-center gap-1 text-sm font-medium text-brand">
+                        Destacar en Inicio
+                        <InfoTip label="Qué es Destacar en Inicio">
+                          Tu promo se muestra destacada en las secciones de la home durante los días que elijas.
+                        </InfoTip>
+                      </span>
                       <span className="block">
                         <span className="gradiente-pro-texto text-xs font-semibold">
                           +{fmt(upsellDaily(catalog, 'destacar', isPro))}/día
@@ -313,7 +350,9 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                         type="checkbox"
                         checked={item.highlight_instagram}
                         onChange={(e) => {
-                          const available = [...new Set(item.blocks.flatMap((b) => b.dates))].sort();
+                          const available = [...new Set(item.blocks.flatMap((b) => b.dates))]
+                            .filter((d) => (cupos[d]?.instagram ?? 10) > 0)
+                            .sort();
                           updateItem(id, {
                             highlight_instagram: e.target.checked,
                             highlight_instagram_dates: e.target.checked ? available : [],
@@ -321,7 +360,12 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                         }}
                         className="sr-only"
                       />
-                      <span className="block text-sm font-medium text-brand">Publicar en Instagram</span>
+                      <span className="flex items-center justify-center gap-1 text-sm font-medium text-brand">
+                        Publicar en Instagram
+                        <InfoTip label="Qué es Publicar en Instagram">
+                          Publicamos tu promo en el Instagram de PromosApp durante los días que elijas.
+                        </InfoTip>
+                      </span>
                       <span className="block">
                         <span className="gradiente-pro-texto text-xs font-semibold">
                           +{fmt(upsellDaily(catalog, 'instagram', isPro))}/día
@@ -334,6 +378,9 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                       </span>
                     </label>
                   </div>
+                  <p className="mt-2 text-xs text-ink-soft">
+                    Cupo diario limitado: hasta 10 promos para Destacar en Inicio y 10 para Instagram.
+                  </p>
                   {item.highlight_home && priced && priced.available_dates.length > 0 && (
                     <div className="mt-2 rounded-card border border-sand-300 p-2">
                       <p className="mb-1 text-xs font-medium text-ink-soft">
@@ -344,18 +391,28 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                             const dt = new Date(d + 'T12:00:00');
                             const label = `${dt.getDate()}/${dt.getMonth() + 1}`;
                             const selected = (item.highlight_home_dates ?? []).includes(d);
+                            const sinCupo = (cupos[d]?.destacadas ?? 10) <= 0;
                             return (
                               <button
                                 key={d}
                                 type="button"
                                 onClick={() => {
+                                  if (sinCupo && !selected) {
+                                    setCupoWarning(`No queda cupo para Destacar en Inicio el ${label}. Elegí otro día.`);
+                                    return;
+                                  }
+                                  setCupoWarning(null);
                                   const current = new Set(item.highlight_home_dates ?? []);
                                   if (selected) current.delete(d);
                                   else current.add(d);
                                   updateItem(id, { highlight_home_dates: [...current].sort() });
                                 }}
                                 className={`rounded-full px-2 py-0.5 text-xs border ${
-                                  selected ? 'border-brand bg-brand text-white' : 'border-sand-300 hover:border-brand/50'
+                                  selected
+                                    ? 'border-brand bg-brand text-white'
+                                    : sinCupo
+                                      ? 'cursor-not-allowed border-sand-200 bg-sand-100 text-sand-400'
+                                      : 'border-sand-300 hover:border-brand/50'
                                 }`}
                               >
                                 {label}
@@ -375,18 +432,28 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                             const dt = new Date(d + 'T12:00:00');
                             const label = `${dt.getDate()}/${dt.getMonth() + 1}`;
                             const selected = (item.highlight_instagram_dates ?? []).includes(d);
+                            const sinCupo = (cupos[d]?.instagram ?? 10) <= 0;
                             return (
                               <button
                                 key={d}
                                 type="button"
                                 onClick={() => {
+                                  if (sinCupo && !selected) {
+                                    setCupoWarning(`No queda cupo para Publicar en Instagram el ${label}. Elegí otro día.`);
+                                    return;
+                                  }
+                                  setCupoWarning(null);
                                   const current = new Set(item.highlight_instagram_dates ?? []);
                                   if (selected) current.delete(d);
                                   else current.add(d);
                                   updateItem(id, { highlight_instagram_dates: [...current].sort() });
                                 }}
                                 className={`rounded-full px-2 py-0.5 text-xs border ${
-                                  selected ? 'border-brand bg-brand text-white' : 'border-sand-300 hover:border-brand/50'
+                                  selected
+                                    ? 'border-brand bg-brand text-white'
+                                    : sinCupo
+                                      ? 'cursor-not-allowed border-sand-200 bg-sand-100 text-sand-400'
+                                      : 'border-sand-300 hover:border-brand/50'
                                 }`}
                               >
                                 {label}
@@ -396,6 +463,7 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                       </div>
                     </div>
                   )}
+                  {cupoWarning && <p className="mt-2 text-xs text-brand-dark">{cupoWarning}</p>}
                 </div>
               </DateCalendar>
             </div>

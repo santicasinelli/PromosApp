@@ -73,8 +73,8 @@ export const FILTROS_MANUALES = ['enefectivo', 'contarjeta'] as const;
 export type FiltroManual = (typeof FILTROS_MANUALES)[number];
 
 export const MEDIOS_PAGO: { value: FiltroManual; label: string }[] = [
-  { value: 'enefectivo', label: 'En efectivo' },
-  { value: 'contarjeta', label: 'Con tarjeta' },
+  { value: 'enefectivo', label: 'En efectivo (o transferencia)' },
+  { value: 'contarjeta', label: 'Con tarjeta (u otro método bancario)' },
 ];
 
 /** Corta cualquier lista de slugs a los que el vendedor puede escribir. Evita
