@@ -3,6 +3,7 @@ import { getSupabaseServiceClient } from '../../../lib/supabaseServer';
 import { loadPublicationPlanIds } from '../../../lib/priceCatalog';
 import { countActivePromos, getSellerComercioIds, ESTADOS_PROMO_ACTIVA } from '../../../lib/sellerAuth';
 import { activePromosLimitMessage, maxActivePromos } from '../../../lib/pricing';
+import { findCupoConflict, cupoLimitMessage, type CupoSolicitud } from '../../../lib/cupos';
 
 export const POST = async ({ request, url }: any) => {
   const body = await request.json().catch(() => ({}));
@@ -37,14 +38,22 @@ export const POST = async ({ request, url }: any) => {
       }
     }
 
-    const { error: orderError } = await supabase
+    // Reclamo atómico de la orden: solo el primer webhook que logra mover el
+    // estado pasa de acá. Mercado Pago puede reenviar la misma notificación en
+    // paralelo; sin esto, dos ejecuciones simultáneas leían `order.estado`
+    // antes de que la otra actualizara y ambas publicaban (promo_publicacion
+    // duplicada, cupos contados dos veces).
+    const { data: updated, error: orderError } = await supabase
       .from('orden')
       .update({ estado: newEstado })
-      .eq('id', orderId);
+      .eq('id', orderId)
+      .neq('estado', 'PAID')
+      .select('id');
     if (orderError) {
       console.error('No se pudo actualizar la orden:', orderError.message);
       return new Response('ok', { status: 200 });
     }
+    if (!updated || updated.length === 0) return new Response('ok', { status: 200 });
 
     if (newEstado === 'PAID') {
       const { data: items } = await supabase.from('orden_item').select('*').eq('id_orden', orderId);
@@ -108,6 +117,28 @@ export const POST = async ({ request, url }: any) => {
         return new Response('ok', { status: 200 });
       }
 
+      // Última puerta del cupo diario de los adicionales (Destacar / Instagram).
+      // El trigger de `promo_publicacion` también lo exige; acá se evita dejar la
+      // orden PAID sin publicar si el cupo se llenó entre el checkout y el pago.
+      const cupoSolicitudes: CupoSolicitud[] = [];
+      for (const promoItems of byPromo.values()) {
+        const homeItem = promoItems.find((i: any) => i.descripcion === 'highlight_home');
+        const igItem = promoItems.find((i: any) => i.descripcion === 'highlight_instagram');
+        if (homeItem?.fechas?.length) {
+          cupoSolicitudes.push({ fechas: homeItem.fechas, destacar: true, publicar_instagram: false });
+        }
+        if (igItem?.fechas?.length) {
+          cupoSolicitudes.push({ fechas: igItem.fechas, destacar: false, publicar_instagram: true });
+        }
+      }
+      const cupoConflict = await findCupoConflict(supabase, cupoSolicitudes);
+      if (cupoConflict) {
+        console.error(`Orden ${orderId}: ${cupoLimitMessage(cupoConflict)} Orden cancelada.`);
+        await supabase.from('pago').insert({ ...pagoRow, estado: 'APPROVED' });
+        await supabase.from('orden').update({ estado: 'CANCELLED' }).eq('id', orderId);
+        return new Response('ok', { status: 200 });
+      }
+
       await supabase.from('pago').insert({ ...pagoRow, estado: 'APPROVED' });
 
       const planByDays = await loadPublicationPlanIds(supabase);
@@ -162,6 +193,12 @@ export const POST = async ({ request, url }: any) => {
           fechas: uniqueDates,
           destacar: hasHome,
           publicar_instagram: hasInstagram,
+          destacar_fechas: hasHome
+            ? (homeItem?.fechas ?? []).filter((d: string) => uniqueDates.includes(d))
+            : [],
+          instagram_fechas: hasInstagram
+            ? (igItem?.fechas ?? []).filter((d: string) => uniqueDates.includes(d))
+            : [],
           precio_base: basePrice,
           precio_adicionales: upsellPrice,
           precio_total: totalPrice,

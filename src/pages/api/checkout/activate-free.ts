@@ -6,6 +6,7 @@ import {
 import { priceCart, activePromosLimitMessage, maxActivePromos, type CartItemInput } from '../../../lib/pricing';
 import { getSupabaseServiceClient } from '../../../lib/supabaseServer';
 import { loadPriceCatalog } from '../../../lib/priceCatalog';
+import { findCupoConflict, cupoLimitMessage } from '../../../lib/cupos';
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -84,6 +85,17 @@ export const POST = async ({ request, locals }: any) => {
   const service = getSupabaseServiceClient();
   const pricedByPromo = new Map(pricing.items.map((i) => [i.promo_id, i]));
 
+  // Cupo diario de los adicionales: se valida antes de publicar. El trigger de
+  // la base también lo exige, así que un día lleno no llega a insertarse.
+  const cupoConflict = await findCupoConflict(
+    service,
+    pricing.items.flatMap((i) => [
+      { fechas: i.highlight_home_dates, destacar: true, publicar_instagram: false },
+      { fechas: i.highlight_instagram_dates, destacar: false, publicar_instagram: true },
+    ]),
+  );
+  if (cupoConflict) return json({ error: cupoLimitMessage(cupoConflict) }, 400);
+
   for (const item of items) {
     const priced = pricedByPromo.get(item.promo_id);
     const allDates = [...new Set(item.blocks.flatMap((b) => b.dates))].sort();
@@ -96,6 +108,11 @@ export const POST = async ({ request, locals }: any) => {
 
     const hasHome = priced.highlight_home;
     const hasInstagram = priced.highlight_instagram;
+
+    // Los días que consumen cupo son los elegidos por el vendedor para cada
+    // adicional (pueden ser un subconjunto de los días publicados).
+    const destacarFechas = hasHome ? priced.highlight_home_dates : [];
+    const instagramFechas = hasInstagram ? priced.highlight_instagram_dates : [];
 
     const { error: promoError } = await service
       .from('promo')
@@ -116,6 +133,8 @@ export const POST = async ({ request, locals }: any) => {
       fechas: allDates,
       destacar: hasHome,
       publicar_instagram: hasInstagram,
+      destacar_fechas: destacarFechas,
+      instagram_fechas: instagramFechas,
       precio_base: 0,
       precio_adicionales: 0,
       precio_total: 0,

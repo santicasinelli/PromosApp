@@ -13,6 +13,7 @@ import {
 } from '../../../lib/pricing';
 import { getPreferenceClient } from '../../../lib/mercadopago';
 import { loadAdditionalIds, loadPriceCatalog } from '../../../lib/priceCatalog';
+import { findCupoConflict, cupoLimitMessage } from '../../../lib/cupos';
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -190,6 +191,18 @@ export const POST = async ({ request, locals }: any) => {
     // El total a cobrar se recalcula desde la base: nunca se confía en el del cliente.
     const [catalog, adicionales] = await Promise.all([loadPriceCatalog(), loadAdditionalIds()]);
     const pricing = priceCart(items, catalog, seller.is_pro);
+
+    // Cupo diario de los adicionales: se valida antes de cobrar (igual que el
+    // límite de promos activas). El trigger de la base es la última palabra por
+    // si otra compra se adelanta entre este chequeo y el pago.
+    const cupoConflict = await findCupoConflict(
+      locals.supabase,
+      pricing.items.flatMap((i) => [
+        { fechas: i.highlight_home_dates, destacar: true, publicar_instagram: false },
+        { fechas: i.highlight_instagram_dates, destacar: false, publicar_instagram: true },
+      ]),
+    );
+    if (cupoConflict) return json({ error: cupoLimitMessage(cupoConflict) }, 400);
 
     total = pricing.total;
     subtotal = pricing.subtotal;
