@@ -48,19 +48,6 @@ const offerLabel = promo.offer_label?.trim();
         </span>
       )}
 
-      <!-- GOLD: pegado arriba a la izquierda; si hay logo de exclusiva se
-           corre un poco más abajo para no quedar debajo. -->
-      {promo.is_gold && (
-        <span
-          class:list={[
-            'absolute z-10 rounded-md bg-brand px-2 py-0.5 text-[10px] font-bold italic text-white shadow-sm sm:px-2.5 sm:py-1 sm:text-[11px]',
-            promo.exclusiva ? 'left-1.5 top-10 sm:top-12' : 'left-1.5 top-1.5 sm:top-2',
-          ]}
-        >
-          GOLD
-        </span>
-      )}
-
       <!-- Oferta, sobre la imagen y pegada al borde izquierdo -->
       {offerLabel && (
         <span class="absolute bottom-2.5 left-0 max-w-[calc(100%-0.625rem)] truncate rounded-r-md bg-offer px-1.5 py-0.5 text-[9px] font-extrabold uppercase italic leading-tight text-ink shadow-sm sm:px-2 sm:text-[10px]">
