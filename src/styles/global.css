@@ -85,12 +85,19 @@
      con el contenido centrado (max-w-6xl). Se calcula con `100%` y no con
      `100vw` para no desbordar en móviles (donde `100vw` incluye la barra de
      scroll y deja ver el fondo rojo del `html` en el borde derecho). */
+  /* `scroll-padding` igual al `padding`: sin esto, el scroll-snap (`snap-start`)
+     alinea la primera card al borde del padding box y "come" el margen
+     izquierdo (el track arranca con scrollLeft>0 y la promo queda pegada al
+     borde). */
   .carousel-track {
     padding-inline: max(1rem, calc((100% - 72rem) / 2 + 1rem));
+    scroll-padding-inline: max(1rem, calc((100% - 72rem) / 2 + 1rem));
   }
   /* La segunda fila de cada carrusel va corrida 1rem hacia adentro. */
   .carousel-track-indent {
     padding-left: max(2rem, calc((100% - 72rem) / 2 + 2rem));
     padding-right: max(1rem, calc((100% - 72rem) / 2 + 1rem));
+    scroll-padding-left: max(2rem, calc((100% - 72rem) / 2 + 2rem));
+    scroll-padding-right: max(1rem, calc((100% - 72rem) / 2 + 1rem));
   }
 }
