@@ -80,31 +80,17 @@
     @apply rounded-card bg-white shadow-card;
   }
 
-  /* Los carruseles de la home ocupan todo el ancho del viewport aunque vivan
-     dentro del contenedor centrado con ancho máximo (max-w-6xl): así las
-     tarjetas corren de borde a borde y no quedan recortadas contra el borde
-     del contenido. */
-  .full-bleed {
-    width: 100vw;
-    margin-left: calc(50% - 50vw);
-  }
-  /* Gutter de cada fila: alinea el primer/último ítem con el contenido
-     (max-w-6xl centrado) y, en pantallas chicas, con el padding de la página. */
-  .bleed-gutter {
-    padding-inline: 1rem;
+  /* Carruseles de la home: la fila ocupa todo el ancho de la pantalla (su
+     sección no tiene ancho máximo) y el gutter alinea el primer/último ítem
+     con el contenido centrado (max-w-6xl). Se calcula con `100%` y no con
+     `100vw` para no desbordar en móviles (donde `100vw` incluye la barra de
+     scroll y deja ver el fondo rojo del `html` en el borde derecho). */
+  .carousel-track {
+    padding-inline: max(1rem, calc((100% - 72rem) / 2 + 1rem));
   }
   /* La segunda fila de cada carrusel va corrida 1rem hacia adentro. */
-  .bleed-gutter-indent {
-    padding-left: 2rem;
-    padding-right: 1rem;
-  }
-  @media (min-width: 72rem) {
-    .bleed-gutter {
-      padding-inline: calc((100vw - 72rem) / 2 + 1rem);
-    }
-    .bleed-gutter-indent {
-      padding-left: calc((100vw - 72rem) / 2 + 2rem);
-      padding-right: calc((100vw - 72rem) / 2 + 1rem);
-    }
+  .carousel-track-indent {
+    padding-left: max(2rem, calc((100% - 72rem) / 2 + 2rem));
+    padding-right: max(1rem, calc((100% - 72rem) / 2 + 1rem));
   }
 }

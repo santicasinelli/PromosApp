@@ -56,13 +56,15 @@ function Row({
   const rest = promos.slice(firstCount);
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-5">
-      <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+    <section className="py-5">
+      <div className="mx-auto max-w-6xl px-4">
+        <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+      </div>
       {promos.length > 0 ? (
         <div className="flex flex-col gap-3">
           <div
             ref={trackRef}
-            className="full-bleed flex snap-x gap-3 overflow-x-auto bleed-gutter pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="carousel-track flex snap-x gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {first.map((p) => (
               <div key={p.id} data-card-width className="w-40 shrink-0 snap-start sm:w-56">
@@ -71,7 +73,7 @@ function Row({
             ))}
           </div>
           {rest.length > 0 && (
-            <div className="full-bleed flex snap-x gap-3 overflow-x-auto bleed-gutter-indent pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="carousel-track carousel-track-indent flex snap-x gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {rest.map((p) => (
                 <div key={p.id} className="w-40 shrink-0 snap-start sm:w-56">
                   <PromoCardReact promo={p} />
@@ -81,7 +83,9 @@ function Row({
           )}
         </div>
       ) : (
-        <p className="text-sm text-ink-soft">{emptyMessage}</p>
+        <div className="mx-auto max-w-6xl px-4">
+          <p className="text-sm text-ink-soft">{emptyMessage}</p>
+        </div>
       )}
     </section>
   );
@@ -89,11 +93,13 @@ function Row({
 
 function SkeletonRow() {
   return (
-    <section className="mx-auto max-w-6xl px-4 py-5">
-      <div className="mb-3 h-5 w-40 animate-pulse rounded bg-sand-300" />
+    <section className="py-5">
+      <div className="mx-auto max-w-6xl px-4">
+        <div className="mb-3 h-5 w-40 animate-pulse rounded bg-sand-300" />
+      </div>
       <div className="flex flex-col gap-3">
         {[0, 1].map((r) => (
-          <div key={r} className={`full-bleed flex gap-3 overflow-hidden ${r === 1 ? 'bleed-gutter-indent' : 'bleed-gutter'}`}>
+          <div key={r} className={`carousel-track flex gap-3 overflow-hidden ${r === 1 ? 'carousel-track-indent' : ''}`}>
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="h-56 w-40 shrink-0 animate-pulse rounded-card bg-sand-200 sm:h-72 sm:w-56" />
             ))}
