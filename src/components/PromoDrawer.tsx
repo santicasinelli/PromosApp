@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { PromoCardData } from '../lib/promos';
+import { subscribeFavorites, toggleFavorite } from '../lib/favoriteStore';
+import LoginPromptModal from './LoginPromptModal';
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
@@ -24,6 +26,46 @@ export default function PromoDrawer() {
   const [progress, setProgress] = useState(0);
   const [isDark, setIsDark] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [fav, setFav] = useState(false);
+  const [auth, setAuth] = useState(false);
+  const [loginPromptOpen, setLoginPromptOpen] = useState(false);
+  const [loginRedirect, setLoginRedirect] = useState('/');
+
+  // Estado de favoritas del usuario, para pintar el corazón. Se re-suscribe
+  // cada vez que cambia la promo abierta.
+  useEffect(() => {
+    return subscribeFavorites((s) => {
+      setFav(promo ? s.ids.has(promo.id) : false);
+      setAuth(s.authenticated);
+    });
+  }, [promo?.id]);
+
+  function onHeartClick(e: MouseEvent<HTMLSpanElement>) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!promo) return;
+    if (!auth) {
+      // Sin sesión se incentiva a entrar antes de cortar con un redirect: la
+      // vista (LoginPromptModal) explica por qué hace falta la cuenta.
+      setLoginRedirect(`${window.location.pathname}${window.location.search}`);
+      setLoginPromptOpen(true);
+      return;
+    }
+    void toggleFavorite(promo);
+  }
+
+  function onHeartKey(e: KeyboardEvent<HTMLSpanElement>) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!promo) return;
+      if (!auth) {
+        setLoginPromptOpen(true);
+        return;
+      }
+      void toggleFavorite(promo);
+    }
+  }
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -75,11 +117,13 @@ export default function PromoDrawer() {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setPromo(null);
+      // Con el prompt de login abierto, Escape cierra ese modal (lo maneja
+      // LoginPromptModal), no el drawer de la promo.
+      if (e.key === 'Escape' && !loginPromptOpen) setPromo(null);
     }
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, []);
+  }, [loginPromptOpen]);
 
   function handleScroll() {
     const el = scrollRef.current;
@@ -128,11 +172,38 @@ export default function PromoDrawer() {
           isDark ? 'from-ink/90 via-ink/35' : 'from-white/90 via-white/35'
         }`} />
 
-        {/* Logo de exclusiva: cuadro pegado a la esquina superior izquierda. */}
+        {/* Corazón de favoritas: arriba a la izquierda, en espejo con el botón
+            de cerrar. Guarda/quita la promo; sin sesión abre el prompt de
+            login. */}
+        <span
+          role="button"
+          tabIndex={0}
+          aria-pressed={fav}
+          aria-label={fav ? 'Quitar de favoritas' : 'Agregar a favoritas'}
+          onClick={onHeartClick}
+          onKeyDown={onHeartKey}
+          className={`absolute left-3 top-3 z-20 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white/90 text-red-600 shadow-card backdrop-blur-sm transition-all duration-200 hover:bg-white active:scale-95 ${
+            fav ? 'ring-2 ring-red-600' : 'ring-1 ring-red-600/40'
+          }`}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            className="h-4 w-4 sm:h-5 sm:w-5"
+            fill={fav ? 'currentColor' : 'white'}
+            stroke="currentColor"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+          </svg>
+        </span>
+
+        {/* Logo de exclusiva: cuadro a la derecha del corazón para no pisarse. */}
         {promo.exclusiva && (
           <span
             title="Promo exclusiva"
-            className="pointer-events-none absolute left-2 top-2 z-20 block h-9 w-9 overflow-hidden"
+            className="pointer-events-none absolute left-14 top-3 z-20 block h-9 w-9 overflow-hidden"
           >
             <img src="/logoexclusiva.webp" alt="" className="h-full w-full object-cover" draggable={false} />
           </span>
@@ -144,16 +215,6 @@ export default function PromoDrawer() {
             {offerLabel}
           </span>
         )}
-
-        {/* GOLD: siempre arriba a la derecha para no pisarse con el badge u
-            otro logo. */}
-        <div className="absolute right-2 top-2 z-20 flex items-start gap-2">
-          {promo.is_gold && (
-            <span className="rounded-md bg-brand px-2.5 py-1 text-xs font-bold italic text-white shadow-sm">
-              GOLD
-            </span>
-          )}
-        </div>
 
         {/* Cerrar */}
         <button
@@ -223,6 +284,12 @@ export default function PromoDrawer() {
         </div>
       </aside>
       </div>
+
+      <LoginPromptModal
+        open={loginPromptOpen}
+        onClose={() => setLoginPromptOpen(false)}
+        redirectTo={loginRedirect}
+      />
     </div>
   );
 }

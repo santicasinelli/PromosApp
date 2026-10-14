@@ -1,47 +1,8 @@
-import { useEffect, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import type { PromoCardData } from '../lib/promos';
-import { subscribeFavorites, toggleFavorite } from '../lib/favoriteStore';
-import LoginPromptModal from './LoginPromptModal';
 
-export default function PromoCardReact({ promo, showFavorite = true }: { promo: PromoCardData; showFavorite?: boolean }) {
+export default function PromoCardReact({ promo }: { promo: PromoCardData }) {
   const offerLabel = promo.offer_label?.trim();
   const sellerLogo = promo.seller.logo_url;
-  const [fav, setFav] = useState(false);
-  const [auth, setAuth] = useState(false);
-  const [loginPromptOpen, setLoginPromptOpen] = useState(false);
-  const [loginRedirect, setLoginRedirect] = useState('/');
-
-  useEffect(() => {
-    return subscribeFavorites((s) => {
-      setFav(s.ids.has(promo.id));
-      setAuth(s.authenticated);
-    });
-  }, [promo.id]);
-
-  function onHeartClick(e: MouseEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!auth) {
-      // Sin sesión se incentiva a entrar antes de cortar con un redirect: la
-      // vista (LoginPromptModal) explica por qué hace falta la cuenta.
-      setLoginRedirect(`${window.location.pathname}${window.location.search}`);
-      setLoginPromptOpen(true);
-      return;
-    }
-    void toggleFavorite(promo);
-  }
-
-  function onHeartKey(e: KeyboardEvent<HTMLSpanElement>) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      e.stopPropagation();
-      if (!auth) {
-        setLoginPromptOpen(true);
-        return;
-      }
-      void toggleFavorite(promo);
-    }
-  }
 
   return (
     <div className="relative">
@@ -112,34 +73,6 @@ export default function PromoCardReact({ promo, showFavorite = true }: { promo: 
           </span>
         </div>
       </button>
-
-      {/* Corazón de favoritas: arriba a la derecha de la imagen, hermano del
-          botón (no anida interactivos). Contorno rojo con relleno blanco; al
-          agregar a favoritas el relleno pasa a rojo. Si no hay sesión, lleva
-          al login. */}
-      {showFavorite && (
-        <span
-          role="button"
-          tabIndex={0}
-          aria-pressed={fav}
-          aria-label={fav ? 'Quitar de favoritas' : 'Agregar a favoritas'}
-          onClick={onHeartClick}
-          onKeyDown={onHeartKey}
-          className={`absolute right-1.5 top-1.5 z-20 grid h-6 w-6 cursor-pointer place-items-center rounded-full bg-white/95 text-red-600 shadow-sm transition-all duration-200 hover:scale-110 active:scale-95 sm:right-2 sm:top-2 sm:h-7 sm:w-7 ${
-            fav ? 'ring-2 ring-red-600' : 'ring-1 ring-red-600/40'
-          }`}
-        >
-          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 sm:h-4 sm:w-4" fill={fav ? 'currentColor' : 'white'} stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-          </svg>
-        </span>
-      )}
-
-      <LoginPromptModal
-        open={loginPromptOpen}
-        onClose={() => setLoginPromptOpen(false)}
-        redirectTo={loginRedirect}
-      />
     </div>
   );
 }
