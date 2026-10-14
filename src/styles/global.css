@@ -93,11 +93,4 @@
     padding-inline: max(1rem, calc((100% - 72rem) / 2 + 1rem));
     scroll-padding-inline: max(1rem, calc((100% - 72rem) / 2 + 1rem));
   }
-  /* La segunda fila de cada carrusel va corrida 1rem hacia adentro. */
-  .carousel-track-indent {
-    padding-left: max(2rem, calc((100% - 72rem) / 2 + 2rem));
-    padding-right: max(1rem, calc((100% - 72rem) / 2 + 1rem));
-    scroll-padding-left: max(2rem, calc((100% - 72rem) / 2 + 2rem));
-    scroll-padding-right: max(1rem, calc((100% - 72rem) / 2 + 1rem));
-  }
 }

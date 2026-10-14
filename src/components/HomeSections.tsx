@@ -46,7 +46,7 @@ function Row({
           {rows.map((row, ri) => (
             <div
               key={ri}
-              className={`carousel-track ${ri % 2 === 1 ? 'carousel-track-indent' : ''} flex snap-x gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+              className="carousel-track flex snap-x gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {row.map((p) => (
                 <div key={p.id} className="w-40 shrink-0 snap-start sm:w-56">
@@ -73,7 +73,7 @@ function SkeletonRow() {
       </div>
       <div className="flex flex-col gap-3">
         {[0, 1].map((r) => (
-          <div key={r} className={`carousel-track flex gap-3 overflow-hidden ${r === 1 ? 'carousel-track-indent' : ''}`}>
+          <div key={r} className="carousel-track flex gap-3 overflow-hidden">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="h-56 w-40 shrink-0 animate-pulse rounded-card bg-sand-200 sm:h-72 sm:w-56" />
             ))}
