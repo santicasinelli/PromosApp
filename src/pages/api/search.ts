@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { publicCacheHeaders, NO_CACHE_HEADERS } from '../../lib/cache';
-import { RADIO_CERCA_TUYO_M } from '../../lib/promos';
+import { RADIO_CERCA_TUYO_M, withSellerLogo, type PromoCardData } from '../../lib/promos';
 
 /**
  * Búsqueda de promos (flujo 6). Delega todo el trabajo pesado (joins +
@@ -45,6 +45,11 @@ export const GET: APIRoute = async ({ url, locals }) => {
     return new Response(JSON.stringify({ error: error.message }), { status: 500 });
   }
 
+  // El RPC `buscar_promos` solo devuelve `seller.logo_path`; la URL pública la
+  // resuelve el front con la key del proyecto (ver withSellerLogo). Sin esto la
+  // card de búsqueda/categoría no puede mostrar el logo del comercio.
+  const rows = withSellerLogo(locals.supabase, (data ?? []) as PromoCardData[]);
+
   // Con coordenadas la respuesta deja de ser contenido público: depende de
   // dónde está el usuario. Cachearla en el CDN compartido dejaría la lat/lon
   // precisa en la clave y serviría un resultado por ubicación desde un cache
@@ -52,7 +57,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
   // por texto normal y sí se cachea.
   const headers = hasCoords ? NO_CACHE_HEADERS : publicCacheHeaders(30, 120);
 
-  return new Response(JSON.stringify(data ?? []), {
+  return new Response(JSON.stringify(rows), {
     status: 200,
     headers: { 'Content-Type': 'application/json', ...headers },
   });

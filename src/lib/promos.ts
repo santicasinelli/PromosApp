@@ -120,7 +120,7 @@ export function logoUrl(supabase: SupabaseClient, path: string | null | undefine
 
 /** Le resuelve `seller.logo_url` a las filas que vienen de un RPC, que solo
  * traen el path. Devuelve filas nuevas, no muta las originales. */
-function withSellerLogo<T extends PromoCardData>(supabase: SupabaseClient, rows: T[]): T[] {
+export function withSellerLogo<T extends PromoCardData>(supabase: SupabaseClient, rows: T[]): T[] {
   return rows.map((row) =>
     row.seller?.logo_path && !row.seller.logo_url
       ? { ...row, seller: { ...row.seller, logo_url: logoUrl(supabase, row.seller.logo_path) } }
