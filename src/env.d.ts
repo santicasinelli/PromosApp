@@ -22,6 +22,9 @@ interface ImportMetaEnv {
   readonly MP_ACCESS_TOKEN: string;
   readonly PUBLIC_MP_PUBLIC_KEY: string;
   readonly PUBLIC_SITE_URL: string;
+  readonly ADMIN_USERNAME: string;
+  readonly ADMIN_PASSWORD: string;
+  readonly ADMIN_SECRET: string;
 }
 
 interface ImportMeta {

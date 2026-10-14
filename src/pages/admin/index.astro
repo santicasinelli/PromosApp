@@ -1,0 +1,275 @@
+---
+import '../../styles/global.css';
+import { getSupabaseServiceClient } from '../../lib/supabaseServer';
+import { ADMIN_COOKIE, verifyAdminToken } from '../../lib/adminAuth';
+
+const token = Astro.cookies.get(ADMIN_COOKIE)?.value ?? null;
+const adminUser = token ? verifyAdminToken(token) : null;
+const authed = !!adminUser;
+const loginError = Astro.url.searchParams.get('error') === '1';
+
+// Helpers de fecha (es-AR).
+const fmtFecha = (iso: string) => {
+  const d = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  const dias = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dias[d.getDay()]} ${dd}/${mm}`;
+};
+
+let stats: Record<string, number | null> = {};
+let instagram: any[] = [];
+let queryError: string | null = null;
+
+if (authed) {
+  try {
+    const admin = getSupabaseServiceClient();
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayIso = today.toISOString().slice(0, 10);
+    const nowMs = Date.now();
+
+    const count = async (table: string, filter?: (q: any) => any) => {
+      let q = admin.from(table).select('*', { count: 'exact', head: true });
+      if (filter) q = filter(q);
+      const { count, error } = await q;
+      if (error) throw error;
+      return count ?? 0;
+    };
+
+    const [promosTotal, promosActivas, comerciosTotal, usuariosTotal, vendedoresTotal, favoritosTotal] =
+      await Promise.all([
+        count('promo'),
+        count('promo', (q) => q.in('estado', ['ACTIVE', 'PUBLISHED'])),
+        count('comercio'),
+        count('usuario'),
+        count('usuario', (q) => q.eq('tipo', 'V')),
+        count('favorito'),
+      ]);
+
+    // Comercios con Plan Pro: dueños con suscripción ACTIVE a un plan PRO.
+    const { data: subs } = await admin
+      .from('suscripcion')
+      .select('id_vendedor, fin, plan:plan!inner ( tipo )')
+      .eq('estado', 'ACTIVE')
+      .eq('plan.tipo', 'PRO');
+    const proOwners = new Set(
+      (subs ?? [])
+        .filter((s: any) => !s.fin || new Date(s.fin).getTime() > nowMs)
+        .map((s: any) => s.id_vendedor),
+    );
+    const { data: comercios } = await admin.from('comercio').select('id, id_vendedor');
+    const comerciosPro = (comercios ?? []).filter((c: any) => proOwners.has(c.id_vendedor)).length;
+
+    // Cupos de hoy (Instagram / Inicio).
+    const { data: cupoHoy } = await admin
+      .from('cupo_promocion_dia')
+      .select('destacadas_totales, destacadas_usadas, instagram_totales, instagram_usadas')
+      .eq('fecha', todayIso)
+      .maybeSingle();
+
+    stats = {
+      promosTotal,
+      promosActivas,
+      comerciosTotal,
+      comerciosPro,
+      usuariosTotal,
+      vendedoresTotal,
+      favoritosTotal,
+      cupoInstagramTotales: cupoHoy?.instagram_totales ?? null,
+      cupoInstagramUsadas: cupoHoy?.instagram_usadas ?? null,
+      cupoDestacadasTotales: cupoHoy?.destacadas_totales ?? null,
+      cupoDestacadasUsadas: cupoHoy?.destacadas_usadas ?? null,
+    };
+
+    // Promos a subir a Instagram: publicaciones con publicar_instagram = true
+    // y todavía con días por delante (hoy o futuro).
+    const { data: pubs, error: pubsError } = await admin
+      .from('promo_publicacion')
+      .select(
+        'id, fechas, inicio, fin, destacar, publicar_instagram, estado, promo:promo ( id, nombre, descripcion, comercio:comercio ( id, nombre, logo_path ), promo_imagen ( path, orden ) )',
+      )
+      .eq('publicar_instagram', true)
+      .in('estado', ['ACTIVE', 'CONFIRMED']);
+
+    if (pubsError) throw pubsError;
+
+    instagram = (pubs ?? [])
+      .map((pub: any) => {
+        const promo = pub.promo ?? {};
+        const fechas: string[] = Array.isArray(pub.fechas) ? [...pub.fechas].sort() : [];
+        const upcoming = fechas.filter((d) => d >= todayIso);
+        const images = [...(promo.promo_imagen ?? [])].sort((a: any, b: any) => a.orden - b.orden);
+        const logoPath = promo.comercio?.logo_path ?? null;
+        let logoUrl: string | null = null;
+        if (logoPath) {
+          const { data: u } = admin.storage.from('logos').getPublicUrl(logoPath);
+          logoUrl = u?.publicUrl ?? null;
+        }
+        return {
+          pubId: pub.id,
+          promoId: promo.id ?? null,
+          title: promo.nombre ?? '—',
+          description: promo.descripcion ?? null,
+          businessName: promo.comercio?.nombre ?? '—',
+          logoUrl,
+          imageUrl: images[0]?.path ?? null,
+          fechas,
+          upcoming,
+          inicio: pub.inicio,
+          fin: pub.fin,
+          destacar: !!pub.destacar,
+          estado: pub.estado,
+        };
+      })
+      .filter((r: any) => r.upcoming.length > 0)
+      .sort((a: any, b: any) => (a.upcoming[0] < b.upcoming[0] ? -1 : a.upcoming[0] > b.upcoming[0] ? 1 : 0));
+  } catch (err: any) {
+    queryError = err?.message ?? String(err);
+  }
+}
+
+const statCard = (label: string, value: number | null, accent = false) => {
+  const shown = value == null ? '—' : value.toLocaleString('es-AR');
+  return `
+    <div class="rounded-xl border ${accent ? 'border-brand/30 bg-brand/5' : 'border-sand-200 bg-white'} p-4 shadow-sm">
+      <div class="text-xs uppercase tracking-wide text-ink-soft">${label}</div>
+      <div class="mt-1 font-display text-3xl font-bold ${accent ? 'text-brand' : 'text-ink'}">${shown}</div>
+    </div>`;
+};
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Admin — PromosApp</title>
+  </head>
+  <body class="min-h-dvh bg-sand-50 text-ink">
+    {!authed ? (
+      <main class="grid min-h-dvh place-items-center px-4">
+        <div class="w-full max-w-sm">
+          <div class="mb-6 text-center">
+            <h1 class="font-display text-2xl font-bold">Panel de administración</h1>
+            <p class="mt-1 text-sm text-ink-soft">Ingresá con tus credenciales de admin.</p>
+          </div>
+          <form method="post" action="/api/admin/login" class="card space-y-4 p-6">
+            <label class="block">
+              <span class="mb-1 block text-sm font-medium">Usuario</span>
+              <input
+                name="username"
+                type="text"
+                autocomplete="username"
+                required
+                class="w-full rounded-card border border-sand-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand"
+              />
+            </label>
+            <label class="block">
+              <span class="mb-1 block text-sm font-medium">Contraseña</span>
+              <input
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                required
+                class="w-full rounded-card border border-sand-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand"
+              />
+            </label>
+            {loginError && (
+              <p class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">Usuario o contraseña incorrectos.</p>
+            )}
+            <button type="submit" class="btn-primary w-full">Entrar</button>
+          </form>
+        </div>
+      </main>
+    ) : (
+      <main class="mx-auto max-w-5xl px-4 py-8">
+        <header class="mb-8 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="font-display text-2xl font-bold">Admin — PromosApp</h1>
+            <p class="text-sm text-ink-soft">Sesión: <span class="font-medium text-ink">{adminUser}</span></p>
+          </div>
+          <a href="/api/admin/logout" class="btn-secondary">Cerrar sesión</a>
+        </header>
+
+        {queryError && (
+          <div class="mb-6 rounded-lg bg-red-50 p-4 text-sm text-red-700">Error al leer datos: {queryError}</div>
+        )}
+
+        <section class="mb-8">
+          <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft">Estadísticas</h2>
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            <Fragment set:html={statCard('Promos totales', stats.promosTotal ?? null)} />
+            <Fragment set:html={statCard('Promos activas', stats.promosActivas ?? null)} />
+            <Fragment set:html={statCard('Comercios', stats.comerciosTotal ?? null)} />
+            <Fragment set:html={statCard('Comercios con Pro', stats.comerciosPro ?? null, true)} />
+            <Fragment set:html={statCard('Usuarios', stats.usuariosTotal ?? null)} />
+            <Fragment set:html={statCard('Vendedores', stats.vendedoresTotal ?? null)} />
+            <Fragment set:html={statCard('Favoritos', stats.favoritosTotal ?? null)} />
+            <div class="rounded-xl border border-sand-200 bg-white p-4 shadow-sm">
+              <div class="text-xs uppercase tracking-wide text-ink-soft">Cupos Instagram (hoy)</div>
+              <div class="mt-1 font-display text-3xl font-bold text-ink">
+                {stats.cupoInstagramUsadas == null ? '—' : `${stats.cupoInstagramUsadas}/${stats.cupoInstagramTotales}`}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <div class="mb-3 flex items-center justify-between">
+            <h2 class="text-sm font-semibold uppercase tracking-wide text-ink-soft">Subir a Instagram</h2>
+            <span class="rounded-full bg-brand px-2.5 py-1 text-xs font-bold text-white">{instagram.length}</span>
+          </div>
+
+          {instagram.length === 0 ? (
+            <p class="rounded-lg bg-white p-4 text-sm text-ink-soft">No hay promos pendientes de subir a Instagram.</p>
+          ) : (
+            <div class="flex flex-col gap-3">
+              {instagram.map((r: any) => (
+                <div class="flex gap-4 rounded-xl border border-sand-200 bg-white p-3 shadow-sm">
+                  <div class="h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-sand-200">
+                    {r.imageUrl ? (
+                      <img src={r.imageUrl} alt={r.title} class="h-full w-full object-cover" loading="lazy" />
+                    ) : (
+                      <div class="grid h-full place-items-center text-[10px] text-ink-soft/50">Sin img</div>
+                    )}
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h3 class="truncate font-display text-base font-bold leading-tight">{r.title}</h3>
+                      {r.destacar && (
+                        <span class="rounded-md bg-brand px-1.5 py-0.5 text-[10px] font-bold italic text-white">GOLD</span>
+                      )}
+                    </div>
+                    <div class="mt-0.5 flex items-center gap-1.5 text-sm text-ink-soft">
+                      {r.logoUrl && (
+                        <img src={r.logoUrl} alt="" class="h-4 w-4 rounded object-cover" loading="lazy" />
+                      )}
+                      <span class="truncate">{r.businessName}</span>
+                    </div>
+                    {r.description && <p class="mt-1 line-clamp-2 text-xs text-ink-soft">{r.description}</p>}
+                    <div class="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span class="text-xs font-medium text-ink-soft">Días:</span>
+                      {r.upcoming.map((d: string) => {
+                        const isToday = d === new Date().toISOString().slice(0, 10);
+                        return (
+                          <span
+                            class={`rounded-full px-2 py-0.5 text-xs ${isToday ? 'bg-brand font-bold text-white' : 'bg-sand-100 text-ink-soft'}`}
+                          >
+                            {fmtFecha(d)}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </main>
+    )}
+  </body>
+</html>
