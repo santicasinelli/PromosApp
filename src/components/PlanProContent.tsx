@@ -96,19 +96,13 @@ export default function PlanProContent({ isPro }: Props) {
                 <svg className="mr-1.5 mt-[3px] h-4 w-4 shrink-0 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
-                <span className="text-[13px] leading-snug text-gray-700">10 promociones activas simultáneas</span>
+                <span className="text-[13px] leading-snug text-gray-700"><strong>Promociones destacadas</strong> </span>
               </li>
               <li className="flex items-start">
                 <svg className="mr-1.5 mt-[3px] h-4 w-4 shrink-0 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                 </svg>
-                <span className="text-[13px] leading-snug text-gray-700"><strong>Promociones destacadas</strong> en la home</span>
-              </li>
-              <li className="flex items-start">
-                <svg className="mr-1.5 mt-[3px] h-4 w-4 shrink-0 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                </svg>
-                <span className="text-[13px] leading-snug text-gray-700"><strong>Publicación en Instagram</strong> automática</span>
+                <span className="text-[13px] leading-snug text-gray-700"><strong>Publicación en Instagram</strong> </span>
               </li>
             </ul>
             <button disabled className="w-full rounded-2xl bg-gray-100 px-4 py-2.5 text-sm font-medium text-gray-500">
@@ -132,31 +126,25 @@ export default function PlanProContent({ isPro }: Props) {
                   <svg className="gradiente-pro-trazo mr-1.5 mt-[3px] h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
-                  <span className="text-[13px] leading-snug text-gray-700">Promociones sin costo</span>
+                  <span className="text-[13px] leading-snug text-gray-700"> <strong>Promociones sin costo</strong></span>
                 </li>
                 <li className="flex items-start">
                   <svg className="gradiente-pro-trazo mr-1.5 mt-[3px] h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
-                  <span className="text-[13px] leading-snug text-gray-700"><strong>10 promociones</strong> activas simultáneas</span>
+                  <span className="text-[13px] leading-snug text-gray-700"><strong className="gradiente-pro-texto font-black">80%</strong> <strong>de descuento</strong> en promos destacadas</span>
+                </li>
+                <li className="flex items-start">
+                  <svg className="gradiente-pro-trazo mr-1.5 mt-[3px] h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                  </svg>
+                  <span className="text-[13px] leading-snug text-gray-700"><strong className="gradiente-pro-texto font-black">80%</strong> <strong> de descuento</strong> en publicar en Instagram</span>
                 </li>
                 <li className="flex items-start">
                   <svg className="gradiente-pro-trazo mr-1.5 mt-[3px] h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                   <span className="text-[13px] leading-snug text-gray-700"><strong>Soporte prioritario</strong></span>
-                </li>
-                <li className="flex items-start">
-                  <svg className="gradiente-pro-trazo mr-1.5 mt-[3px] h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  <span className="text-[13px] leading-snug text-gray-700"><strong>Promociones destacadas</strong> en la home</span>
-                </li>
-                <li className="flex items-start">
-                  <svg className="gradiente-pro-trazo mr-1.5 mt-[3px] h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  <span className="text-[13px] leading-snug text-gray-700"><strong>Publicación en Instagram</strong> automática</span>
                 </li>
               </ul>
               <button
