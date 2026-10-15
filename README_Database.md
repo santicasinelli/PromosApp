@@ -825,7 +825,8 @@ Representa el pago procesado por un proveedor.
 | `id` | `uuid` | PK | Identificador |
 | `id_orden` | `uuid` | FK → `orden.id` | Orden |
 | `proveedor` | `text` | NOT NULL | Proveedor |
-| `proveedor_id` | `text` | Nullable | ID externo |
+| `proveedor_id` | `text` | Nullable | ID externo del pago |
+| `proveedor_orden_id` | `text` | Nullable | ID de la orden del proveedor (Mercado Pago: `payment.order.id`) |
 | `valor` | `numeric` | ≥ 0 | Valor |
 | `moneda` | `bpchar` | — | Moneda |
 | `estado` | `pago_estado` | NOT NULL | Estado |

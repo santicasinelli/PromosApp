@@ -59,10 +59,15 @@ export const POST = async ({ request, url }: any) => {
       const { data: items } = await supabase.from('orden_item').select('*').eq('id_orden', orderId);
       const now = new Date();
 
+      // El SDK todavía no tipa `payment.order`: es el "Order ID" que muestra el
+      // panel de Mercado Pago (distinto del id del pago).
+      const paymentOrderId = (payment as { order?: { id?: string | number } }).order?.id;
+
       const pagoRow = {
         id_orden: orderId,
         proveedor: 'MERCADO_PAGO',
         proveedor_id: String(paymentId),
+        proveedor_orden_id: paymentOrderId == null ? null : String(paymentOrderId),
         valor: Number(payment.transaction_amount ?? order.total),
         moneda: 'ARS',
         metodo_pago: payment.payment_method?.id ?? null,
