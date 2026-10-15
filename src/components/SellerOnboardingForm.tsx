@@ -33,6 +33,9 @@ export default function SellerOnboardingForm() {
 
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // Cuando el comercio queda creado, reemplazamos el formulario por la pantalla
+  // de éxito (con el mes de Plan Pro de regalo que otorga la base).
+  const [created, setCreated] = useState<{ nombre: string; proHasta: string | null } | null>(null);
   const cityDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const esOnline = tipoComercio === "online";
@@ -180,11 +183,96 @@ export default function SellerOnboardingForm() {
       });
       if (error) throw error;
 
-      window.location.href = "/seller/dashboard";
+      // El mes de Plan Pro de regalo lo otorga un trigger en la base al crear el
+      // comercio. Lo leemos para mostrar hasta cuándo dura en la pantalla de
+      // éxito (si falla, mostramos el texto genérico de "30 días").
+      let proHasta: string | null = null;
+      const { data: sub } = await supabase
+        .from("suscripcion")
+        .select("fin")
+        .eq("id_vendedor", user.id)
+        .eq("estado", "ACTIVE")
+        .order("inicio", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      proHasta = (sub as { fin: string | null } | null)?.fin ?? null;
+
+      setLoading(false);
+      setCreated({ nombre: businessName.trim(), proHasta });
     } catch (err: any) {
       setErrorMsg(err.message ?? "Algo salió mal.");
       setLoading(false);
     }
+  }
+
+  if (created) {
+    const hasta = created.proHasta
+      ? new Date(created.proHasta).toLocaleDateString("es-AR", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        })
+      : null;
+
+    return (
+      <div className="mx-auto w-full max-w-lg">
+        <div className="overflow-hidden rounded-card border border-sand-300 bg-white shadow-card">
+          <div className="flex flex-col items-center gap-3 bg-gradient-to-b from-brand-light to-white px-6 pb-7 pt-9 text-center">
+            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand text-white shadow-card">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="h-8 w-8"
+                aria-hidden="true"
+              >
+                <path d="M20 6 9 17l-5-5" />
+              </svg>
+            </span>
+            <h1 className="font-display text-2xl font-bold text-ink">
+              ¡Tu comercio quedó registrado!
+            </h1>
+            <p className="max-w-sm text-sm text-ink-soft">
+              <span className="font-semibold text-ink">{created.nombre}</span> ya
+              forma parte de PromosApp. Ahora cargá tu primera promo y empezá a
+              recibir clientes.
+            </p>
+          </div>
+
+          <div className="px-6 py-6">
+            <div className="rounded-card border border-brand/30 bg-brand-light/60 p-4">
+              <div className="flex items-start gap-3">
+                <span className="text-2xl leading-none" aria-hidden="true">
+                  🎁
+                </span>
+                <div>
+                  <p className="font-display text-lg font-bold text-brand-dark">
+                    Tenés 1 mes de Plan Pro gratis
+                  </p>
+                  <p className="mt-1 text-sm text-ink-soft">
+                    {hasta
+                      ? `Se activó automáticamente y vence el ${hasta}.`
+                      : "Se activó automáticamente por 30 días."}{" "}
+                    Publicá promos sin costo, con destacados y difusión en
+                    Instagram a precio Pro.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <a href="/seller/dashboard" className="btn-primary mt-5 w-full">
+              Ir a mi panel
+            </a>
+            <a href="/seller/promo/nuevo" className="btn-secondary mt-2 w-full">
+              Crear mi primera promo
+            </a>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -192,6 +280,9 @@ export default function SellerOnboardingForm() {
       onSubmit={handleSubmit}
       className="mx-auto flex w-full max-w-md flex-col gap-3"
     >
+      <h1 className="mb-6 text-center font-display text-2xl font-bold">
+        Registrá tu comercio
+      </h1>
       {needsProfile && (
         <div className="grid grid-cols-2 gap-3">
           <div>
