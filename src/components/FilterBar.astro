@@ -27,7 +27,7 @@ const otros = ['q', 'categoria'].filter((k) => Astro.url.searchParams.get(k));
 const chipClass = (slug: string) =>
   [
     'flex h-12 shrink-0 items-center rounded-full px-4 text-sm font-medium transition-colors',
-    ['', 'nuevas', 'vencepronto', 'enlocal'].includes(slug) ? 'gap-1.5' : 'gap-2.5',
+    ['', 'hoy', 'nuevas', 'vencepronto', 'enlocal'].includes(slug) ? 'gap-1.5' : 'gap-2.5',
     activos.includes(slug)
       ? 'bg-offer text-ink shadow-sm'
       : 'bg-sand-200 text-ink-soft hover:bg-sand-300',
@@ -57,13 +57,13 @@ const href = (slug: string) => {
     >
       <div class="flex w-max min-w-full items-center justify-center gap-2">
       <a href={href('')} aria-current={activos.length === 0 ? 'page' : undefined} class={chipClass('')}>
-        <img src="/filtros/todas.webp" alt="" width={28} height={28} loading="lazy" class="h-8 w-8 object-contain" />
+        <img src="/filtros/todas.webp" alt="" width={244} height={364} loading="lazy" class="h-7 w-auto shrink-0 object-contain" />
         Todas</a>
       {/* "Hoy" no sale del catálogo `filtros`: no depende de la promo sino del
           día en que se mira (ver promosapp_dias_validos_incluyen). Por eso es un
           chip fijo, con su propio ícono, justo después de "Todas". */}
       <a href={href('hoy')} aria-current={activos.includes('hoy') ? 'page' : undefined} class={chipClass('hoy')}>
-        <img src="/filtros/hoy.webp" alt="" width={28} height={28} loading="lazy" class="h-7 w-7 object-contain" />
+        <img src="/filtros/hoy.webp" alt="" width={296} height={513} loading="lazy" class="h-7 w-auto shrink-0 object-contain" />
         Hoy</a>
       {chips.map((f) => (
         <a href={href(f.slug)} aria-current={activos.includes(f.slug) ? 'page' : undefined} class={chipClass(f.slug)}>

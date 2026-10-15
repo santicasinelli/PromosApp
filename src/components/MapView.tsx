@@ -296,7 +296,9 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         <div className="pointer-events-none absolute inset-x-0 top-3 z-[1000] flex justify-center px-3">
           <div className="pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full bg-white/95 p-1.5 shadow-card backdrop-blur-sm [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button type="button" onClick={() => setSelectedCat(null)} className={chipCls(null)}>
-              <img src="/filtros/todas.webp" alt="" className="h-5 w-5 shrink-0 rounded-full object-cover" loading="lazy" />
+              {/* El ícono ya está recortado a su tinta, así que `object-contain`
+                  (y no `cover`) para no cortarlo: es vertical. */}
+              <img src="/filtros/todas.webp" alt="" className="h-5 w-auto shrink-0 object-contain" loading="lazy" />
               <span>Todas</span>
             </button>
             {categories.map((c) => (
