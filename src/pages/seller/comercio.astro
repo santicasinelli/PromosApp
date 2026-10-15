@@ -7,7 +7,6 @@ import PromoCard from '../../components/PromoCard.astro';
 import { mapEmbeddedPromo, type EmbeddedPromoRow } from '../../lib/promos';
 import { getOnboardingStatus } from '../../lib/sellerOnboarding';
 import OnboardingProgress from '../../components/OnboardingProgress.astro';
-import VerifiedBadge from '../../components/VerifiedBadge.astro';
 
 const { user, supabase } = Astro.locals;
 const seller = await getOwnSeller(supabase, user!.id);
@@ -122,9 +121,6 @@ const activePromos = (promoRows ?? []).map((row) =>
           <div class="relative flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:justify-between">
             <h1 class="px-14 font-display text-3xl font-bold leading-tight text-ink sm:px-0 sm:text-4xl">
               {comercio?.nombre ?? 'Sin nombre'}
-              {seller.is_pro ? (
-                <VerifiedBadge class="ml-1.5 inline-block h-5 w-5 align-[-0.15em] text-moss sm:h-6 sm:w-6" />
-              ) : null}
             </h1>
             <a href="/seller/onboarding" class="btn-secondary touch-manipulation absolute right-0 top-1/2 -translate-y-1/2 rounded-full p-2.5 sm:static sm:translate-y-0 sm:rounded-lg sm:px-3 sm:py-1.5" aria-label="Editar información del comercio">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true">
