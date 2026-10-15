@@ -61,23 +61,9 @@ const href = (slug: string) => {
         Todas</a>
       {/* "Hoy" no sale del catálogo `filtros`: no depende de la promo sino del
           día en que se mira (ver promosapp_dias_validos_incluyen). Por eso es un
-          chip fijo con ícono propio y va justo después de "Todas". */}
+          chip fijo, con su propio ícono, justo después de "Todas". */}
       <a href={href('hoy')} aria-current={activos.includes('hoy') ? 'page' : undefined} class={chipClass('hoy')}>
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="h-7 w-7 shrink-0"
-          aria-hidden="true"
-        >
-          <rect x="3" y="4.5" width="18" height="17" rx="3" />
-          <path d="M8 2.5v4M16 2.5v4M3 10h18" />
-          <circle cx="12" cy="15.5" r="2.2" fill="currentColor" stroke="none" />
-        </svg>
+        <img src="/filtros/hoy.webp" alt="" width={28} height={28} loading="lazy" class="h-7 w-7 object-contain" />
         Hoy</a>
       {chips.map((f) => (
         <a href={href(f.slug)} aria-current={activos.includes(f.slug) ? 'page' : undefined} class={chipClass(f.slug)}>

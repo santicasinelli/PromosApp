@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { formatDiasValidos, type PromoCardData } from '../lib/promos';
+import { estadoDiasSemana, formatDiasValidos, type PromoCardData } from '../lib/promos';
 import { subscribeFavorites, toggleFavorite } from '../lib/favoriteStore';
 import LoginPromptModal from './LoginPromptModal';
 
@@ -139,6 +139,10 @@ export default function PromoDrawer() {
   const offerLabel = promo.offer_label?.trim();
   const description = promo.description?.trim();
 
+  // Modo `semana`: la tira L M M J V S D con los días válidos marcados. En
+  // `fechas` o sin restricción devuelve null y se usa el texto de siempre.
+  const diasSemana = estadoDiasSemana(promo.dias_validos);
+
   const blur = progress * 12;
   const overlay = progress * 0.45;
 
@@ -262,7 +266,29 @@ export default function PromoDrawer() {
             )}
             <p className={`mt-2 text-xs ${isDark ? 'text-white/60' : 'text-ink-soft'}`}>
               <span className="font-semibold">Días válidos:</span>{' '}
-              {formatDiasValidos(promo.dias_validos)}
+              {diasSemana ? (
+                <span className="inline-flex items-center gap-1 align-middle">
+                  {diasSemana.map((d) => (
+                    <span
+                      key={d.value}
+                      title={d.nombre}
+                      className={`inline-block w-3 text-center font-semibold ${
+                        d.valido
+                          ? isDark
+                            ? 'text-red-400'
+                            : 'text-brand'
+                          : isDark
+                            ? 'text-white/30'
+                            : 'text-ink-soft/35'
+                      }`}
+                    >
+                      {d.letra}
+                    </span>
+                  ))}
+                </span>
+              ) : (
+                formatDiasValidos(promo.dias_validos)
+              )}
             </p>
           </div>
 

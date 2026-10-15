@@ -15,9 +15,8 @@ const MODOS: { value: DiasModo; label: string }[] = [
   { value: 'fechas', label: 'Fechas puntuales' },
 ];
 
-// Letreros cortos en el orden ISO, tal como los pidió el brief: L M M J V S D.
-const UNA_LETRA = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-const LARGO = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+// Las letras L M M J V S D y los nombres de los días salen de DIAS_SEMANA
+// (ver src/lib/promos.ts), para no tener dos listas que puedan divergir.
 
 const MES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -138,14 +137,14 @@ export default function DiasValidosPicker({
       {modo === 'semana' && (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap justify-center gap-1.5">
-            {DIAS_SEMANA.map((d, i) => {
+            {DIAS_SEMANA.map((d) => {
               const active = semana.includes(d.value);
               return (
                 <button
                   key={d.value}
                   type="button"
-                  title={LARGO[i]}
-                  aria-label={LARGO[i]}
+                  title={d.nombre}
+                  aria-label={d.nombre}
                   aria-pressed={active}
                   onClick={() => toggleDia(d.value)}
                   className={`grid h-9 w-9 place-items-center rounded-full border text-sm font-semibold transition-colors ${
@@ -154,7 +153,7 @@ export default function DiasValidosPicker({
                       : 'border-sand-300 text-ink-soft hover:border-brand/50'
                   }`}
                 >
-                  {UNA_LETRA[i]}
+                  {d.letra}
                 </button>
               );
             })}
@@ -213,9 +212,9 @@ export default function DiasValidosPicker({
             </div>
 
             <div className="mb-1 grid grid-cols-7 gap-1 text-center text-xs text-ink-soft">
-              {UNA_LETRA.map((l, i) => (
-                <div key={i} className="py-1 font-medium" title={LARGO[i]}>
-                  {l}
+              {DIAS_SEMANA.map((d) => (
+                <div key={d.value} className="py-1 font-medium" title={d.nombre}>
+                  {d.letra}
                 </div>
               ))}
             </div>

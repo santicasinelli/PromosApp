@@ -11,16 +11,17 @@ export type DiasValidos =
   | { modo: 'fechas'; fechas: string[] }
   | null;
 
-/** Días de la semana en orden ISO (1 = lunes … 7 = domingo). `corto` es como se
- * muestra en el editor y en el drawer. */
-export const DIAS_SEMANA: { value: number; corto: string }[] = [
-  { value: 1, corto: 'Lun' },
-  { value: 2, corto: 'Mar' },
-  { value: 3, corto: 'Mié' },
-  { value: 4, corto: 'Jue' },
-  { value: 5, corto: 'Vie' },
-  { value: 6, corto: 'Sáb' },
-  { value: 7, corto: 'Dom' },
+/** Días de la semana en orden ISO (1 = lunes … 7 = domingo). `letra` es como se
+ * muestra en el editor y en el drawer ("L M M J V S D"), `nombre` es el nombre
+ * completo (tooltip / lectores de pantalla) y `corto` el texto de siempre. */
+export const DIAS_SEMANA: { value: number; letra: string; nombre: string; corto: string }[] = [
+  { value: 1, letra: 'L', nombre: 'Lunes', corto: 'Lun' },
+  { value: 2, letra: 'M', nombre: 'Martes', corto: 'Mar' },
+  { value: 3, letra: 'M', nombre: 'Miércoles', corto: 'Mié' },
+  { value: 4, letra: 'J', nombre: 'Jueves', corto: 'Jue' },
+  { value: 5, letra: 'V', nombre: 'Viernes', corto: 'Vie' },
+  { value: 6, letra: 'S', nombre: 'Sábado', corto: 'Sáb' },
+  { value: 7, letra: 'D', nombre: 'Domingo', corto: 'Dom' },
 ];
 
 /** Texto corto de "Días válidos" para el drawer. `null`/vacío = todos los días. */
@@ -43,6 +44,20 @@ export function formatDiasValidos(dv: DiasValidos | undefined | null): string {
       return `${Number(d)}/${Number(m)}`;
     })
     .join(', ');
+}
+
+/**
+ * Estado de cada día de la semana para la tira `L M M J V S D` del drawer.
+ * Devuelve los 7 días con `valido` según la promo, o `null` si la promo no
+ * está en modo `semana` (fechas puntuales o todos los días): ahí la tira no
+ * aplica y se sigue mostrando el texto de `formatDiasValidos`.
+ */
+export function estadoDiasSemana(
+  dv: DiasValidos | undefined | null,
+): { value: number; letra: string; nombre: string; valido: boolean }[] | null {
+  if (!dv || dv.modo !== 'semana') return null;
+  const dias = new Set(dv.dias);
+  return DIAS_SEMANA.map((d) => ({ ...d, valido: dias.has(d.value) }));
 }
 
 /**
