@@ -1,5 +1,71 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+/**
+ * Días en que vale una promo (opcional).
+ *   * `semana`: se repite cada semana; `dias` trae días ISO (1 = lunes … 7 = domingo).
+ *   * `fechas`: fechas puntuales ('YYYY-MM-DD').
+ * `null` (o ausente) significa que la promo vale todos los días.
+ */
+export type DiasValidos =
+  | { modo: 'semana'; dias: number[] }
+  | { modo: 'fechas'; fechas: string[] }
+  | null;
+
+/** Días de la semana en orden ISO (1 = lunes … 7 = domingo). `corto` es como se
+ * muestra en el editor y en el drawer. */
+export const DIAS_SEMANA: { value: number; corto: string }[] = [
+  { value: 1, corto: 'Lun' },
+  { value: 2, corto: 'Mar' },
+  { value: 3, corto: 'Mié' },
+  { value: 4, corto: 'Jue' },
+  { value: 5, corto: 'Vie' },
+  { value: 6, corto: 'Sáb' },
+  { value: 7, corto: 'Dom' },
+];
+
+/** Texto corto de "Días válidos" para el drawer. `null`/vacío = todos los días. */
+export function formatDiasValidos(dv: DiasValidos | undefined | null): string {
+  if (!dv) return 'Todos los días';
+
+  if (dv.modo === 'semana') {
+    const dias = [...new Set(dv.dias)].filter((d) => d >= 1 && d <= 7).sort((a, b) => a - b);
+    if (dias.length === 0 || dias.length === 7) return 'Todos los días';
+    if (dias.join(',') === '1,2,3,4,5') return 'Lunes a viernes';
+    if (dias.join(',') === '6,7') return 'Sábado y domingo';
+    return DIAS_SEMANA.filter((d) => dias.includes(d.value)).map((d) => d.corto).join(', ');
+  }
+
+  const fechas = [...new Set(dv.fechas)].sort();
+  if (fechas.length === 0) return 'Todos los días';
+  return fechas
+    .map((f) => {
+      const [, m, d] = f.split('-');
+      return `${Number(d)}/${Number(m)}`;
+    })
+    .join(', ');
+}
+
+/**
+ * Arma un `DiasValidos` a partir de las tres columnas de `promo`
+ * (`dias_modo`, `dias_semana`, `dias_fechas`). Devuelve `null` (todos los
+ * días) cuando falta la forma o el modo no es válido, en vez de dejar la promo
+ * con un estado incoherente.
+ */
+export function diasValidosDesdeColumnas(
+  modo: unknown,
+  semana: unknown,
+  fechas: unknown,
+): DiasValidos {
+  if (modo === 'semana' && Array.isArray(semana) && semana.length > 0) {
+    const dias = (semana as (number | string)[]).map(Number).filter((d) => d >= 1 && d <= 7);
+    return dias.length ? { modo: 'semana', dias } : null;
+  }
+  if (modo === 'fechas' && Array.isArray(fechas) && fechas.length > 0) {
+    return { modo: 'fechas', fechas: (fechas as string[]).map(String) };
+  }
+  return null;
+}
+
 export interface PromoCardData {
   id: string;
   title: string;
@@ -11,6 +77,8 @@ export interface PromoCardData {
    * sobre la foto. Viene de `promo.exclusiva` (no de la sección de la Home:
    * la misma promo se muestra también en "todas", en la búsqueda, etc.). */
   exclusiva?: boolean;
+  /** Días en que vale la promo. Ausente/null = todos los días. */
+  dias_validos?: DiasValidos;
   offer_label?: string | null;
   description?: string | null;
   seller: {
@@ -161,6 +229,9 @@ export interface EmbeddedPromoRow {
   };
   promo_imagen?: { path: string; orden: number }[] | null;
   promo_publicacion?: { destacar: boolean; publicar_instagram: boolean }[] | null;
+  dias_modo?: string | null;
+  dias_semana?: number[] | null;
+  dias_fechas?: string[] | null;
 }
 
 export function mapEmbeddedPromo(row: EmbeddedPromoRow, supabase: SupabaseClient): PromoCardData {
@@ -176,6 +247,7 @@ export function mapEmbeddedPromo(row: EmbeddedPromoRow, supabase: SupabaseClient
     promo_price: row.precio,
     is_gold: !!(publicacion?.destacar && publicacion?.publicar_instagram),
     exclusiva: !!row.exclusiva,
+    dias_validos: diasValidosDesdeColumnas(row.dias_modo, row.dias_semana, row.dias_fechas),
     offer_label: offerLabel,
     description: row.descripcion?.trim() || null,
     seller: {

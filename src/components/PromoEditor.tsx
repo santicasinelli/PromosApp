@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import PromoCardReact from './PromoCardReact';
 import ImageCropper from './ImageCropper';
 import { getSupabaseBrowserClient } from '../lib/supabaseBrowser';
-import { CANALES, MEDIOS_PAGO, normalizarCanal } from '../lib/promos';
+import { CANALES, MEDIOS_PAGO, normalizarCanal, diasValidosDesdeColumnas } from '../lib/promos';
 import type { PromoCanal, FiltroManual } from '../lib/promos';
+import DiasValidosPicker, { type DiasModo, type DiasState } from './DiasValidosPicker';
 
 // La portada de la tarjeta y el fondo del drawer son verticales (3:4).
 const PROMO_IMAGE_ASPECT = 3 / 4;
@@ -32,6 +33,12 @@ interface PromoForm {
   exclusiva: boolean;
   canal: PromoCanal;
   filtros_manuales: FiltroManual[];
+  /** Días en que la promo se puede usar. `todos` = sin restricción (default). */
+  dias_modo: DiasModo;
+  /** Solo cuando `dias_modo === 'semana'`: días ISO (1 = lunes … 7 = domingo). */
+  dias_semana: number[];
+  /** Solo cuando `dias_modo === 'fechas'`: fechas 'YYYY-MM-DD'. */
+  dias_fechas: string[];
 }
 
 const EMPTY_FORM: PromoForm = {
@@ -46,6 +53,9 @@ const EMPTY_FORM: PromoForm = {
   exclusiva: false,
   canal: 'enlocal',
   filtros_manuales: [],
+  dias_modo: 'todos',
+  dias_semana: [],
+  dias_fechas: [],
 };
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -79,7 +89,7 @@ export default function PromoEditor({
   const [stepsHeight, setStepsHeight] = useState<number | null>(null);
 
   const [step, setStep] = useState(0);
-  const STEP_COUNT = 7;
+  const STEP_COUNT = 8;
   // El dominio del canal depende del comercio: si es online, la promo solo
   // puede ser 'online' (no hay local donde retirarla). Lo decide la base con
   // un trigger, pero el formulario ofrece una sola opción para no dejar que
@@ -126,7 +136,7 @@ export default function PromoEditor({
 
   function nextStep() {
     if (step === 0 && !form.nombre.trim()) return;
-    if (step === 3 && !form.id_categoria) return;
+    if (step === 4 && !form.id_categoria) return;
     if (step < STEP_COUNT - 1) setStep(step + 1);
   }
 
@@ -158,6 +168,11 @@ export default function PromoEditor({
         if (data.promo) {
           setPublished(data.promo.estado === 'PUBLISHED' || data.promo.estado === 'ACTIVE');
           setComercioOnline(!!data.promo.comercio_online);
+          const dv = diasValidosDesdeColumnas(
+            data.promo.dias_modo,
+            data.promo.dias_semana,
+            data.promo.dias_fechas,
+          );
           setForm({
             nombre: data.promo.nombre ?? '',
             descripcion: data.promo.descripcion ?? '',
@@ -170,6 +185,9 @@ export default function PromoEditor({
             exclusiva: !!data.promo.exclusiva,
             canal: normalizarCanal(data.promo.canal),
             filtros_manuales: data.promo.filtros_manuales ?? [],
+            dias_modo: dv?.modo ?? 'todos',
+            dias_semana: dv?.modo === 'semana' ? dv.dias : [],
+            dias_fechas: dv?.modo === 'fechas' ? dv.fechas : [],
           });
         }
       } else {
@@ -226,6 +244,11 @@ export default function PromoEditor({
             // haría fallar el update entero con el check_violation del trigger.
             canal: comercioOnline ? 'online' : form.canal,
             filtros_manuales: form.filtros_manuales,
+            // Se mandan juntos para que el servidor siempre reciba un estado
+            // coherente (modo + su lista), y `null` cuando es "todos los días".
+            dias_modo: form.dias_modo === 'todos' ? null : form.dias_modo,
+            dias_semana: form.dias_modo === 'semana' ? form.dias_semana : null,
+            dias_fechas: form.dias_modo === 'fechas' ? form.dias_fechas : null,
           }),
         });
         if (!res.ok) throw new Error();
@@ -445,14 +468,39 @@ export default function PromoEditor({
               )}
             </section>
 
-            {/* PASO 4: Categoría */}
+            {/* PASO 4: Días de la promo (opcional; default = todos los días) */}
             <section ref={setSectionRef(3)} className={stepCls(3)}>
+              <span className="mb-1 block text-center text-lg font-semibold text-ink">
+                Días de la promo
+              </span>
+              <p className="mb-1 text-center text-xs text-ink-soft">
+                Elegí en qué días se puede usar. Si no, vale todos los días.
+              </p>
+              <div ref={setFieldRef(3)}>
+                <DiasValidosPicker
+                  modo={form.dias_modo}
+                  semana={form.dias_semana}
+                  fechas={form.dias_fechas}
+                  onChange={(next: DiasState) =>
+                    setForm((f) => ({
+                      ...f,
+                      dias_modo: next.modo,
+                      dias_semana: next.semana,
+                      dias_fechas: next.fechas,
+                    }))
+                  }
+                />
+              </div>
+            </section>
+
+            {/* PASO 5: Categoría */}
+            <section ref={setSectionRef(4)} className={stepCls(4)}>
               <label htmlFor="category" className="mb-1 block text-center text-lg font-semibold text-ink">
                 Categoría
               </label>
               <select
                 id="category"
-                ref={setFieldRef(3)}
+                ref={setFieldRef(4)}
                 value={form.id_categoria ?? ''}
                 onChange={(e) => update('id_categoria', e.target.value || null)}
                 className="input-field"
@@ -471,14 +519,14 @@ export default function PromoEditor({
               )}
             </section>
 
-            {/* PASO 5: Precio */}
-            <section ref={setSectionRef(4)} className={stepCls(4)}>
+            {/* PASO 6: Precio */}
+            <section ref={setSectionRef(5)} className={stepCls(5)}>
               <label htmlFor="precio" className="mb-1 block text-center text-lg font-semibold text-ink">
                 Precio
               </label>
               <input
                 id="precio"
-                ref={setFieldRef(4)}
+                ref={setFieldRef(5)}
                 type="number"
                 min={0}
                 value={form.precio}
@@ -503,14 +551,14 @@ export default function PromoEditor({
               <p className="text-xs text-ink-soft">Se muestra tachado arriba del precio actual.</p>
             </section>
 
-            {/* PASO 6: Tipo de oferta */}
-            <section ref={setSectionRef(5)} className={stepCls(5)}>
+            {/* PASO 7: Tipo de oferta */}
+            <section ref={setSectionRef(6)} className={stepCls(6)}>
               <label htmlFor="oferta" className="mb-1 block text-center text-lg font-semibold text-ink">
                 Tipo de oferta
               </label>
               <select
                 id="oferta"
-                ref={setFieldRef(5)}
+                ref={setFieldRef(6)}
                 value={form.oferta_personalizada.trim() ? '' : form.id_oferta ?? ''}
                 disabled={!!form.oferta_personalizada.trim()}
                 onChange={(e) => update('id_oferta', e.target.value || null)}
@@ -531,8 +579,8 @@ export default function PromoEditor({
               />
             </section>
 
-            {/* PASO 7: Visibilidad y filtros */}
-            <section ref={setSectionRef(6)} className={stepCls(6)}>
+            {/* PASO 8: Visibilidad y filtros */}
+            <section ref={setSectionRef(7)} className={stepCls(7)}>
               <h2 className="mb-1 text-center text-lg font-semibold text-ink">
                 ¿Dónde y cómo se puede usar?
               </h2>

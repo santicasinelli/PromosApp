@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import type { PromoCardData } from '../lib/promos';
+import { formatDiasValidos, type PromoCardData } from '../lib/promos';
 import { subscribeFavorites, toggleFavorite } from '../lib/favoriteStore';
 import LoginPromptModal from './LoginPromptModal';
 
@@ -260,6 +260,10 @@ export default function PromoDrawer() {
             {description && (
               <p className={`mt-2 whitespace-pre-line text-sm leading-relaxed ${isDark ? 'text-white/75' : 'text-ink-soft'}`}>{description}</p>
             )}
+            <p className={`mt-2 text-xs ${isDark ? 'text-white/60' : 'text-ink-soft'}`}>
+              <span className="font-semibold">Días válidos:</span>{' '}
+              {formatDiasValidos(promo.dias_validos)}
+            </p>
           </div>
 
           <div className="flex flex-col gap-0.5">

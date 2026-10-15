@@ -73,6 +73,7 @@ const { data: promoRows } = await supabase
   .from('promo')
   .select(`
     id, nombre, descripcion, precio, precio_anterior, exclusiva, oferta_personalizada,
+    dias_modo, dias_semana, dias_fechas,
     oferta:oferta ( nombre ),
     comercio:comercio ( id, nombre, online, logo_path, direccion:direccion ( ciudad:ciudad ( nombre ) ) ),
     promo_imagen ( path, orden ),

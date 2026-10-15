@@ -20,6 +20,7 @@ const json = (body: unknown, status = 200) =>
 const SELLER_PROMO_FIELDS = `
   id, nombre, descripcion, precio, precio_anterior, estado,
   id_categoria, id_oferta, oferta_personalizada, exclusiva, canal,
+  dias_modo, dias_semana, dias_fechas,
   comercio(online),
   promo_imagen ( path, orden ),
   promo_filtro(filtros(slug))
@@ -37,7 +38,46 @@ const EDITABLE_FIELDS = [
   'oferta_personalizada',
   'exclusiva',
   'canal',
+  'dias_modo',
+  'dias_semana',
+  'dias_fechas',
 ] as const;
+
+/**
+ * Los tres campos de días válidos viajan juntos desde el editor y se guardan
+ * como un solo estado coherente: el modo elegido + su lista, o todos null
+ * para "todos los días". Normalizar acá evita que un request parcial (un modo
+ * sin días, o días con modo null) reviente con el check de la base.
+ */
+function normalizarDiasValidos(body: any): {
+  dias_modo: string | null;
+  dias_semana: number[] | null;
+  dias_fechas: string[] | null;
+} {
+  const modo = body.dias_modo === 'semana' || body.dias_modo === 'fechas' ? body.dias_modo : null;
+
+  if (modo === 'semana') {
+    const bruto: unknown[] = Array.isArray(body.dias_semana) ? body.dias_semana : [];
+    const dias = [...new Set<number>(bruto.map((n) => Number(n)))]
+      .filter((d) => Number.isInteger(d) && d >= 1 && d <= 7)
+      .sort((a, b) => a - b);
+    return dias.length
+      ? { dias_modo: 'semana', dias_semana: dias, dias_fechas: null }
+      : { dias_modo: null, dias_semana: null, dias_fechas: null };
+  }
+
+  if (modo === 'fechas') {
+    const bruto: unknown[] = Array.isArray(body.dias_fechas) ? body.dias_fechas : [];
+    const fechas = [...new Set<string>(bruto.map((f) => String(f)))]
+      .filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f))
+      .sort();
+    return fechas.length
+      ? { dias_modo: 'fechas', dias_semana: null, dias_fechas: fechas }
+      : { dias_modo: null, dias_semana: null, dias_fechas: null };
+  }
+
+  return { dias_modo: null, dias_semana: null, dias_fechas: null };
+}
 
 function withImageUrl(row: any) {
   const images = [...(row.promo_imagen ?? [])].sort((a: any, b: any) => a.orden - b.orden);
@@ -118,6 +158,11 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
   // 'enlocal' en vez de reventar la request con un 500 de Postgres.
   if ('canal' in updates) updates.canal = normalizarCanal(updates.canal);
   if ('exclusiva' in updates) updates.exclusiva = !!updates.exclusiva;
+  // Los días válidos se normalizan siempre juntos: un modo vacío vuelve a
+  // "todos los días" en vez de guardar una fila que viola el check.
+  if ('dias_modo' in body || 'dias_semana' in body || 'dias_fechas' in body) {
+    Object.assign(updates, normalizarDiasValidos(body));
+  }
   updates.updated_at = new Date().toISOString();
 
   // RLS (policy de "solo el dueño edita") ya garantiza que solo el vendedor
