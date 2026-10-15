@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { NO_CACHE_HEADERS } from '../../../lib/cache';
 import { getSellerComercioIds } from '../../../lib/sellerAuth';
-import { findOcupacionComercio } from '../../../lib/cupos';
+import { CUPO_DIARIO_DEFAULT, CUPO_INSTAGRAM_SIN_TOPE, findOcupacionComercio } from '../../../lib/cupos';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -17,10 +17,13 @@ function addDays(iso: string, n: number): string {
 }
 
 /**
- * Disponibilidad de los cupos diarios de "Destacar en Inicio" e "Instagram"
- * para las fechas pedidas, más los días que el propio comercio ya tiene tomados
- * (1 destacada / 1 Instagram por día). La UI lo usa para agrisar los días sin
- * lugar.
+ * Disponibilidad del cupo diario de "Destacar en Inicio" para las fechas
+ * pedidas, más los días que el propio comercio ya tiene tomados (1 destacada /
+ * 1 Instagram por día). La UI lo usa para agrisar los días sin lugar.
+ *
+ * Instagram no tiene tope diario global (migración 20261015400000), así que se
+ * informa `CUPO_INSTAGRAM_SIN_TOPE`: esos días solo se agrisan por el tope por
+ * comercio.
  *
  * La reserva real vive en `reservar_cupos_publicacion` (service_role) y se
  * valida al publicar; acá solo se consulta la tabla `cupo_promocion_dia` vía
@@ -58,7 +61,12 @@ export const GET: APIRoute = async ({ locals, url }) => {
     { destacadas: number; instagram: number; destacar_promos: string[]; instagram_promos: string[] }
   > = {};
   for (const f of pedidas) {
-    cupos[f] = { destacadas: 10, instagram: 10, destacar_promos: [], instagram_promos: [] };
+    cupos[f] = {
+      destacadas: CUPO_DIARIO_DEFAULT,
+      instagram: CUPO_INSTAGRAM_SIN_TOPE,
+      destacar_promos: [],
+      instagram_promos: [],
+    };
   }
 
   const queridas = new Set(pedidas);
@@ -66,7 +74,6 @@ export const GET: APIRoute = async ({ locals, url }) => {
     const key = String(row.fecha);
     if (!queridas.has(key)) continue;
     cupos[key].destacadas = Number(row.destacadas_disponibles ?? 0);
-    cupos[key].instagram = Number(row.instagram_disponibles ?? 0);
   }
 
   // Días que el propio comercio ya tiene tomados: la UI los grisa por la regla

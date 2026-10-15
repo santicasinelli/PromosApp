@@ -117,18 +117,15 @@ export const POST = async ({ request, url }: any) => {
         return new Response('ok', { status: 200 });
       }
 
-      // Última puerta del cupo diario de los adicionales (Destacar / Instagram).
-      // El trigger de `promo_publicacion` también lo exige; acá se evita dejar la
-      // orden PAID sin publicar si el cupo se llenó entre el checkout y el pago.
+      // Última puerta del cupo diario de "Destacar en Inicio" (Instagram no
+      // tiene tope diario). El trigger de `promo_publicacion` también lo exige;
+      // acá se evita dejar la orden PAID sin publicar si el cupo se llenó entre
+      // el checkout y el pago.
       const cupoSolicitudes: CupoSolicitud[] = [];
       for (const promoItems of byPromo.values()) {
         const homeItem = promoItems.find((i: any) => i.descripcion === 'highlight_home');
-        const igItem = promoItems.find((i: any) => i.descripcion === 'highlight_instagram');
         if (homeItem?.fechas?.length) {
-          cupoSolicitudes.push({ fechas: homeItem.fechas, destacar: true, publicar_instagram: false });
-        }
-        if (igItem?.fechas?.length) {
-          cupoSolicitudes.push({ fechas: igItem.fechas, destacar: false, publicar_instagram: true });
+          cupoSolicitudes.push({ fechas: homeItem.fechas });
         }
       }
       const cupoConflict = await findCupoConflict(supabase, cupoSolicitudes);

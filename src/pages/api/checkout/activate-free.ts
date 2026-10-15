@@ -86,14 +86,12 @@ export const POST = async ({ request, locals }: any) => {
   const service = getSupabaseServiceClient();
   const pricedByPromo = new Map(pricing.items.map((i) => [i.promo_id, i]));
 
-  // Cupo diario de los adicionales: se valida antes de publicar. El trigger de
-  // la base también lo exige, así que un día lleno no llega a insertarse.
+  // Cupo diario de "Destacar en Inicio" (Instagram no tiene tope diario): se
+  // valida antes de publicar. El trigger de la base también lo exige, así que un
+  // día lleno no llega a insertarse.
   const cupoConflict = await findCupoConflict(
     service,
-    pricing.items.flatMap((i) => [
-      { fechas: i.highlight_home_dates, destacar: true, publicar_instagram: false },
-      { fechas: i.highlight_instagram_dates, destacar: false, publicar_instagram: true },
-    ]),
+    pricing.items.map((i) => ({ fechas: i.highlight_home_dates })),
   );
   if (cupoConflict) return json({ error: cupoLimitMessage(cupoConflict) }, 400);
 

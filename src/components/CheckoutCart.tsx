@@ -181,9 +181,10 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
     setCart((prev) => ({ ...prev, [id]: { ...prev[id], duration } }));
   }
 
-  // Un día está bloqueado para un adicional si no hay cupo global o si el propio
-  // comercio ya lo tiene tomado en otra promo: publicada (lo informa el servidor)
-  // o elegida en otro item del carrito.
+  // Un día está bloqueado para un adicional si no hay cupo global (solo Destacar
+  // en Inicio tiene tope diario; Instagram llega con `CUPO_INSTAGRAM_SIN_TOPE`) o
+  // si el propio comercio ya lo tiene tomado en otra promo: publicada (lo informa
+  // el servidor) o elegida en otro item del carrito.
   function bloqueadoPorComercio(promoId: string, fecha: string, tipo: 'destacar' | 'instagram'): boolean {
     const ocupantes =
       (tipo === 'destacar' ? cupos[fecha]?.destacar_promos : cupos[fecha]?.instagram_promos) ?? [];
@@ -416,7 +417,8 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                     </label>
                   </div>
                   <p className="mt-2 text-xs text-ink-soft">
-                    Cupo diario limitado: hasta 10 promos para Destacar en Inicio y 10 para Instagram.
+                    Cupo diario limitado: hasta 10 promos para Destacar en Inicio. Instagram no tiene tope
+                    diario (una promo por comercio y día).
                   </p>
                   {item.highlight_home && priced && priced.available_dates.length > 0 && (
                     <div className="mt-2 rounded-card border border-sand-300 p-2">
@@ -476,7 +478,9 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                                 type="button"
                                 onClick={() => {
                                   if (sinCupo && !selected) {
-                                    setCupoWarning(`No queda cupo para Publicar en Instagram el ${label}. Elegí otro día.`);
+                                    setCupoWarning(
+                                      `Ya tenés una promo publicando en Instagram el ${label}. Solo se permite una por comercio y día.`,
+                                    );
                                     return;
                                   }
                                   setCupoWarning(null);

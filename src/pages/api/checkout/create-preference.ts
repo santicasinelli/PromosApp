@@ -194,15 +194,13 @@ export const POST = async ({ request, locals }: any) => {
     const [catalog, adicionales] = await Promise.all([loadPriceCatalog(), loadAdditionalIds()]);
     const pricing = priceCart(items, catalog, seller.is_pro);
 
-    // Cupo diario de los adicionales: se valida antes de cobrar (igual que el
-    // límite de promos activas). El trigger de la base es la última palabra por
-    // si otra compra se adelanta entre este chequeo y el pago.
+    // Cupo diario de "Destacar en Inicio" (Instagram no tiene tope diario): se
+    // valida antes de cobrar (igual que el límite de promos activas). El trigger
+    // de la base es la última palabra por si otra compra se adelanta entre este
+    // chequeo y el pago.
     const cupoConflict = await findCupoConflict(
       locals.supabase,
-      pricing.items.flatMap((i) => [
-        { fechas: i.highlight_home_dates, destacar: true, publicar_instagram: false },
-        { fechas: i.highlight_instagram_dates, destacar: false, publicar_instagram: true },
-      ]),
+      pricing.items.map((i) => ({ fechas: i.highlight_home_dates })),
     );
     if (cupoConflict) return json({ error: cupoLimitMessage(cupoConflict) }, 400);
 
