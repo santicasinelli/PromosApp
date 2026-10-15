@@ -357,6 +357,8 @@ export default function PromoEditor({
     exclusiva: form.exclusiva,
     offer_label: offerLabel || null,
     description: form.descripcion.trim() || null,
+    // Se recalcula en vivo mientras el vendedor elige los días en el paso 4.
+    dias_validos: diasValidosDesdeColumnas(form.dias_modo, form.dias_semana, form.dias_fechas),
     seller: { id: 'preview', business_name: businessName, city: '', logo_url: logoUrl ?? null },
   };
 
