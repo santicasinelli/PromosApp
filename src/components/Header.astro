@@ -20,13 +20,18 @@ const { showSearch = false } = Astro.props;
       <button
         id="city-button"
         type="button"
-        class="flex shrink-0 items-center justify-center gap-1.5 rounded-card bg-brand-dark/40 px-2.5 py-2 text-sm font-medium hover:bg-brand-dark/70"
+        class="flex shrink-0 items-center justify-center gap-1.5 rounded-card border border-white/40 px-2.5 py-2 text-sm font-medium hover:border-white/70"
         aria-haspopup="dialog"
       >
         {/* Ícono propio (pin 3D) recortado a su tinta: el webp es vertical, así
             que `h-* w-auto` + `object-contain` para que no se deforme. */}
         <img src="/ubic.webp" alt="" width="270" height="512" class="h-6 w-auto shrink-0 object-contain" />
-        <span id="city-button-label" class="max-w-[9.5rem] truncate text-left">Elegí tu ciudad</span>
+        {/* La etiqueta va un toque más abajo que el centro: el pin 3D es más
+            alto que el texto y centrado se veía montado sobre la línea. */}
+        <span
+          id="city-button-label"
+          class="max-w-[9.5rem] translate-y-0.5 truncate text-left"
+        >Elegí tu ciudad</span>
       </button>
 
       {showSearch && (
