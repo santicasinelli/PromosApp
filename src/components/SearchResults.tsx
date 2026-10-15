@@ -33,9 +33,13 @@ export default function SearchResults() {
       .then((r) => r.json())
       .then((data: { filtros?: { slug: string; nombre: string }[] }) => {
         const active = new URL(window.location.href).searchParams.getAll('filtro');
-        const names = (data.filtros ?? [])
-          .filter((f) => active.includes(f.slug))
-          .map((f) => f.nombre);
+        // "hoy" no vive en el catálogo (depende del día, no de la promo), así
+        // que su nombre se resuelve acá para que el título lo muestre.
+        const ESPECIALES: Record<string, string> = { hoy: 'Hoy' };
+        const porSlug = new Map((data.filtros ?? []).map((f) => [f.slug, f.nombre]));
+        const names = active
+          .map((slug) => porSlug.get(slug) ?? ESPECIALES[slug])
+          .filter((n): n is string => Boolean(n));
         setFiltrosNombres(names);
       })
       .catch(() => {});
