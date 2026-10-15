@@ -14,6 +14,10 @@ interface Props {
   hideFooter?: boolean;
   showHeader?: boolean;
   showSearch?: boolean;
+  /** Evita que buscadores indexen la página (ej. el panel /admin). */
+  noindex?: boolean;
+  /** Desactiva el modal obligatorio de ciudad (ej. en /admin, que no depende de ubicación). */
+  showCityGate?: boolean;
 }
 
 const {
@@ -22,6 +26,8 @@ const {
   hideFooter = false,
   showHeader = true,
   showSearch = false,
+  noindex = false,
+  showCityGate = true,
 } = Astro.props;
 
 const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
@@ -32,6 +38,7 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
     <title>{title}</title>
     <ViewTransitions />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -43,7 +50,7 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
       <Preloader client:load />
     </div>
     {!hideFooter && <Footer />}
-    <CityGate client:load initialCity={initialCity} />
+    {showCityGate && <CityGate client:load initialCity={initialCity} />}
     <PromoDrawer client:load />
 
     <script>

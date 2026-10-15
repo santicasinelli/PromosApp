@@ -1,5 +1,5 @@
 ---
-import '../../styles/global.css';
+import Layout from '../../layouts/Layout.astro';
 import { getSupabaseServiceClient } from '../../lib/supabaseServer';
 import { ADMIN_COOKIE, verifyAdminToken } from '../../lib/adminAuth';
 
@@ -8,7 +8,13 @@ const adminUser = token ? verifyAdminToken(token) : null;
 const authed = !!adminUser;
 const loginError = Astro.url.searchParams.get('error') === '1';
 
-// Helpers de fecha (es-AR).
+// Fecha de hoy en horario de Argentina (el server corre en UTC), en formato YYYY-MM-DD.
+const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(
+  new Date(),
+);
+
+// Helpers de formato (es-AR).
+const fmtNum = (v: number | null | undefined) => (v == null ? '—' : v.toLocaleString('es-AR'));
 const fmtFecha = (iso: string) => {
   const d = new Date(`${iso}T00:00:00`);
   if (Number.isNaN(d.getTime())) return iso;
@@ -18,16 +24,37 @@ const fmtFecha = (iso: string) => {
   return `${dias[d.getDay()]} ${dd}/${mm}`;
 };
 
+// Serie acumulada: cuántos ítems existían hasta cada punto en el tiempo.
+type SeriePoint = { d: string; v: number };
+function buildCumulative(rawDates: string[]): { step: number; points: SeriePoint[] } {
+  const dates = rawDates.filter(Boolean).map((s) => s.slice(0, 10)).sort();
+  if (dates.length === 0) return { step: 1, points: [] };
+  const min = dates[0];
+  const max = dates[dates.length - 1];
+  const dayMs = 86400000;
+  const spanDays = Math.round(
+    (Date.parse(`${max}T00:00:00Z`) - Date.parse(`${min}T00:00:00Z`)) / dayMs,
+  );
+  const step = spanDays <= 60 ? 1 : spanDays <= 730 ? 7 : 30;
+  const points: SeriePoint[] = [];
+  const maxMs = Date.parse(`${max}T00:00:00Z`);
+  for (let cur = Date.parse(`${min}T00:00:00Z`); cur <= maxMs; cur += step * dayMs) {
+    const end = new Date(cur).toISOString().slice(0, 10);
+    points.push({ d: end, v: dates.filter((x) => x <= end).length });
+  }
+  if (points[points.length - 1].d !== max) points.push({ d: max, v: dates.length });
+  return { step, points };
+}
+
 let stats: Record<string, number | null> = {};
-let instagram: any[] = [];
+let chartSeries: any = {};
+let igDays: any[] = [];
 let queryError: string | null = null;
+let dismissError: string | null = null;
 
 if (authed) {
   try {
     const admin = getSupabaseServiceClient();
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayIso = today.toISOString().slice(0, 10);
     const nowMs = Date.now();
 
     const count = async (table: string, filter?: (q: any) => any) => {
@@ -79,12 +106,20 @@ if (authed) {
       favoritosTotal,
       cupoInstagramTotales: cupoHoy?.instagram_totales ?? null,
       cupoInstagramUsadas: cupoHoy?.instagram_usadas ?? null,
-      cupoDestacadasTotales: cupoHoy?.destacadas_totales ?? null,
-      cupoDestacadasUsadas: cupoHoy?.destacadas_usadas ?? null,
     };
 
+    // Historias ya subidas (publicación + fecha). Si la tabla todavía no existe
+    // (migración pendiente), seguimos sin descartes y avisamos en la UI.
+    const { data: subidasData, error: subidasError } = await admin
+      .from('instagram_historia_subida')
+      .select('id_promo_publicacion, fecha');
+    if (subidasError) dismissError = subidasError.message;
+    const subidas = new Set(
+      (subidasData ?? []).map((s: any) => `${s.id_promo_publicacion}|${s.fecha}`),
+    );
+
     // Promos a subir a Instagram: publicaciones con publicar_instagram = true
-    // y todavía con días por delante (hoy o futuro).
+    // y todavía con días por delante (hoy o futuro) que no se marcaron subidos.
     const { data: pubs, error: pubsError } = await admin
       .from('promo_publicacion')
       .select(
@@ -95,181 +130,812 @@ if (authed) {
 
     if (pubsError) throw pubsError;
 
-    instagram = (pubs ?? [])
-      .map((pub: any) => {
-        const promo = pub.promo ?? {};
-        const fechas: string[] = Array.isArray(pub.fechas) ? [...pub.fechas].sort() : [];
-        const upcoming = fechas.filter((d) => d >= todayIso);
-        const images = [...(promo.promo_imagen ?? [])].sort((a: any, b: any) => a.orden - b.orden);
-        const logoPath = promo.comercio?.logo_path ?? null;
-        let logoUrl: string | null = null;
-        if (logoPath) {
-          const { data: u } = admin.storage.from('logos').getPublicUrl(logoPath);
-          logoUrl = u?.publicUrl ?? null;
-        }
-        return {
+    // Historias a subir, agrupadas por día: cada (publicación, fecha) es una
+    // historia independiente. Se descartan las ya marcadas como subidas.
+    const porFecha = new Map<string, any[]>();
+    for (const pub of pubs ?? []) {
+      const promo = pub.promo ?? {};
+      const fechas: string[] = Array.isArray(pub.fechas) ? [...pub.fechas].sort() : [];
+      const images = [...(promo.promo_imagen ?? [])].sort((a: any, b: any) => a.orden - b.orden);
+      const logoPath = promo.comercio?.logo_path ?? null;
+      let logoUrl: string | null = null;
+      if (logoPath) {
+        const { data: u } = admin.storage.from('logos').getPublicUrl(logoPath);
+        logoUrl = u?.publicUrl ?? null;
+      }
+      for (const d of fechas) {
+        if (d < todayIso) continue;
+        if (subidas.has(`${pub.id}|${d}`)) continue;
+        if (!porFecha.has(d)) porFecha.set(d, []);
+        porFecha.get(d)!.push({
           pubId: pub.id,
-          promoId: promo.id ?? null,
+          fecha: d,
+          isToday: d === todayIso,
           title: promo.nombre ?? '—',
           description: promo.descripcion ?? null,
+          businessId: promo.comercio?.id ?? null,
           businessName: promo.comercio?.nombre ?? '—',
           logoUrl,
           imageUrl: images[0]?.path ?? null,
-          fechas,
-          upcoming,
-          inicio: pub.inicio,
-          fin: pub.fin,
           destacar: !!pub.destacar,
-          estado: pub.estado,
-        };
-      })
-      .filter((r: any) => r.upcoming.length > 0)
-      .sort((a: any, b: any) => (a.upcoming[0] < b.upcoming[0] ? -1 : a.upcoming[0] > b.upcoming[0] ? 1 : 0));
+        });
+      }
+    }
+
+    igDays = [...porFecha.entries()]
+      .sort((a, b) => (a[0] < b[0] ? -1 : 1))
+      .map(([fecha, entries]) => ({
+        fecha,
+        isToday: fecha === todayIso,
+        entries: entries.sort((a, b) =>
+          a.businessName < b.businessName ? -1 : a.businessName > b.businessName ? 1 : 0,
+        ),
+      }));
+
+    // Series temporales para la gráfica de evolución. Se calculan acá y se
+    // dibujan con JS (SVG), sin dependencias externas.
+    const datesOf = (rows: any[] | null | undefined, key: string) =>
+      (rows ?? [])
+        .map((r) => (r && r[key] ? String(r[key]).slice(0, 10) : ''))
+        .filter(Boolean) as string[];
+
+    const [
+      { data: promoRows },
+      { data: comercioRows },
+      { data: usuarioRows },
+      { data: favoritoRows },
+      { data: subsRows },
+      { data: cupoRows },
+    ] = await Promise.all([
+      admin.from('promo').select('created_at, estado'),
+      admin.from('comercio').select('fecha_creacion'),
+      admin.from('usuario').select('fecha_creacion, tipo'),
+      admin.from('favorito').select('created_at'),
+      admin.from('suscripcion').select('inicio, created_at, plan:plan!inner ( tipo )'),
+      admin.from('cupo_promocion_dia').select('fecha, instagram_usadas').order('fecha'),
+    ]);
+
+    const cum = (rows: any[] | null | undefined, key: string) => ({
+      kind: 'cumulative',
+      ...buildCumulative(datesOf(rows, key)),
+    });
+
+    chartSeries = {
+      promos: { label: 'Promos totales', ...cum(promoRows, 'created_at') },
+      promosActivas: {
+        label: 'Promos activas',
+        ...cum(
+          (promoRows ?? []).filter((p: any) => ['ACTIVE', 'PUBLISHED'].includes(p.estado)),
+          'created_at',
+        ),
+      },
+      comercios: { label: 'Comercios', ...cum(comercioRows, 'fecha_creacion') },
+      comerciosPro: {
+        label: 'Comercios con Pro',
+        ...cum((subsRows ?? []).filter((s: any) => s.plan?.tipo === 'PRO'), 'inicio'),
+      },
+      usuarios: { label: 'Usuarios', ...cum(usuarioRows, 'fecha_creacion') },
+      vendedores: {
+        label: 'Vendedores',
+        ...cum((usuarioRows ?? []).filter((u: any) => u.tipo === 'V'), 'fecha_creacion'),
+      },
+      favoritos: { label: 'Favoritos', ...cum(favoritoRows, 'created_at') },
+      cupoInstagram: {
+        label: 'Cupos Instagram usados',
+        kind: 'daily',
+        step: 1,
+        points: (cupoRows ?? []).map((r: any) => ({ d: r.fecha, v: r.instagram_usadas ?? 0 })),
+      },
+    };
   } catch (err: any) {
     queryError = err?.message ?? String(err);
   }
 }
 
-const statCard = (label: string, value: number | null, accent = false) => {
-  const shown = value == null ? '—' : value.toLocaleString('es-AR');
-  return `
-    <div class="rounded-xl border ${accent ? 'border-brand/30 bg-brand/5' : 'border-sand-200 bg-white'} p-4 shadow-sm">
-      <div class="text-xs uppercase tracking-wide text-ink-soft">${label}</div>
-      <div class="mt-1 font-display text-3xl font-bold ${accent ? 'text-brand' : 'text-ink'}">${shown}</div>
-    </div>`;
-};
+const statCards = [
+  { label: 'Promos totales', value: fmtNum(stats.promosTotal), metric: 'promos' },
+  { label: 'Promos activas', value: fmtNum(stats.promosActivas), metric: 'promosActivas' },
+  { label: 'Comercios', value: fmtNum(stats.comerciosTotal), metric: 'comercios' },
+  { label: 'Comercios con Pro', value: fmtNum(stats.comerciosPro), accent: true, metric: 'comerciosPro' },
+  { label: 'Usuarios', value: fmtNum(stats.usuariosTotal), metric: 'usuarios' },
+  { label: 'Vendedores', value: fmtNum(stats.vendedoresTotal), metric: 'vendedores' },
+  { label: 'Favoritos', value: fmtNum(stats.favoritosTotal), metric: 'favoritos' },
+  {
+    label: 'Cupos Instagram (hoy)',
+    value: stats.cupoInstagramUsadas == null ? '—' : `${stats.cupoInstagramUsadas}/${stats.cupoInstagramTotales}`,
+    metric: 'cupoInstagram',
+  },
+];
+
+const igTotal = igDays.reduce((n: number, g: any) => n + g.entries.length, 0);
+const igTodayCount = igDays.find((g: any) => g.isToday)?.entries.length ?? 0;
+const igFutureCount = igTotal - igTodayCount;
 ---
 
-<!doctype html>
-<html lang="es">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="noindex, nofollow" />
-    <title>Admin — PromosApp</title>
-  </head>
-  <body class="min-h-dvh bg-sand-50 text-ink">
-    {!authed ? (
-      <main class="grid min-h-dvh place-items-center px-4">
-        <div class="w-full max-w-sm">
-          <div class="mb-6 text-center">
-            <h1 class="font-display text-2xl font-bold">Panel de administración</h1>
-            <p class="mt-1 text-sm text-ink-soft">Ingresá con tus credenciales de admin.</p>
-          </div>
-          <form method="post" action="/api/admin/login" class="card space-y-4 p-6">
+<Layout title="Admin — PromosApp" noindex showCityGate={false}>
+  {!authed ? (
+    <main class="flex flex-1 flex-col items-center justify-center px-4 py-12">
+      <div class="w-full max-w-sm">
+        <div class="mb-6 text-center">
+          <h1 class="font-display text-2xl font-bold text-ink">Panel de administración</h1>
+          <p class="mt-1 text-sm text-ink-soft">Ingresá con tus credenciales de admin.</p>
+        </div>
+        <form
+          method="post"
+          action="/api/admin/login"
+          class="rounded-card border border-sand-300 bg-white p-6 shadow-card"
+        >
+          <div class="space-y-4">
             <label class="block">
-              <span class="mb-1 block text-sm font-medium">Usuario</span>
-              <input
-                name="username"
-                type="text"
-                autocomplete="username"
-                required
-                class="w-full rounded-card border border-sand-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand"
-              />
+              <span class="mb-1.5 block text-sm font-semibold text-ink">Usuario</span>
+              <input name="username" type="text" autocomplete="username" required class="input-field" />
             </label>
             <label class="block">
-              <span class="mb-1 block text-sm font-medium">Contraseña</span>
-              <input
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                required
-                class="w-full rounded-card border border-sand-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand"
-              />
+              <span class="mb-1.5 block text-sm font-semibold text-ink">Contraseña</span>
+              <input name="password" type="password" autocomplete="current-password" required class="input-field" />
             </label>
             {loginError && (
-              <p class="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">Usuario o contraseña incorrectos.</p>
+              <p class="rounded-card border border-brand/30 bg-brand-light px-3 py-2 text-sm font-semibold text-brand-dark">
+                Usuario o contraseña incorrectos.
+              </p>
             )}
             <button type="submit" class="btn-primary w-full">Entrar</button>
-          </form>
-        </div>
-      </main>
-    ) : (
-      <main class="mx-auto max-w-5xl px-4 py-8">
-        <header class="mb-8 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 class="font-display text-2xl font-bold">Admin — PromosApp</h1>
-            <p class="text-sm text-ink-soft">Sesión: <span class="font-medium text-ink">{adminUser}</span></p>
           </div>
-          <a href="/api/admin/logout" class="btn-secondary">Cerrar sesión</a>
-        </header>
+        </form>
+      </div>
+    </main>
+  ) : (
+    <main class="mx-auto w-full max-w-5xl flex-1 px-4 py-8">
+      <header class="mb-8 flex flex-wrap items-center justify-between gap-3 border-b border-sand-300 pb-5">
+        <div>
+          <h1 class="font-display text-2xl font-bold text-ink">Admin · PromosApp</h1>
+          <p class="mt-0.5 text-sm text-ink-soft">
+            Sesión: <span class="font-semibold text-ink">{adminUser}</span>
+          </p>
+        </div>
+        <a href="/api/admin/logout" class="btn-secondary">Cerrar sesión</a>
+      </header>
 
-        {queryError && (
-          <div class="mb-6 rounded-lg bg-red-50 p-4 text-sm text-red-700">Error al leer datos: {queryError}</div>
+      {queryError && (
+        <div class="mb-6 rounded-card border border-brand/30 bg-brand-light p-4 text-sm font-semibold text-brand-dark">
+          Error al leer datos: {queryError}
+        </div>
+      )}
+
+      <section class="mb-10">
+        <h2 class="mb-4 text-base font-bold text-ink">Estadísticas</h2>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {statCards.map((c) => (
+            <button
+              type="button"
+              data-metric={c.metric}
+              aria-pressed="false"
+              title={`Ver la evolución de ${c.label}`}
+              class={`rounded-card border p-4 text-left shadow-card transition hover:border-brand/60 ${
+                c.accent ? 'border-brand/40 bg-brand-light' : 'border-sand-300 bg-white'
+              }`}
+            >
+              <div
+                class={`text-xs font-semibold uppercase tracking-wide ${
+                  c.accent ? 'text-brand-dark' : 'text-ink-soft'
+                }`}
+              >
+                {c.label}
+              </div>
+              <div
+                class={`mt-1.5 font-display text-3xl font-bold ${
+                  c.accent ? 'text-brand-dark' : 'text-ink'
+                }`}
+              >
+                {c.value}
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section class="mb-10">
+        <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 class="text-base font-bold text-ink">Evolución en el tiempo</h2>
+          <span class="text-xs font-medium text-ink-soft">Tocá una estadística para ver cómo cambió.</span>
+        </div>
+        <div id="admin-chart" class="rounded-card border border-sand-300 bg-white p-4 shadow-card"></div>
+      </section>
+      <script
+        type="application/json"
+        id="admin-series"
+        is:inline
+        set:html={JSON.stringify(chartSeries)}
+      ></script>
+
+      <section>
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-base font-bold text-ink">Subir a Instagram</h2>
+          <div class="flex items-center gap-2">
+            <button
+              id="ig-toggle"
+              type="button"
+              class="btn-secondary inline-flex items-center gap-1.5 text-sm"
+              style={igFutureCount === 0 ? 'display: none' : undefined}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="h-4 w-4"
+              >
+                <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
+              </svg>
+              <span id="ig-toggle-label">Mostrar solo hoy</span>
+            </button>
+            <span
+              id="ig-count"
+              class="inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-brand px-2.5 text-sm font-bold text-white"
+              title="Historias pendientes"
+            >
+              {igTotal}
+            </span>
+          </div>
+        </div>
+
+        {dismissError && (
+          <p class="mb-3 rounded-card border border-mustard/40 bg-mustard/10 px-4 py-2.5 text-xs font-medium text-ink-soft">
+            El registro de "historias subidas" todavía no está disponible: falta aplicar la migración
+            <code>instagram_historia_subida</code> en Supabase.
+          </p>
         )}
 
-        <section class="mb-8">
-          <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-soft">Estadísticas</h2>
-          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            <Fragment set:html={statCard('Promos totales', stats.promosTotal ?? null)} />
-            <Fragment set:html={statCard('Promos activas', stats.promosActivas ?? null)} />
-            <Fragment set:html={statCard('Comercios', stats.comerciosTotal ?? null)} />
-            <Fragment set:html={statCard('Comercios con Pro', stats.comerciosPro ?? null, true)} />
-            <Fragment set:html={statCard('Usuarios', stats.usuariosTotal ?? null)} />
-            <Fragment set:html={statCard('Vendedores', stats.vendedoresTotal ?? null)} />
-            <Fragment set:html={statCard('Favoritos', stats.favoritosTotal ?? null)} />
-            <div class="rounded-xl border border-sand-200 bg-white p-4 shadow-sm">
-              <div class="text-xs uppercase tracking-wide text-ink-soft">Cupos Instagram (hoy)</div>
-              <div class="mt-1 font-display text-3xl font-bold text-ink">
-                {stats.cupoInstagramUsadas == null ? '—' : `${stats.cupoInstagramUsadas}/${stats.cupoInstagramTotales}`}
+        <p
+          id="ig-empty"
+          style={igTotal > 0 ? 'display: none' : undefined}
+          class="rounded-card border border-sand-300 bg-white p-5 text-sm text-ink-soft shadow-card"
+        >
+          No hay historias pendientes de subir a Instagram.
+        </p>
+
+        <div
+          id="ig-list"
+          style={igTotal === 0 ? 'display: none' : undefined}
+          class="flex flex-col gap-6"
+        >
+          <p
+            id="ig-no-today"
+            style="display: none"
+            class="rounded-card border border-sand-300 bg-white p-5 text-sm text-ink-soft shadow-card"
+          >
+            No hay historias para hoy. Tocá "Ver todos los días" para ver las próximas.
+          </p>
+
+          {igDays.map((g: any) => (
+            <div
+              data-ig-day={g.fecha}
+              data-ig-today={g.isToday ? '1' : '0'}
+              class="flex flex-col gap-3"
+            >
+              <div class="flex items-center gap-2">
+                <span
+                  class={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wide ${
+                    g.isToday ? 'bg-brand text-white' : 'border border-sand-300 bg-sand-50 text-ink-soft'
+                  }`}
+                >
+                  {g.isToday ? `Hoy · ${fmtFecha(g.fecha)}` : fmtFecha(g.fecha)}
+                </span>
+                <span class="text-xs font-semibold text-ink-soft">
+                  {g.entries.length === 1 ? '1 historia' : `${g.entries.length} historias`}
+                </span>
+                <span class="h-px flex-1 bg-sand-300"></span>
               </div>
-            </div>
-          </div>
-        </section>
 
-        <section>
-          <div class="mb-3 flex items-center justify-between">
-            <h2 class="text-sm font-semibold uppercase tracking-wide text-ink-soft">Subir a Instagram</h2>
-            <span class="rounded-full bg-brand px-2.5 py-1 text-xs font-bold text-white">{instagram.length}</span>
-          </div>
+              <div class="flex flex-col gap-3">
+                {g.entries.map((r: any) => (
+                  <article
+                    data-ig-article={r.pubId}
+                    data-ig-fecha={r.fecha}
+                    class="flex items-start gap-4 rounded-card border border-sand-300 bg-white p-3 shadow-card"
+                  >
+              <div class="h-20 w-16 shrink-0 overflow-hidden rounded-[10px] border border-sand-300 bg-sand-50">
+                {r.imageUrl ? (
+                  <button
+                    type="button"
+                    data-ig-image={r.imageUrl}
+                    data-ig-title={r.title}
+                    title="Ver y descargar la imagen"
+                    aria-label={`Ver y descargar la imagen de ${r.title}`}
+                    class="group relative block h-full w-full cursor-zoom-in"
+                  >
+                    <img src={r.imageUrl} alt={r.title} class="h-full w-full object-cover" loading="lazy" />
+                    <span class="absolute inset-0 grid place-items-center bg-ink/35 opacity-0 transition-opacity group-hover:opacity-100">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        class="h-5 w-5 text-white"
+                      >
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="m21 21-4.3-4.3M11 8v6M8 11h6" />
+                      </svg>
+                    </span>
+                  </button>
+                ) : (
+                  <div class="grid h-full place-items-center text-[10px] font-medium text-ink-soft">Sin img</div>
+                )}
+              </div>
 
-          {instagram.length === 0 ? (
-            <p class="rounded-lg bg-white p-4 text-sm text-ink-soft">No hay promos pendientes de subir a Instagram.</p>
-          ) : (
-            <div class="flex flex-col gap-3">
-              {instagram.map((r: any) => (
-                <div class="flex gap-4 rounded-xl border border-sand-200 bg-white p-3 shadow-sm">
-                  <div class="h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-sand-200">
-                    {r.imageUrl ? (
-                      <img src={r.imageUrl} alt={r.title} class="h-full w-full object-cover" loading="lazy" />
-                    ) : (
-                      <div class="grid h-full place-items-center text-[10px] text-ink-soft/50">Sin img</div>
-                    )}
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <h3 class="truncate font-display text-base font-bold leading-tight">{r.title}</h3>
-                      {r.destacar && (
-                        <span class="rounded-md bg-brand px-1.5 py-0.5 text-[10px] font-bold italic text-white">GOLD</span>
-                      )}
-                    </div>
-                    <div class="mt-0.5 flex items-center gap-1.5 text-sm text-ink-soft">
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="truncate font-display text-base font-bold leading-tight text-ink">{r.title}</h3>
+                </div>
+
+                <div class="mt-1 flex items-center gap-1.5 text-sm font-medium text-ink-soft">
+                  {r.businessId ? (
+                    <a
+                      href={`/comercio/${r.businessId}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title="Ver el comercio"
+                      class="inline-flex min-w-0 items-center gap-1.5 rounded transition-colors hover:text-brand"
+                    >
                       {r.logoUrl && (
-                        <img src={r.logoUrl} alt="" class="h-4 w-4 rounded object-cover" loading="lazy" />
+                        <img
+                          src={r.logoUrl}
+                          alt=""
+                          class="h-4 w-4 rounded border border-sand-300 object-cover"
+                          loading="lazy"
+                        />
+                      )}
+                      <span class="truncate underline-offset-2 hover:underline">{r.businessName}</span>
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        class="h-3 w-3 shrink-0 text-ink-soft/60"
+                      >
+                        <path d="M7 17 17 7M7 7h10v10" />
+                      </svg>
+                    </a>
+                  ) : (
+                    <>
+                      {r.logoUrl && (
+                        <img
+                          src={r.logoUrl}
+                          alt=""
+                          class="h-4 w-4 rounded border border-sand-300 object-cover"
+                          loading="lazy"
+                        />
                       )}
                       <span class="truncate">{r.businessName}</span>
-                    </div>
-                    {r.description && <p class="mt-1 line-clamp-2 text-xs text-ink-soft">{r.description}</p>}
-                    <div class="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span class="text-xs font-medium text-ink-soft">Días:</span>
-                      {r.upcoming.map((d: string) => {
-                        const isToday = d === new Date().toISOString().slice(0, 10);
-                        return (
-                          <span
-                            class={`rounded-full px-2 py-0.5 text-xs ${isToday ? 'bg-brand font-bold text-white' : 'bg-sand-100 text-ink-soft'}`}
-                          >
-                            {fmtFecha(d)}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </div>
+                    </>
+                  )}
                 </div>
-              ))}
+
+                {r.description && <p class="mt-1 line-clamp-2 text-xs text-ink-soft">{r.description}</p>}
+              </div>
+
+              <button
+                type="button"
+                data-ig-dismiss
+                data-pub={r.pubId}
+                data-fecha={r.fecha}
+                title="Ya subí esta historia"
+                aria-label="Marcar esta historia como subida"
+                class="shrink-0 rounded-full border border-sand-300 p-1.5 text-ink-soft transition-colors hover:border-brand hover:bg-brand-light hover:text-brand-dark disabled:opacity-50"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  class="h-4 w-4"
+                >
+                  <path d="M18 6 6 18M6 6l12 12" />
+                </svg>
+              </button>
+            </article>
+                ))}
+              </div>
             </div>
-          )}
-        </section>
-      </main>
-    )}
-  </body>
-</html>
+          ))}
+        </div>
+      </section>
+    </main>
+  )}
+</Layout>
+
+<script>
+  // Descarte de historias de Instagram ya subidas (delegado, para sobrevivir a
+  // las View Transitions: el listener queda vivo aunque la página se re-renderice).
+  (() => {
+    const w = window as any;
+    if (w.__adminIgInit) return;
+    w.__adminIgInit = true;
+
+    // Estado de la vista: minimizado = solo hoy, maximizado = todos los días.
+    let collapsed = false;
+
+    function futureCount() {
+      let n = 0;
+      document.querySelectorAll('[data-ig-day][data-ig-today="0"]').forEach((d) => {
+        n += d.querySelectorAll('[data-ig-article]').length;
+      });
+      return n;
+    }
+
+    function applyCollapse() {
+      const today = document.querySelector('[data-ig-day][data-ig-today="1"]');
+
+      document.querySelectorAll('[data-ig-day]').forEach((d) => {
+        const isToday = d.getAttribute('data-ig-today') === '1';
+        d.style.display = !collapsed || isToday ? '' : 'none';
+      });
+
+      const note = document.getElementById('ig-no-today');
+      if (note) note.style.display = collapsed && !today && futureCount() > 0 ? '' : 'none';
+
+      const btn = document.getElementById('ig-toggle');
+      const label = document.getElementById('ig-toggle-label');
+      if (!btn || !label) return;
+      const n = futureCount();
+      if (n === 0) {
+        btn.style.display = 'none';
+        return;
+      }
+      btn.style.display = '';
+      label.textContent = collapsed ? `Ver todos los días (${n})` : 'Mostrar solo hoy';
+    }
+
+    function syncUi() {
+      // Quitar grupos de día que quedaron sin historias.
+      document.querySelectorAll('[data-ig-day]').forEach((d) => {
+        if (!d.querySelector('[data-ig-article]')) d.remove();
+      });
+
+      const articles = document.querySelectorAll('[data-ig-article]');
+      const badge = document.getElementById('ig-count');
+      if (badge) badge.textContent = String(articles.length);
+
+      const list = document.getElementById('ig-list');
+      const empty = document.getElementById('ig-empty');
+      if (list && empty) {
+        const hasAny = articles.length > 0;
+        list.style.display = hasAny ? '' : 'none';
+        empty.style.display = hasAny ? 'none' : '';
+      }
+
+      applyCollapse();
+    }
+
+    function toast(message: string, onUndo?: () => void) {
+      const id = 'ig-toast';
+      let el = document.getElementById(id) as HTMLElement | null;
+      if (!el) {
+        el = document.createElement('div');
+        el.id = id;
+        el.className =
+          'fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-card bg-ink px-4 py-2.5 text-sm font-medium text-white shadow-card';
+        document.body.appendChild(el);
+      }
+      el.innerHTML = '';
+      const span = document.createElement('span');
+      span.textContent = message;
+      el.appendChild(span);
+      if (onUndo) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = 'Deshacer';
+        b.className = 'font-bold text-brand-light underline underline-offset-2';
+        b.addEventListener(
+          'click',
+          () => {
+            el!.style.display = 'none';
+            onUndo();
+          },
+          { once: true },
+        );
+        el.appendChild(b);
+      }
+      el.style.display = 'flex';
+      clearTimeout((el as any)._t);
+      (el as any)._t = setTimeout(() => {
+        el!.style.display = 'none';
+      }, 6000);
+    }
+
+    async function send(pubId: string, fecha: string, action: 'done' | 'undo') {
+      const res = await fetch('/api/admin/instagram', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pubId, fecha, action }),
+      });
+      if (!res.ok) throw new Error('request failed');
+    }
+
+    // --- Visor de imagen: vista previa + descarga para subir a Instagram ---
+    function fileNameFor(url: string, title: string) {
+      const clean = url.split('?')[0];
+      const m = clean.match(/\.(jpe?g|png|webp|gif|avif)$/i);
+      const ext = m ? m[0].toLowerCase() : '.jpg';
+      const base =
+        (title || 'promo')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/[^a-zA-Z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .toLowerCase() || 'promo';
+      return base + ext;
+    }
+
+    function ensureViewer(): HTMLElement {
+      let el = document.getElementById('ig-viewer');
+      if (el) return el;
+      el = document.createElement('div');
+      el.id = 'ig-viewer';
+      el.className = 'fixed inset-0 z-50 items-center justify-center bg-black/70 p-4';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-modal', 'true');
+      el.innerHTML = `
+        <div class="relative flex max-h-[90vh] w-full max-w-md flex-col overflow-hidden rounded-card bg-white shadow-card">
+          <div class="flex items-center justify-between gap-3 border-b border-sand-300 p-3">
+            <p data-ig-vtitle class="min-w-0 flex-1 truncate text-sm font-bold text-ink"></p>
+            <button type="button" data-ig-vclose aria-label="Cerrar"
+              class="shrink-0 rounded-full border border-sand-300 p-1.5 text-ink-soft transition-colors hover:border-brand hover:bg-brand-light hover:text-brand-dark">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-4 w-4"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <div class="flex-1 overflow-auto bg-sand-50 p-3">
+            <img data-ig-vimg alt="" class="mx-auto max-h-[58vh] w-auto rounded object-contain" />
+          </div>
+          <div class="flex gap-2 border-t border-sand-300 p-3">
+            <button type="button" data-ig-vdownload class="btn-primary inline-flex flex-1 items-center justify-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14"/></svg>
+              Descargar
+            </button>
+            <a data-ig-vopen target="_blank" rel="noopener noreferrer" class="btn-secondary text-center">Abrir</a>
+          </div>
+        </div>`;
+      el.style.display = 'none';
+      document.body.appendChild(el);
+      el.addEventListener('click', (e) => {
+        const t = e.target as HTMLElement;
+        if (t === el || t.closest('[data-ig-vclose]')) closeViewer();
+      });
+      return el;
+    }
+
+    function openViewer(url: string, title: string) {
+      const el = ensureViewer();
+      (el.querySelector('[data-ig-vtitle]') as HTMLElement).textContent = title || 'Imagen';
+      const img = el.querySelector('[data-ig-vimg]') as HTMLImageElement;
+      img.src = url;
+      img.alt = title || '';
+      (el.querySelector('[data-ig-vopen]') as HTMLAnchorElement).href = url;
+      const dl = el.querySelector('[data-ig-vdownload]') as HTMLButtonElement;
+      dl.dataset.url = url;
+      dl.dataset.name = fileNameFor(url, title);
+      el.style.display = 'flex';
+      document.documentElement.style.overflow = 'hidden';
+      (el.querySelector('[data-ig-vclose]') as HTMLButtonElement).focus();
+    }
+
+    function closeViewer() {
+      const el = document.getElementById('ig-viewer');
+      if (!el || el.style.display === 'none') return;
+      el.style.display = 'none';
+      const img = el.querySelector('[data-ig-vimg]') as HTMLImageElement | null;
+      if (img) img.removeAttribute('src');
+      document.documentElement.style.overflow = '';
+    }
+
+    async function downloadImage(url: string, name: string) {
+      try {
+        const res = await fetch(url, { mode: 'cors' });
+        if (!res.ok) throw new Error('fetch failed');
+        const blob = await res.blob();
+        const objUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = objUrl;
+        a.download = name || 'promo.jpg';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(objUrl), 4000);
+        toast('Imagen descargada. Ya podés subirla a Instagram.');
+      } catch {
+        window.open(url, '_blank', 'noopener');
+        toast('Abrimos la imagen en otra pestaña para que la guardes.');
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const t = e.target as HTMLElement;
+      if (t?.closest?.('#ig-toggle')) {
+        e.preventDefault();
+        collapsed = !collapsed;
+        applyCollapse();
+        return;
+      }
+      const imgBtn = t?.closest?.('[data-ig-image]');
+      if (imgBtn) {
+        e.preventDefault();
+        openViewer(
+          imgBtn.getAttribute('data-ig-image') || '',
+          imgBtn.getAttribute('data-ig-title') || '',
+        );
+        return;
+      }
+      const dl = t?.closest?.('[data-ig-vdownload]') as HTMLButtonElement | null;
+      if (dl) {
+        e.preventDefault();
+        downloadImage(dl.dataset.url || '', dl.dataset.name || 'promo.jpg');
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeViewer();
+    });
+
+    document.addEventListener('click', async (e) => {
+      const btn = (e.target as HTMLElement)?.closest?.('[data-ig-dismiss]') as HTMLButtonElement | null;
+      if (!btn) return;
+      e.preventDefault();
+      const pubId = btn.getAttribute('data-pub');
+      const fecha = btn.getAttribute('data-fecha');
+      if (!pubId || !fecha || btn.disabled) return;
+
+      btn.disabled = true;
+      const article = btn.closest('[data-ig-article]');
+      try {
+        await send(pubId, fecha, 'done');
+        if (article) article.remove();
+        syncUi();
+        toast('Historia marcada como subida.', async () => {
+          try {
+            await send(pubId, fecha, 'undo');
+          } finally {
+            window.location.reload();
+          }
+        });
+      } catch {
+        btn.disabled = false;
+        toast('No se pudo guardar. Probá de nuevo.');
+      }
+    });
+  })();
+</script>
+
+<script>
+  // Gráfica de evolución: dibuja una serie temporal en SVG (sin dependencias).
+  (() => {
+    const w = window as any;
+    if (w.__adminChartInit) return;
+    w.__adminChartInit = true;
+
+    let seriesData: any = {};
+
+    function loadSeries() {
+      try {
+        const el = document.getElementById('admin-series');
+        seriesData = el ? JSON.parse(el.textContent || '{}') : {};
+      } catch {
+        seriesData = {};
+      }
+    }
+
+    const W = 760;
+    const H = 260;
+    const PL = 48;
+    const PR = 16;
+    const PT = 16;
+    const PB = 34;
+    const IW = W - PL - PR;
+    const IH = H - PT - PB;
+
+    const esc = (s: string) =>
+      String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c] as string));
+
+    const fmtX = (iso: string, step: number) => {
+      const [Y, M, D] = iso.split('-');
+      return step >= 28 ? `${M}/${Y.slice(2)}` : `${D}/${M}`;
+    };
+
+    function render(key: string) {
+      document.querySelectorAll<HTMLElement>('[data-metric]').forEach((b) => {
+        const on = b.getAttribute('data-metric') === key;
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.classList.toggle('ring-2', on);
+        b.classList.toggle('ring-brand', on);
+        b.classList.toggle('ring-offset-1', on);
+        b.classList.toggle('border-brand', on);
+      });
+
+      const host = document.getElementById('admin-chart');
+      if (!host) return;
+      const data = seriesData[key];
+
+      if (!data || !Array.isArray(data.points) || data.points.length === 0) {
+        host.innerHTML =
+          '<p class="py-12 text-center text-sm text-ink-soft">Sin datos para mostrar todavía.</p>';
+        return;
+      }
+
+      const pts: { d: string; v: number }[] = data.points;
+      const n = pts.length;
+      const maxV = Math.max(1, ...pts.map((p) => p.v));
+      const X = (i: number) => PL + (n <= 1 ? IW / 2 : (i * IW) / (n - 1));
+      const Y = (v: number) => PT + IH - (v / maxV) * IH;
+
+      const line = pts
+        .map((p, i) => `${i === 0 ? 'M' : 'L'} ${X(i).toFixed(1)} ${Y(p.v).toFixed(1)}`)
+        .join(' ');
+      const area = `${line} L ${X(n - 1).toFixed(1)} ${PT + IH} L ${X(0).toFixed(1)} ${PT + IH} Z`;
+
+      let grid = '';
+      [0, maxV / 2, maxV].forEach((t) => {
+        const yy = Y(t);
+        grid += `<line x1="${PL}" y1="${yy.toFixed(1)}" x2="${PL + IW}" y2="${yy.toFixed(1)}" stroke="#EFEAE3" stroke-width="1"/>`;
+        grid += `<text x="${PL - 8}" y="${(yy + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="#8A8175">${Math.round(t)}</text>`;
+      });
+
+      const idxs = new Set<number>();
+      const labels = Math.min(5, n);
+      for (let k = 0; k < labels; k++) idxs.add(Math.round((k * (n - 1)) / Math.max(1, labels - 1)));
+      let xlabels = '';
+      idxs.forEach((i) => {
+        xlabels += `<text x="${X(i).toFixed(1)}" y="${PT + IH + 20}" text-anchor="middle" font-size="11" fill="#8A8175">${esc(fmtX(pts[i].d, data.step || 1))}</text>`;
+      });
+
+      let dots = '';
+      pts.forEach((p, i) => {
+        dots += `<circle cx="${X(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3" fill="#D6293B"><title>${esc(p.d)}: ${p.v}</title></circle>`;
+      });
+
+      const last = pts[n - 1].v;
+      host.innerHTML = `
+        <div class="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span class="font-display text-2xl font-bold text-ink">${last.toLocaleString('es-AR')}</span>
+          <span class="text-sm font-semibold text-ink-soft">${esc(data.label || '')}</span>
+          <span class="text-xs font-medium text-ink-soft">${data.kind === 'daily' ? 'por día' : 'acumulado'} · desde ${esc(pts[0].d)} hasta ${esc(pts[n - 1].d)}</span>
+        </div>
+        <svg viewBox="0 0 ${W} ${H}" class="h-64 w-full" role="img" aria-label="${esc(data.label || 'Serie')}">
+          ${grid}
+          <path d="${area}" fill="rgba(214,41,59,0.10)"/>
+          <path d="${line}" fill="none" stroke="#D6293B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+          ${dots}
+          ${xlabels}
+        </svg>`;
+    }
+
+    document.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement)?.closest?.('[data-metric]');
+      if (!btn) return;
+      e.preventDefault();
+      render(btn.getAttribute('data-metric') || 'promos');
+    });
+
+    function initChart() {
+      loadSeries();
+      const first = document.querySelector('[data-metric]');
+      render(first?.getAttribute('data-metric') || 'promos');
+    }
+
+    document.addEventListener('astro:page-load', initChart);
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initChart);
+    } else {
+      initChart();
+    }
+  })();
+</script>
