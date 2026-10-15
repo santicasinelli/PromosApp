@@ -23,9 +23,9 @@ const { showSearch = false } = Astro.props;
         class="flex shrink-0 items-center justify-center gap-1.5 rounded-card bg-brand-dark/40 px-2.5 py-2 text-sm font-medium hover:bg-brand-dark/70"
         aria-haspopup="dialog"
       >
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="h-4 w-4 shrink-0">
-          <path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/>
-        </svg>
+        {/* Ícono propio (pin 3D) recortado a su tinta: el webp es vertical, así
+            que `h-* w-auto` + `object-contain` para que no se deforme. */}
+        <img src="/ubic.webp" alt="" width="270" height="512" class="h-6 w-auto shrink-0 object-contain" />
         <span id="city-button-label" class="max-w-[9.5rem] truncate text-left">Elegí tu ciudad</span>
       </button>
 
