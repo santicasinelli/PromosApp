@@ -1,5 +1,7 @@
 import type { APIRoute } from 'astro';
 import { NO_CACHE_HEADERS } from '../../../lib/cache';
+import { getSellerComercioIds } from '../../../lib/sellerAuth';
+import { findOcupacionComercio } from '../../../lib/cupos';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -16,7 +18,9 @@ function addDays(iso: string, n: number): string {
 
 /**
  * Disponibilidad de los cupos diarios de "Destacar en Inicio" e "Instagram"
- * para las fechas pedidas. La UI lo usa para agrisar los días sin lugar.
+ * para las fechas pedidas, más los días que el propio comercio ya tiene tomados
+ * (1 destacada / 1 Instagram por día). La UI lo usa para agrisar los días sin
+ * lugar.
  *
  * La reserva real vive en `reservar_cupos_publicacion` (service_role) y se
  * valida al publicar; acá solo se consulta la tabla `cupo_promocion_dia` vía
@@ -49,17 +53,29 @@ export const GET: APIRoute = async ({ locals, url }) => {
   if (error) return json({ error: error.message }, 500);
 
   // Fechas sin fila en `cupo_promocion_dia` no tienen reservas: cupo completo.
-  const cupos: Record<string, { destacadas: number; instagram: number }> = {};
-  for (const f of pedidas) cupos[f] = { destacadas: 10, instagram: 10 };
+  const cupos: Record<
+    string,
+    { destacadas: number; instagram: number; destacar_promos: string[]; instagram_promos: string[] }
+  > = {};
+  for (const f of pedidas) {
+    cupos[f] = { destacadas: 10, instagram: 10, destacar_promos: [], instagram_promos: [] };
+  }
 
   const queridas = new Set(pedidas);
   for (const row of (data ?? []) as any[]) {
     const key = String(row.fecha);
     if (!queridas.has(key)) continue;
-    cupos[key] = {
-      destacadas: Number(row.destacadas_disponibles ?? 0),
-      instagram: Number(row.instagram_disponibles ?? 0),
-    };
+    cupos[key].destacadas = Number(row.destacadas_disponibles ?? 0);
+    cupos[key].instagram = Number(row.instagram_disponibles ?? 0);
+  }
+
+  // Días que el propio comercio ya tiene tomados: la UI los grisa por la regla
+  // "1 destacada / 1 Instagram por comercio y día".
+  const comercioIds = await getSellerComercioIds(locals.supabase, locals.user.id);
+  const ocupacion = await findOcupacionComercio(locals.supabase, comercioIds, pedidas);
+  for (const f of pedidas) {
+    cupos[f].destacar_promos = ocupacion.destacar[f] ?? [];
+    cupos[f].instagram_promos = ocupacion.instagram[f] ?? [];
   }
 
   return json({ cupos });

@@ -48,7 +48,12 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [cupos, setCupos] = useState<Record<string, { destacadas: number; instagram: number }>>({});
+  const [cupos, setCupos] = useState<
+    Record<
+      string,
+      { destacadas: number; instagram: number; destacar_promos?: string[]; instagram_promos?: string[] }
+    >
+  >({});
   const [cupoWarning, setCupoWarning] = useState<string | null>(null);
 
   const REPUBLISHABLE = ['DRAFT', 'FINISHED'];
@@ -174,6 +179,27 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
 
   function updateDuration(id: string, duration: Duration) {
     setCart((prev) => ({ ...prev, [id]: { ...prev[id], duration } }));
+  }
+
+  // Un día está bloqueado para un adicional si no hay cupo global o si el propio
+  // comercio ya lo tiene tomado en otra promo: publicada (lo informa el servidor)
+  // o elegida en otro item del carrito.
+  function bloqueadoPorComercio(promoId: string, fecha: string, tipo: 'destacar' | 'instagram'): boolean {
+    const ocupantes =
+      (tipo === 'destacar' ? cupos[fecha]?.destacar_promos : cupos[fecha]?.instagram_promos) ?? [];
+    if (ocupantes.some((pid) => pid !== promoId)) return true;
+    for (const [otroId, otro] of Object.entries(cart)) {
+      if (otroId === promoId) continue;
+      const fechas = tipo === 'destacar' ? otro.highlight_home_dates : otro.highlight_instagram_dates;
+      if ((fechas ?? []).includes(fecha)) return true;
+    }
+    return false;
+  }
+
+  function diaBloqueado(promoId: string, fecha: string, tipo: 'destacar' | 'instagram'): boolean {
+    const cupo = tipo === 'destacar' ? cupos[fecha]?.destacadas : cupos[fecha]?.instagram;
+    if ((cupo ?? 10) <= 0) return true;
+    return bloqueadoPorComercio(promoId, fecha, tipo);
   }
 
   const hasItems = cartItems.length > 0;
@@ -312,15 +338,21 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                         type="checkbox"
                         checked={item.highlight_home}
                         onChange={(e) => {
-                          // No se preseleccionan los días sin cupo: quedan en gris
-                          // y el aviso salta si el vendedor los intenta elegir.
+                          if (!e.target.checked) {
+                            updateItem(id, { highlight_home: false, highlight_home_dates: [] });
+                            return;
+                          }
+                          // No se preseleccionan los días sin cupo ni los que el
+                          // comercio ya tiene tomados: quedan en gris y el aviso
+                          // salta si el vendedor los intenta elegir.
                           const available = [...new Set(item.blocks.flatMap((b) => b.dates))]
-                            .filter((d) => (cupos[d]?.destacadas ?? 10) > 0)
+                            .filter((d) => !diaBloqueado(id, d, 'destacar'))
                             .sort();
-                          updateItem(id, {
-                            highlight_home: e.target.checked,
-                            highlight_home_dates: e.target.checked ? available : [],
-                          });
+                          if (available.length === 0) {
+                            setCupoWarning('Ninguno de los días elegidos tiene lugar para Destacar en Inicio.');
+                            return;
+                          }
+                          updateItem(id, { highlight_home: true, highlight_home_dates: available });
                         }}
                         className="sr-only"
                       />
@@ -350,13 +382,18 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                         type="checkbox"
                         checked={item.highlight_instagram}
                         onChange={(e) => {
+                          if (!e.target.checked) {
+                            updateItem(id, { highlight_instagram: false, highlight_instagram_dates: [] });
+                            return;
+                          }
                           const available = [...new Set(item.blocks.flatMap((b) => b.dates))]
-                            .filter((d) => (cupos[d]?.instagram ?? 10) > 0)
+                            .filter((d) => !diaBloqueado(id, d, 'instagram'))
                             .sort();
-                          updateItem(id, {
-                            highlight_instagram: e.target.checked,
-                            highlight_instagram_dates: e.target.checked ? available : [],
-                          });
+                          if (available.length === 0) {
+                            setCupoWarning('Ninguno de los días elegidos tiene lugar para Publicar en Instagram.');
+                            return;
+                          }
+                          updateItem(id, { highlight_instagram: true, highlight_instagram_dates: available });
                         }}
                         className="sr-only"
                       />
@@ -391,7 +428,7 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                             const dt = new Date(d + 'T12:00:00');
                             const label = `${dt.getDate()}/${dt.getMonth() + 1}`;
                             const selected = (item.highlight_home_dates ?? []).includes(d);
-                            const sinCupo = (cupos[d]?.destacadas ?? 10) <= 0;
+                            const sinCupo = diaBloqueado(id, d, 'destacar');
                             return (
                               <button
                                 key={d}
@@ -432,7 +469,7 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                             const dt = new Date(d + 'T12:00:00');
                             const label = `${dt.getDate()}/${dt.getMonth() + 1}`;
                             const selected = (item.highlight_instagram_dates ?? []).includes(d);
-                            const sinCupo = (cupos[d]?.instagram ?? 10) <= 0;
+                            const sinCupo = diaBloqueado(id, d, 'instagram');
                             return (
                               <button
                                 key={d}

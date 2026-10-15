@@ -219,3 +219,60 @@ export function comercioConflictMessage(conflicto: ComercioConflicto): string {
   const concepto = conflicto.destacar ? 'destacar en Inicio' : 'publicar en Instagram';
   return `Tu comercio ya tiene una promo para ${concepto} el ${fecha}. Solo se permite una por día: elegí otro día o desmarcá ese adicional.`;
 }
+
+export interface OcupacionComercio {
+  /** fecha -> ids de promos del comercio que ya destacan ese día */
+  destacar: Record<string, string[]>;
+  /** fecha -> ids de promos del comercio que ya publican en Instagram ese día */
+  instagram: Record<string, string[]>;
+}
+
+/**
+ * Promos del comercio que ya ocupan cada fecha con Destacar / Instagram (estado
+ * `ACTIVE`/`CONFIRMED`). La UI lo usa para grisar los días que el propio
+ * comercio ya tiene tomados, además del cupo global. Solo devuelve las fechas
+ * pedidas. La validación real la hace el trigger.
+ */
+export async function findOcupacionComercio(
+  supabase: SupabaseClient,
+  comercioIds: string[],
+  fechas: string[],
+): Promise<OcupacionComercio> {
+  const destacar: Record<string, string[]> = {};
+  const instagram: Record<string, string[]> = {};
+  if (comercioIds.length === 0 || fechas.length === 0) return { destacar, instagram };
+
+  const pedidas = new Set(fechas.map((f) => String(f).slice(0, 10)));
+
+  const { data: promos, error: promosError } = await supabase
+    .from('promo')
+    .select('id')
+    .in('id_comercio', comercioIds);
+  if (promosError) throw new Error(promosError.message);
+
+  const promoIds = (promos ?? []).map((p: any) => String(p.id));
+  if (promoIds.length === 0) return { destacar, instagram };
+
+  const { data: pubs, error: pubsError } = await supabase
+    .from('promo_publicacion')
+    .select('id_promo, destacar, publicar_instagram, destacar_fechas, instagram_fechas, fechas, estado')
+    .in('id_promo', promoIds)
+    .in('estado', ['ACTIVE', 'CONFIRMED']);
+  if (pubsError) throw new Error(pubsError.message);
+
+  for (const pub of (pubs ?? []) as any[]) {
+    const idPromo = String(pub.id_promo);
+    if (pub.destacar) {
+      for (const f of fechasEfectivas(pub.destacar_fechas, pub.fechas)) {
+        if (pedidas.has(f)) (destacar[f] ??= []).push(idPromo);
+      }
+    }
+    if (pub.publicar_instagram) {
+      for (const f of fechasEfectivas(pub.instagram_fechas, pub.fechas)) {
+        if (pedidas.has(f)) (instagram[f] ??= []).push(idPromo);
+      }
+    }
+  }
+
+  return { destacar, instagram };
+}
