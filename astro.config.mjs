@@ -28,7 +28,11 @@ export default defineConfig({
       dedupe: ['react', 'react-dom'],
     },
     optimizeDeps: {
-      include: ['react', 'react-dom', 'react/jsx-runtime', 'react-dom/client'],
+      // `leaflet` entra por un import dinámico (ver MapView): si queda librado
+      // al descubrimiento tardío, Vite re-optimiza a mitad de la sesión y el
+      // chunk viejo (`deps/leaflet.js?v=...`) empieza a responder 504 hasta que
+      // se recargue la página. Declarado acá, el chunk siempre existe.
+      include: ['react', 'react-dom', 'react/jsx-runtime', 'react-dom/client', 'leaflet'],
     },
   },
   server: { port: 4321 },

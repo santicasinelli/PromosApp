@@ -16,8 +16,34 @@ interface Pin {
   promo?: PromoCardData | null;
 }
 
+/**
+ * Un comercio con sus promos activas en esa dirección. El mapa dibuja un pin
+ * por comercio —no uno por promo— para que varias promos del mismo local no
+ * queden exactamente una encima de la otra: el pin lleva la cantidad y el popup
+ * lista todas.
+ */
+interface Grupo {
+  sellerId: string;
+  businessName: string;
+  lat: number;
+  lon: number;
+  categoria: string | null;
+  promos: Pin[];
+}
+
 const fmt = (n: number) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
+
+/** Escapa lo que viene de la base (nombre de comercio, título de la promo)
+ * antes de meterlo en el HTML del pin y del popup. */
+function esc(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 // Mismo normalizador que promosapp_normalize (minúscula, sin acentos, ñ->n,
 // ç->c) para comparar el nombre de la categoría con el campo `categoria` de
@@ -36,9 +62,10 @@ function norm(s: string): string {
 
 /**
  * MapScreen (flujo 5): accesible desde la Home o desde "Ver en mapa" de una
- * promo. Al tocar un pin se ve un preview (popup de Leaflet) con botón
- * "Ver más" que abre el Drawer de PromoView (mismo evento que usan las
- * PromoCard de la Home).
+ * promo. Un pin por comercio: al tocar se abre un popup con la lista de todas
+ * sus promos activas (foto, precio y acceso directo al Drawer) y el pin lleva
+ * la cantidad cuando hay más de una, así varias promos del mismo local no
+ * quedan apiladas en el mismo punto.
  */
 export default function MapView({ focusSellerId, categories = [] }: { focusSellerId?: string; categories?: CategoryData[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -48,6 +75,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
   const [loading, setLoading] = useState(true);
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
   const [userLoc, setUserLoc] = useState<{ lat: number; lon: number } | null>(null);
+  const [mapError, setMapError] = useState(false);
 
   // Filtrar por categoría (una por vez). `null` = mostrar todas.
   const effectivePins = useMemo(() => {
@@ -56,6 +84,28 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
     const normCat = norm(catName);
     return pins.filter((p) => (p.categoria ?? '') === normCat);
   }, [pins, selectedCat, categories]);
+
+  // Un comercio = un pin. Se agrupa lo que quedó después del filtro de
+  // categoría, así el globito con la cantidad refleja lo que se está viendo.
+  const grupos = useMemo(() => {
+    const porComercio = new Map<string, Grupo>();
+    for (const pin of effectivePins) {
+      let grupo = porComercio.get(pin.seller_id);
+      if (!grupo) {
+        grupo = {
+          sellerId: pin.seller_id,
+          businessName: pin.business_name,
+          lat: pin.lat,
+          lon: pin.lon,
+          categoria: pin.categoria ?? null,
+          promos: [],
+        };
+        porComercio.set(pin.seller_id, grupo);
+      }
+      grupo.promos.push(pin);
+    }
+    return [...porComercio.values()];
+  }, [effectivePins]);
 
   const chipCls = (id: string | null) =>
     `flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
@@ -122,27 +172,33 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
 
       // Pin de la app con el ícono real de la categoría (mismo webp que usa la
       // Home), sin los íconos default de Leaflet. El tamaño escala con el zoom:
-      // más chico al alejar, más grande al acercar.
+      // más chico al alejar, más grande al acercar. Si el comercio tiene más de
+      // una promo activa, el pin lleva un globito rojo con la cantidad.
       const pinSize = (zoom: number) => {
         const factor = Math.min(1.6, Math.max(0.6, Math.pow(1.13, zoom - 13)));
         return Math.round(34 * factor);
       };
 
-      const buildPin = (categoria: string | null | undefined, size: number) => {
+      const buildPin = (categoria: string | null | undefined, size: number, promos: number) => {
         const cat = categories.find((c) => norm(c.nombre) === (categoria ?? ''));
         const img = cat?.image_url ?? null;
         const imgSize = Math.round(size * 0.82);
         const inner = img
-          ? `<img src="${img}" alt="" style="width:${imgSize}px;height:${imgSize}px;object-fit:contain;display:block;" />`
-          : `<span style="font-size:${Math.round(size * 0.44)}px;font-weight:700;color:#D6293B;">${(categoria ?? '?').charAt(0).toUpperCase()}</span>`;
+          ? `<img src="${esc(img)}" alt="" style="width:${imgSize}px;height:${imgSize}px;object-fit:contain;display:block;" />`
+          : `<span style="font-size:${Math.round(size * 0.44)}px;font-weight:700;color:#D6293B;">${esc((categoria ?? '?').charAt(0).toUpperCase())}</span>`;
         const tail = Math.round(size * 0.24);
         const total = size + tail;
         const tW = Math.round(size * 0.18);
+        const b = Math.max(17, Math.round(size * 0.52));
+        const badge = promos > 1
+          ? `<span style="position:absolute;top:${-Math.round(b * 0.28)}px;right:${-Math.round(b * 0.34)}px;box-sizing:border-box;display:grid;place-items:center;min-width:${b}px;height:${b}px;padding:0 ${Math.round(b * 0.18)}px;border-radius:999px;background:#D6293B;border:2px solid #fff;box-shadow:0 1px 4px rgba(35,31,26,0.4);color:#fff;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:${Math.round(b * 0.54)}px;font-weight:700;line-height:1;">${promos}</span>`
+          : '';
         return L.divIcon({
           className: 'app-pin',
           html: `<div style="position:relative;width:${size}px;height:${total}px;">
             <div style="width:${size}px;height:${size}px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 2px 6px rgba(35,31,26,0.35);border:2px solid #fff;overflow:hidden;">${inner}</div>
             <div style="position:absolute;left:50%;top:${size - 2}px;transform:translateX(-50%);width:0;height:0;border-left:${tW}px solid transparent;border-right:${tW}px solid transparent;border-top:${tail}px solid #D6293B;"></div>
+            ${badge}
           </div>`,
           iconSize: [size, total],
           iconAnchor: [size / 2, total],
@@ -150,8 +206,74 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         });
       };
 
+      // Abrir el Drawer es el mismo evento que usan las cards de la Home.
+      const abrirPromo = (pin: Pin) => {
+        window.dispatchEvent(
+          new CustomEvent('promosapp:open-promo', {
+            detail: pin.promo
+              ? { ...pin.promo, fromMap: true }
+              : {
+                  id: pin.id,
+                  title: pin.title,
+                  image_url: null,
+                  original_price: null,
+                  promo_price: pin.promo_price,
+                  is_gold: false,
+                  fromMap: true,
+                  seller: { id: pin.seller_id, business_name: pin.business_name, city: '' },
+                },
+          }),
+        );
+      };
+
+      // Una fila = una promo del comercio: foto, título y precio.
+      const filaPromo = (pin: Pin, i: number) => {
+        const precio = pin.promo?.promo_price ?? pin.promo_price;
+        const original = pin.promo?.original_price ?? null;
+        const precioTxt = precio != null
+          ? `<span class="text-sm font-bold leading-none text-brand">${fmt(precio)}</span>`
+          : '';
+        const anteriorTxt = original != null && precio != null && original > precio
+          ? `<span class="text-[11px] leading-none text-ink-soft line-through">${fmt(original)}</span>`
+          : '';
+        const thumb = pin.promo?.image_url
+          ? `<img src="${esc(pin.promo.image_url)}" alt="" loading="lazy" class="block h-full w-full object-cover" />`
+          : `<span class="grid h-full w-full place-items-center text-sm font-bold text-brand">${esc((pin.title || '?').charAt(0).toUpperCase())}</span>`;
+        return `
+          <li>
+            <button type="button" data-idx="${i}" class="flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-sand-200 focus-visible:bg-sand-200 focus-visible:outline-none active:bg-sand-300">
+              <span class="block h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-sand-200 ring-1 ring-sand-300">${thumb}</span>
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-[13px] font-medium leading-tight text-ink">${esc(pin.title)}</span>
+                <span class="mt-1 flex items-baseline gap-1.5">${precioTxt}${anteriorTxt}</span>
+              </span>
+              <svg class="h-4 w-4 shrink-0 text-ink-soft" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m9 6 6 6-6 6" /></svg>
+            </button>
+          </li>`;
+      };
+
+      // Popup del comercio: encabezado con el nombre y la lista de todas sus
+      // promos activas (con scroll si son muchas).
+      const buildPopup = (grupo: Grupo) => {
+        const el = document.createElement('div');
+        const varias = grupo.promos.length > 1;
+        el.innerHTML = `
+          <div class="border-b border-sand-200 px-3.5 py-3 pr-9">
+            <p class="truncate text-[13px] font-semibold leading-tight text-ink">${esc(grupo.businessName)}</p>
+            ${varias ? `<p class="mt-0.5 text-[11px] leading-tight text-ink-soft">${grupo.promos.length} promos activas</p>` : ''}
+          </div>
+          <ul class="max-h-[18rem] divide-y divide-sand-200 overflow-y-auto">
+            ${grupo.promos.map(filaPromo).join('')}
+          </ul>
+        `;
+        el.querySelectorAll<HTMLElement>('[data-idx]').forEach((fila) => {
+          fila.addEventListener('click', () => abrirPromo(grupo.promos[Number(fila.dataset.idx)]));
+        });
+        return el;
+      };
+
       if (!mapRef.current) {
-        const center: [number, number] = effectivePins[0] ? [effectivePins[0].lat, effectivePins[0].lon] : [-34.6037, -58.3816];
+        const center: [number, number] = grupos[0] ? [grupos[0].lat, grupos[0].lon] : [-34.6037, -58.3816];
         // Mapa lo más limpio posible: sin controles de zoom ni atribución.
         mapRef.current = L.map(containerRef.current, {
           zoomControl: false,
@@ -195,59 +317,38 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       });
       const markers: any[] = [];
 
-      effectivePins.forEach((pin) => {
-        const popupEl = document.createElement('div');
-        popupEl.innerHTML = `
-          <p style="font-weight:600;margin:0 0 2px">${pin.business_name}</p>
-          <p style="margin:0 0 4px">${pin.title}</p>
-          ${pin.promo_price != null ? `<p style="margin:0 0 8px;color:#D6293B;font-weight:700">${fmt(pin.promo_price)}</p>` : ''}
-        `;
-        const btn = document.createElement('button');
-        btn.textContent = 'Ver más';
-        btn.style.cssText =
-          'background:#D6293B;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-weight:600;cursor:pointer';
-        btn.onclick = () => {
-          window.dispatchEvent(
-            new CustomEvent('promosapp:open-promo', {
-              detail: pin.promo
-                ? { ...pin.promo, fromMap: true }
-                : {
-                    id: pin.id,
-                    title: pin.title,
-                    image_url: null,
-                    original_price: null,
-                    promo_price: pin.promo_price,
-                    is_gold: false,
-                    fromMap: true,
-                    seller: { id: pin.seller_id, business_name: pin.business_name, city: '' },
-                  },
-            }),
-          );
-        };
-        popupEl.appendChild(btn);
-
-        const marker = L.marker([pin.lat, pin.lon], { icon: buildPin(pin.categoria, pinSize(map.getZoom())) })
+      grupos.forEach((grupo) => {
+        const marker = L.marker([grupo.lat, grupo.lon], {
+          icon: buildPin(grupo.categoria, pinSize(map.getZoom()), grupo.promos.length),
+          title: grupo.businessName,
+        })
           .addTo(map)
-          .bindPopup(popupEl);
-        (marker as any).categoria = pin.categoria;
+          .bindPopup(buildPopup(grupo), { className: 'app-popup', maxWidth: 360, minWidth: 240, autoPanPadding: [16, 16] });
+        (marker as any).categoria = grupo.categoria;
+        (marker as any).promos = grupo.promos.length;
         markers.push(marker);
-        if (focusSellerId && pin.seller_id === focusSellerId) {
+        if (focusSellerId && grupo.sellerId === focusSellerId) {
           marker.openPopup();
-          map.setView([pin.lat, pin.lon], 15);
+          map.setView([grupo.lat, grupo.lon], 15);
         }
       });
 
       // Redimensionar los pines según el zoom actual.
       map.on('zoomend', () => {
         const z = map.getZoom();
-        markers.forEach((m) => m.setIcon(buildPin(m.categoria, pinSize(z))));
+        markers.forEach((m) => m.setIcon(buildPin(m.categoria, pinSize(z), m.promos)));
       });
+    }).catch(() => {
+      // Si el chunk de Leaflet no carga (caché de Vite desactualizada, red
+      // caída) el contenedor queda vacío sin explicación: se avisa y se ofrece
+      // recargar en vez de dejar un rectángulo en blanco.
+      if (!cancelled) setMapError(true);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [effectivePins, loading, focusSellerId, userLoc]);
+  }, [grupos, loading, focusSellerId, userLoc]);
 
   useEffect(() => {
     return () => {
@@ -290,6 +391,42 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
           0% { transform: scale(0.55); opacity: 0.9; }
           100% { transform: scale(1.4); opacity: 0; }
         }
+        /* Popup de comercio: tarjeta blanca con la lista de sus promos. El
+           contenido lo arma el propio popup, así que se saca el padding y el
+           ancho que Leaflet pone por defecto. */
+        .app-popup .leaflet-popup-content-wrapper {
+          padding: 0;
+          border-radius: 16px;
+          overflow: hidden;
+          box-shadow: 0 10px 30px rgba(35,31,26,0.22);
+        }
+        .app-popup .leaflet-popup-content {
+          margin: 0;
+          width: min(19rem, 80vw);
+          line-height: normal;
+          font-family: 'Google Sans Flex', system-ui, sans-serif;
+        }
+        .app-popup .leaflet-popup-tip {
+          box-shadow: none;
+        }
+        .app-popup a.leaflet-popup-close-button {
+          top: 2px;
+          right: 2px;
+          width: 28px;
+          height: 28px;
+          padding: 0;
+          border-radius: 9999px;
+          color: #5B564E;
+          font-size: 18px;
+          font-weight: 400;
+          line-height: 28px;
+          text-align: center;
+          transition: background-color 0.15s ease;
+        }
+        .app-popup a.leaflet-popup-close-button:hover {
+          background: rgba(35,31,26,0.08);
+          color: #231F1A;
+        }
       `}</style>
       {/* Filtro por categoría, flotando sobre el mapa */}
       {categories.length > 0 && (
@@ -310,6 +447,21 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {mapError && (
+        <div className="pointer-events-none absolute inset-x-0 top-24 z-[1000] flex justify-center px-3">
+          <p className="pointer-events-auto rounded-full bg-ink px-4 py-2 text-sm font-medium text-white shadow-card">
+            No se pudo cargar el mapa.{' '}
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="underline underline-offset-2 hover:text-offer"
+            >
+              Recargar
+            </button>
+          </p>
         </div>
       )}
 
