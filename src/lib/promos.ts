@@ -36,14 +36,23 @@ export function formatDiasValidos(dv: DiasValidos | undefined | null): string {
     return DIAS_SEMANA.filter((d) => dias.includes(d.value)).map((d) => d.corto).join(', ');
   }
 
+  const fechas = fechasDiasValidos(dv);
+  return fechas ? fechas.join(', ') : 'Todos los días';
+}
+
+/**
+ * Fechas puntuales ya formateadas para mostrar (`20/10`), ordenadas y sin
+ * repetidas; `null` si la promo no está en modo `fechas` o no eligió ninguna.
+ * El drawer las pinta en rojo, así que las necesita sueltas.
+ */
+export function fechasDiasValidos(dv: DiasValidos | undefined | null): string[] | null {
+  if (!dv || dv.modo !== 'fechas') return null;
   const fechas = [...new Set(dv.fechas)].sort();
-  if (fechas.length === 0) return 'Todos los días';
-  return fechas
-    .map((f) => {
-      const [, m, d] = f.split('-');
-      return `${Number(d)}/${Number(m)}`;
-    })
-    .join(', ');
+  if (fechas.length === 0) return null;
+  return fechas.map((f) => {
+    const [, m, d] = f.split('-');
+    return `${Number(d)}/${Number(m)}`;
+  });
 }
 
 /**

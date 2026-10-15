@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
-import { estadoDiasSemana, formatDiasValidos, type PromoCardData } from '../lib/promos';
+import { estadoDiasSemana, fechasDiasValidos, formatDiasValidos, type PromoCardData } from '../lib/promos';
 import { subscribeFavorites, toggleFavorite } from '../lib/favoriteStore';
 import LoginPromptModal from './LoginPromptModal';
 
@@ -142,6 +142,7 @@ export default function PromoDrawer() {
   // Modo `semana`: la tira L M M J V S D con los días válidos marcados. En
   // `fechas` o sin restricción devuelve null y se usa el texto de siempre.
   const diasSemana = estadoDiasSemana(promo.dias_validos);
+  const fechasDias = fechasDiasValidos(promo.dias_validos);
 
   const blur = progress * 12;
   const overlay = progress * 0.45;
@@ -285,6 +286,10 @@ export default function PromoDrawer() {
                       {d.letra}
                     </span>
                   ))}
+                </span>
+              ) : fechasDias ? (
+                <span className={`font-semibold ${isDark ? 'text-red-400' : 'text-brand'}`}>
+                  {fechasDias.join(', ')}
                 </span>
               ) : (
                 formatDiasValidos(promo.dias_validos)
