@@ -364,7 +364,14 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                         </InfoTip>
                       </span>
                       <span className="block">
-                        <span className="text-ink-soft text-xs">
+                        {/* Si ya es Pro, este precio ES el de Pro: va con el gradiente. */}
+                        <span
+                          className={
+                            isPro
+                              ? 'gradiente-pro-texto text-xs font-semibold'
+                              : 'text-ink-soft text-xs'
+                          }
+                        >
                           +{fmt(upsellDaily(catalog, 'destacar', isPro))}/día
                         </span>
                         {!isPro && (
@@ -405,7 +412,7 @@ export default function CheckoutCart({ initialPromoId }: { initialPromoId?: stri
                         </InfoTip>
                       </span>
                       <span className="block">
-                        <span className="text-ink-soft text-xs">
+                        <span className={isPro ? 'gradiente-pro-texto text-xs font-semibold' : 'text-ink-soft text-xs'}>
                           +{fmt(upsellDaily(catalog, 'instagram', isPro))}/día
                         </span>
                         {!isPro && (
