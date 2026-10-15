@@ -3,7 +3,7 @@ import { getSupabaseServiceClient } from '../../../lib/supabaseServer';
 import { loadPublicationPlanIds } from '../../../lib/priceCatalog';
 import { countActivePromos, getSellerComercioIds, ESTADOS_PROMO_ACTIVA } from '../../../lib/sellerAuth';
 import { activePromosLimitMessage, maxActivePromos } from '../../../lib/pricing';
-import { findCupoConflict, cupoLimitMessage, type CupoSolicitud } from '../../../lib/cupos';
+import { findCupoConflict, cupoLimitMessage, findComercioConflict, comercioConflictMessage, type CupoSolicitud } from '../../../lib/cupos';
 
 export const POST = async ({ request, url }: any) => {
   const body = await request.json().catch(() => ({}));
@@ -139,6 +139,39 @@ export const POST = async ({ request, url }: any) => {
         return new Response('ok', { status: 200 });
       }
 
+      // Última puerta del tope por comercio: una sola destacada en Inicio y una
+      // sola para Instagram por día. Igual que el cupo diario, puede haberse
+      // llenado entre el checkout y el pago, así que se re-chequea acá.
+      const { data: promosCarrito } = await supabase
+        .from('promo')
+        .select('id, id_comercio')
+        .in('id', [...byPromo.keys()]);
+      const comercioDePromo = new Map((promosCarrito ?? []).map((p: any) => [p.id, p.id_comercio]));
+
+      const comercioConflict = await findComercioConflict(
+        supabase,
+        [...byPromo.entries()].flatMap(([promoId, promoItems]) => {
+          const id_comercio = comercioDePromo.get(promoId);
+          if (!id_comercio) return [];
+          const homeItem = promoItems.find((i: any) => i.descripcion === 'highlight_home');
+          const igItem = promoItems.find((i: any) => i.descripcion === 'highlight_instagram');
+          return [
+            {
+              id_promo: promoId,
+              id_comercio,
+              destacar_fechas: (homeItem?.fechas ?? []) as string[],
+              instagram_fechas: (igItem?.fechas ?? []) as string[],
+            },
+          ];
+        }),
+      );
+      if (comercioConflict) {
+        console.error(`Orden ${orderId}: ${comercioConflictMessage(comercioConflict)} Orden cancelada.`);
+        await supabase.from('pago').insert({ ...pagoRow, estado: 'APPROVED' });
+        await supabase.from('orden').update({ estado: 'CANCELLED' }).eq('id', orderId);
+        return new Response('ok', { status: 200 });
+      }
+
       await supabase.from('pago').insert({ ...pagoRow, estado: 'APPROVED' });
 
       const planByDays = await loadPublicationPlanIds(supabase);
@@ -184,7 +217,7 @@ export const POST = async ({ request, url }: any) => {
 
         // Publicación financiada con compra individual: `id_plan_publicacion` /
         // `id_orden_item` y nunca `id_suscripcion` (README 12.1, regla de origen).
-        await supabase.from('promo_publicacion').insert({
+        const { error: pubError } = await supabase.from('promo_publicacion').insert({
           id_promo: promoId,
           id_plan_publicacion: planId,
           id_orden_item: promoRows[0]?.id ?? null,
@@ -204,6 +237,14 @@ export const POST = async ({ request, url }: any) => {
           precio_total: totalPrice,
           estado: 'CONFIRMED',
         });
+        if (pubError) {
+          // El trigger de la base es la última palabra: si entre el chequeo de
+          // arriba y este insert otra compra ocupó el día, la publicación no se
+          // crea. Se deja registro para revisar la orden (el pago ya se guardó).
+          console.error(
+            `Orden ${orderId}: no se pudo publicar la promo ${promoId}: ${pubError.message}`,
+          );
+        }
       }
 
       const hasSubscription = (items ?? []).some((i: any) => i.descripcion === 'pro_subscription');

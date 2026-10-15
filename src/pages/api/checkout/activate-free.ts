@@ -6,7 +6,7 @@ import {
 import { priceCart, activePromosLimitMessage, maxActivePromos, type CartItemInput } from '../../../lib/pricing';
 import { getSupabaseServiceClient } from '../../../lib/supabaseServer';
 import { loadPriceCatalog } from '../../../lib/priceCatalog';
-import { findCupoConflict, cupoLimitMessage } from '../../../lib/cupos';
+import { findCupoConflict, cupoLimitMessage, findComercioConflict, comercioConflictMessage } from '../../../lib/cupos';
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -44,12 +44,13 @@ export const POST = async ({ request, locals }: any) => {
   // (map_promos hace INNER JOIN con categoria). Se valida acá, antes de publicar.
   const { data: cartPromos } = await locals.supabase
     .from('promo')
-    .select('id, id_categoria')
+    .select('id, id_categoria, id_comercio')
     .in('id_comercio', comercioIds)
     .in('id', items.map((i) => i.promo_id));
   if ((cartPromos ?? []).some((p: any) => !p.id_categoria)) {
     return json({ error: 'Elegí una categoría antes de publicar la promo.' }, 400);
   }
+  const comercioDePromo = new Map((cartPromos ?? []).map((p: any) => [p.id, p.id_comercio]));
 
   const limit = maxActivePromos(true);
   const activeCount = await countActivePromos(locals.supabase, comercioIds);
@@ -95,6 +96,19 @@ export const POST = async ({ request, locals }: any) => {
     ]),
   );
   if (cupoConflict) return json({ error: cupoLimitMessage(cupoConflict) }, 400);
+
+  // Tope por comercio: una sola destacada en Inicio y una sola para Instagram
+  // por día. La base también lo exige; acá se avisa antes de publicar.
+  const comercioConflict = await findComercioConflict(
+    service,
+    pricing.items.map((i) => ({
+      id_promo: i.promo_id,
+      id_comercio: comercioDePromo.get(i.promo_id) ?? '',
+      destacar_fechas: i.highlight_home_dates,
+      instagram_fechas: i.highlight_instagram_dates,
+    })),
+  );
+  if (comercioConflict) return json({ error: comercioConflictMessage(comercioConflict) }, 400);
 
   for (const item of items) {
     const priced = pricedByPromo.get(item.promo_id);

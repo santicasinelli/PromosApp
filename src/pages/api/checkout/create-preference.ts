@@ -13,7 +13,7 @@ import {
 } from '../../../lib/pricing';
 import { getPreferenceClient } from '../../../lib/mercadopago';
 import { loadAdditionalIds, loadPriceCatalog } from '../../../lib/priceCatalog';
-import { findCupoConflict, cupoLimitMessage } from '../../../lib/cupos';
+import { findCupoConflict, cupoLimitMessage, findComercioConflict, comercioConflictMessage } from '../../../lib/cupos';
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -153,9 +153,11 @@ export const POST = async ({ request, locals }: any) => {
 
     const { data: ownPromos } = await locals.supabase
       .from('promo')
-      .select('id, estado, id_categoria')
+      .select('id, estado, id_categoria, id_comercio')
       .in('id_comercio', comercioIds)
       .in('id', items.map((i) => i.promo_id));
+
+    const comercioDePromo = new Map((ownPromos ?? []).map((p: any) => [p.id, p.id_comercio]));
 
     const ownIds = new Set((ownPromos ?? []).map((p: any) => p.id));
     if (items.some((i) => !ownIds.has(i.promo_id))) {
@@ -203,6 +205,20 @@ export const POST = async ({ request, locals }: any) => {
       ]),
     );
     if (cupoConflict) return json({ error: cupoLimitMessage(cupoConflict) }, 400);
+
+    // Tope por comercio: una sola destacada en Inicio y una sola para Instagram
+    // por día. Se valida antes de cobrar (la base lo vuelve a exigir por si otra
+    // compra se adelanta entre este chequeo y el pago).
+    const comercioConflict = await findComercioConflict(
+      locals.supabase,
+      pricing.items.map((i) => ({
+        id_promo: i.promo_id,
+        id_comercio: comercioDePromo.get(i.promo_id) ?? '',
+        destacar_fechas: i.highlight_home_dates,
+        instagram_fechas: i.highlight_instagram_dates,
+      })),
+    );
+    if (comercioConflict) return json({ error: comercioConflictMessage(comercioConflict) }, 400);
 
     total = pricing.total;
     subtotal = pricing.subtotal;
