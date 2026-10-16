@@ -171,11 +171,16 @@ export default function PromoDrawer() {
         {/* Aclarado/oscurecido parejo que crece con el scroll */}
         <div className={`absolute inset-0 ${isDark ? 'bg-ink' : 'bg-white'}`} style={{ opacity: overlay }} />
 
-        {/* Base difuminada desde el inicio (vista inicial): clara con texto
-            oscuro, u oscura con texto blanco según la imagen. */}
-        <div className={`pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t to-transparent ${
-          isDark ? 'from-ink/90 via-ink/35' : 'from-white/90 via-white/35'
-        }`} />
+        {/* Base difuminada: al abrir la foto se ve nítida y el velo aparece
+            recién al hacer scroll (igual que el blur), que es cuando el texto
+            se apoya sobre la imagen. Claro con texto oscuro, u oscuro con texto
+            blanco según la foto. */}
+        <div
+          className={`pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t to-transparent transition-opacity duration-150 ${
+            isDark ? 'from-ink/90 via-ink/35' : 'from-white/90 via-white/35'
+          }`}
+          style={{ opacity: progress }}
+        />
 
         {/* Corazón de favoritas: arriba a la izquierda, en espejo con el botón
             de cerrar. Guarda/quita la promo; sin sesión abre el prompt de
