@@ -7,10 +7,18 @@ let testModeLogged = false;
  * Credenciales de Mercado Pago.
  *
  * MODO PRUEBA (temporal, para terminar la integración): si `TEST_MP_ACCESS_TOKEN`
- * está seteado, el backend usa esas credenciales de sandbox y Mercado Pago
- * responde `live_mode: false`. Las credenciales reales (`MP_ACCESS_TOKEN`) nunca
- * se tocan: para volver a producción alcanza con vaciar o borrar la variable de
- * prueba (en `.env` y en las Environment Variables de Vercel).
+ * está seteado, el backend usa esas credenciales y manda al comprador al
+ * checkout de sandbox de Mercado Pago (ver create-preference). Las credenciales
+ * reales (`MP_ACCESS_TOKEN`) nunca se tocan: para volver a producción alcanza
+ * con vaciar o borrar la variable de prueba (en `.env` y en las Environment
+ * Variables de Vercel).
+ *
+ * Ojo: con estas credenciales Mercado Pago **sigue respondiendo `live_mode:
+ * true`**, incluso pagando por `sandbox.mercadopago.com.ar` (verificado el
+ * 15/10/2026 con la credencial de prueba del panel nuevo). `live_mode` no sirve
+ * como indicador de sandbox acá: lo que confirma que el pago es de prueba es que
+ * el vendedor y el comprador son usuarios de prueba y la tarjeta es la de test
+ * (titular APRO).
  */
 /**
  * true cuando el backend está usando las credenciales de prueba.
@@ -30,7 +38,7 @@ function getAccessToken(): string {
     if (!testModeLogged) {
       testModeLogged = true;
       console.warn(
-        '[MercadoPago] Modo PRUEBA activo (TEST_MP_ACCESS_TOKEN seteado): los pagos van a sandbox (live_mode: false). Vaciá esa variable para volver a producción.',
+        '[MercadoPago] Modo PRUEBA activo (TEST_MP_ACCESS_TOKEN seteado): el comprador va al checkout de sandbox de Mercado Pago (sin plata real). Vaciá esa variable para volver a producción.',
       );
     }
     return testAccessToken;
