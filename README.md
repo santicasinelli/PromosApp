@@ -38,9 +38,10 @@ Marketplace hiperlocal de promociones. Astro (SSR) + Supabase (PostGIS) + Tailwi
 ## Configuración de Mercado Pago
 
 1. Creá una aplicación en https://www.mercadopago.com.ar/developers/panel
-2. Copiá el **Access Token** (de prueba o de producción) a `MP_ACCESS_TOKEN` en `.env`.
-3. Para probar pagos en modo sandbox, usá las [tarjetas de prueba de Mercado Pago](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro/additional-content/your-integrations/test/cards) y una cuenta de comprador de test.
-4. El webhook necesita ser accesible públicamente — en local podés usar [ngrok](https://ngrok.com/) o similar y setear `PUBLIC_SITE_URL` a esa URL mientras probás.
+2. Copiá el **Access Token de producción** a `MP_ACCESS_TOKEN` y la **Public Key** a `PUBLIC_MP_PUBLIC_KEY` en `.env`.
+3. Para probar en modo sandbox, copiá las **credenciales de prueba** de esa misma aplicación (Panel → Tus integraciones → tu aplicación → *Credenciales de prueba*) a `TEST_MP_ACCESS_TOKEN` y `PUBLIC_TEST_MP_PUBLIC_KEY`. Con `TEST_MP_ACCESS_TOKEN` seteado el backend usa sandbox (`live_mode: false`) y las credenciales reales quedan intactas; para volver a producción alcanza con vaciar o borrar esas dos variables. Las mismas variables van en las Environment Variables de Vercel (el webhook de producción es el que acredita los pagos, así que producción también tiene que correr con las de prueba mientras se testea).
+4. Para probar pagos en modo sandbox, usá las [tarjetas de prueba de Mercado Pago](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro/additional-content/your-integrations/test/cards) y una cuenta de comprador de test.
+5. El webhook necesita ser accesible públicamente — en local podés usar [ngrok](https://ngrok.com/) o similar y setear `PUBLIC_SITE_URL` a esa URL mientras probás.
 
 
 ## Nota sobre geocoding

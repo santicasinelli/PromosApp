@@ -21,6 +21,10 @@ interface ImportMetaEnv {
   readonly SUPABASE_SERVICE_ROLE_KEY: string;
   readonly MP_ACCESS_TOKEN: string;
   readonly PUBLIC_MP_PUBLIC_KEY: string;
+  // Credenciales de prueba de Mercado Pago (sandbox). Si estan seteadas, el
+  // backend las usa en lugar de las reales: ver src/lib/mercadopago.ts.
+  readonly TEST_MP_ACCESS_TOKEN?: string;
+  readonly PUBLIC_TEST_MP_PUBLIC_KEY?: string;
   readonly PUBLIC_SITE_URL: string;
   readonly ADMIN_USERNAME: string;
   readonly ADMIN_PASSWORD: string;
