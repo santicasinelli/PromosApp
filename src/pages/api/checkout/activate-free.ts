@@ -45,11 +45,16 @@ export const POST = async ({ request, locals }: any) => {
   // (map_promos hace INNER JOIN con categoria). Se valida acá, antes de publicar.
   const { data: cartPromos } = await locals.supabase
     .from('promo')
-    .select('id, id_categoria, id_comercio')
+    .select('id, id_categoria, id_comercio, promo_imagen ( path )')
     .in('id_comercio', comercioIds)
     .in('id', items.map((i) => i.promo_id));
   if ((cartPromos ?? []).some((p: any) => !p.id_categoria)) {
     return json({ error: 'Elegí una categoría antes de publicar la promo.' }, 400);
+  }
+
+  // La imagen también es obligatoria: es la foto de la tarjeta y del detalle.
+  if ((cartPromos ?? []).some((p: any) => !(p.promo_imagen ?? []).length)) {
+    return json({ error: 'Subí una imagen antes de publicar la promo.' }, 400);
   }
   const comercioDePromo = new Map((cartPromos ?? []).map((p: any) => [p.id, p.id_comercio]));
 

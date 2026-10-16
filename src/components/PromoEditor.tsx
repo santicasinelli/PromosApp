@@ -136,6 +136,7 @@ export default function PromoEditor({
 
   function nextStep() {
     if (step === 0 && !form.nombre.trim()) return;
+    if (step === 2 && !form.image_url) return;
     if (step === 4 && !form.id_categoria) return;
     if (step < STEP_COUNT - 1) setStep(step + 1);
   }
@@ -461,6 +462,11 @@ export default function PromoEditor({
                 JPG, PNG o WebP. Máximo 5 MB. Después vas a poder recortarla para
                 la portada.
               </p>
+              {step === 2 && !form.image_url && (
+                <p className="text-xs text-red-600">
+                  Subí una imagen para continuar: es la foto que se ve en la tarjeta.
+                </p>
+              )}
               {form.image_url && (
                 <img
                   src={form.image_url}
@@ -705,7 +711,7 @@ export default function PromoEditor({
                 Siguiente →
               </button>
             ) : promoId ? (
-              form.id_categoria ? (
+              form.id_categoria && form.image_url ? (
                 <a href={`/checkout?promo=${promoId}`} className="btn-primary shrink-0">
                   {published ? 'Aplicar cambios' : 'Continuar a publicar →'}
                 </a>
@@ -713,10 +719,14 @@ export default function PromoEditor({
                 <button
                   type="button"
                   disabled
-                  title="Elegí una categoría para publicar"
+                  title={
+                    !form.image_url
+                      ? 'Subí una imagen antes de publicar'
+                      : 'Elegí una categoría antes de publicar'
+                  }
                   className="btn-primary shrink-0"
                 >
-                  Elegí una categoría
+                  {!form.image_url ? 'Falta la imagen' : 'Falta la categoría'}
                 </button>
               )
             ) : (

@@ -166,7 +166,7 @@ export const POST = async ({ request, locals }: any) => {
 
     const { data: ownPromos } = await locals.supabase
       .from('promo')
-      .select('id, estado, id_categoria, id_comercio')
+      .select('id, estado, id_categoria, id_comercio, promo_imagen ( path )')
       .in('id_comercio', comercioIds)
       .in('id', items.map((i) => i.promo_id));
 
@@ -181,6 +181,11 @@ export const POST = async ({ request, locals }: any) => {
     // (map_promos hace INNER JOIN con categoria). Se valida antes de cobrar.
     if ((ownPromos ?? []).some((p: any) => !p.id_categoria)) {
       return json({ error: 'Elegí una categoría antes de publicar la promo.' }, 400);
+    }
+
+    // La imagen también es obligatoria: es la foto de la tarjeta y del detalle.
+    if ((ownPromos ?? []).some((p: any) => !(p.promo_imagen ?? []).length)) {
+      return json({ error: 'Subí una imagen antes de publicar la promo.' }, 400);
     }
 
     // Límite de promos activas simultáneas del plan. Se valida acá y no en el
