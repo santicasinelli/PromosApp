@@ -637,14 +637,19 @@ Representa **una publicación concreta de una promoción durante un período esp
 | `id_plan_publicacion` | `uuid` | FK → `plan_publicacion.id`, Nullable | Producto comprado |
 | `id_suscripcion` | `uuid` | FK → `suscripcion.id`, Nullable | Suscripción Pro |
 | `id_orden_item` | `uuid` | FK → `orden_item.id`, Nullable | Item de orden asociado |
-| `inicio` | `timestamptz` | NOT NULL | Inicio |
-| `fin` | `timestamptz` | NOT NULL | Fin |
+| `id_orden_item` | `uuid` | FK → `orden_item.id`, Nullable | Item de orden asociado |
+| `inicio` | `timestamptz` | NOT NULL | Inicio (00:00 hora argentina) |
+| `fin` | `timestamptz` | NOT NULL | Fin (00:00 hora argentina del día siguiente) |
 | `destacar` | `bool` | NOT NULL | Destacar en inicio |
 | `publicar_instagram` | `bool` | NOT NULL | Historia de Instagram |
 | `precio_base` | `numeric` | ≥ 0 | Precio de publicación |
 | `precio_adicionales` | `numeric` | ≥ 0 | Precio de adicionales |
 | `precio_total` | `numeric` | ≥ 0 | Total |
 | `created_at` | `timestamptz` | NOT NULL | Creación |
+| `estado` | `publicacion_estado` | NOT NULL | `CONFIRMED` / `ACTIVE` / `FINISHED` |
+| `fechas` | `date[]` | NOT NULL | Días publicados |
+| `destacar_fechas` | `date[]` | NOT NULL | Días destacados (subconjunto de `fechas`) |
+| `instagram_fechas` | `date[]` | NOT NULL | Días de Instagram (subconjunto de `fechas`) |
 
 ### Regla de origen
 
@@ -663,6 +668,19 @@ id_suscripcion != NULL
 ```
 
 Nunca ambas al mismo tiempo.
+
+### Días de publicación
+
+Los días son **días argentinos** (UTC-3, sin horario de verano): `fechas` guarda
+los días elegidos en el calendario y `inicio` / `fin` la ventana que los cubre,
+de las 00:00 ART del primer día a las 00:00 ART del día siguiente al último (los
+arma `ventanaPublicacion`, en `src/lib/promos.ts`).
+
+La base corre en UTC, así que no se compara contra `current_date` (a las 21:00
+ART esa fecha ya cambió): las funciones usan `promosapp_hoy()`, el día argentino
+(`supabase/migrations/20261015500000_home_dias_argentina.sql`). Con la ventana en
+UTC, a partir de las 21:00 ART desaparecían de la Home y del mapa las promos de
+ese día, incluidas las destacadas.
 
 ---
 

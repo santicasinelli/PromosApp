@@ -1,6 +1,7 @@
 import { getPaymentClient } from '../../../lib/mercadopago';
 import { getSupabaseServiceClient } from '../../../lib/supabaseServer';
 import { loadPublicationPlanIds } from '../../../lib/priceCatalog';
+import { ventanaPublicacion } from '../../../lib/promos';
 import { countActivePromos, getSellerComercioIds, ESTADOS_PROMO_ACTIVA } from '../../../lib/sellerAuth';
 import { activePromosLimitMessage, maxActivePromos } from '../../../lib/pricing';
 import { findCupoConflict, cupoLimitMessage, findComercioConflict, comercioConflictMessage, type CupoSolicitud } from '../../../lib/cupos';
@@ -202,10 +203,9 @@ export const POST = async ({ request, url }: any) => {
           .reduce((acc: number, i: any) => acc + Number(i.subtotal ?? 0), 0);
         const totalPrice = basePrice + upsellPrice;
 
-        const inicio = uniqueDates[0] + 'T00:00:00.000Z';
-        const finDate = new Date(uniqueDates[uniqueDates.length - 1] + 'T00:00:00.000Z');
-        finDate.setUTCDate(finDate.getUTCDate() + 1);
-        const fin = finDate.toISOString();
+        // De 00:00 ART del primer día a 00:00 ART del día siguiente al último:
+        // con medianoche UTC el día terminaba a las 21:00 ART.
+        const { inicio, fin } = ventanaPublicacion(uniqueDates);
 
         // El plan se busca por la cantidad de días publicados. Si el vendedor
         // combinó bloques de duraciones distintas no hay un plan que lo cubra:

@@ -7,6 +7,7 @@ import { priceCart, activePromosLimitMessage, maxActivePromos, type CartItemInpu
 import { getSupabaseServiceClient } from '../../../lib/supabaseServer';
 import { loadPriceCatalog } from '../../../lib/priceCatalog';
 import { findCupoConflict, cupoLimitMessage, findComercioConflict, comercioConflictMessage } from '../../../lib/cupos';
+import { ventanaPublicacion } from '../../../lib/promos';
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -113,10 +114,9 @@ export const POST = async ({ request, locals }: any) => {
     const allDates = [...new Set(item.blocks.flatMap((b) => b.dates))].sort();
     if (!priced || allDates.length === 0) continue;
 
-    const inicio = allDates[0] + 'T00:00:00.000Z';
-    const finDate = new Date(allDates[allDates.length - 1] + 'T00:00:00.000Z');
-    finDate.setUTCDate(finDate.getUTCDate() + 1);
-    const fin = finDate.toISOString();
+    // De 00:00 ART del primer día a 00:00 ART del día siguiente al último:
+    // con medianoche UTC el día terminaba a las 21:00 ART.
+    const { inicio, fin } = ventanaPublicacion(allDates);
 
     const hasHome = priced.highlight_home;
     const hasInstagram = priced.highlight_instagram;

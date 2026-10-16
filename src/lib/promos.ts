@@ -321,3 +321,21 @@ export async function getHomeSections(
     all: bySection('all'),
   };
 }
+
+/**
+ * Ventana de una publicación (`promo_publicacion.inicio` / `fin`) a partir de
+ * los días elegidos en el calendario.
+ *
+ * Los días son días argentinos, pero la base corre en UTC: guardar la ventana
+ * con medianoche UTC hacía que un día terminara a las 21:00 ART (00:00 UTC del
+ * día siguiente), así que las promos desaparecían de la Home y del mapa tres
+ * horas antes. Argentina no tiene horario de verano: UTC-3 todo el año
+ * (`supabase/migrations/20261015500000_home_dias_argentina.sql`).
+ */
+export function ventanaPublicacion(fechas: string[]): { inicio: string; fin: string } {
+  const dias = [...new Set(fechas.filter(Boolean))].sort();
+  const inicio = `${dias[0]}T00:00:00-03:00`;
+  const finDate = new Date(`${dias[dias.length - 1]}T00:00:00-03:00`);
+  finDate.setUTCDate(finDate.getUTCDate() + 1);
+  return { inicio, fin: finDate.toISOString() };
+}
