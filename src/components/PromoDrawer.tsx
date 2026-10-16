@@ -242,38 +242,16 @@ export default function PromoDrawer() {
           onScroll={handleScroll}
           className="relative z-10 flex flex-1 flex-col gap-4 overflow-y-auto p-5"
         >
-          {/* Vista inicial: la foto ocupa todo el drawer y, abajo sobre la base
-              difuminada, el comercio con su logo y el título de la promo. El
-              resto (descripción, días, precio y botones) queda debajo y sube al
-              hacer scroll, que es lo que va difuminando la imagen. */}
+          {/* Vista inicial: solo la foto y, abajo, la pista para deslizar. Todo
+              el resto (comercio, título, descripción, días, precio y botones)
+              arranca debajo del pliegue y sube al hacer scroll, que es lo que
+              va difuminando la imagen. */}
           <div className="flex min-h-full shrink-0 flex-col justify-end">
-            <div className="flex items-center gap-2">
-              {promo.seller.logo_url && (
-                <img
-                  src={promo.seller.logo_url}
-                  alt=""
-                  className="h-6 w-6 rounded-md object-cover ring-1 ring-sand-300 sm:h-7 sm:w-7"
-                  loading="lazy"
-                  draggable={false}
-                />
-              )}
-              <a
-                href={`/comercio/${promo.seller.id}`}
-                className={`min-w-0 flex-1 truncate text-[13px] font-semibold tracking-wide sm:text-[15px] ${
-                  isDark ? 'text-white/90 hover:text-white' : 'text-ink hover:text-brand'
-                }`}
-              >
-                {promo.seller.business_name}
-              </a>
-            </div>
-            <h2 className={`mt-1 font-display text-2xl font-bold leading-snug ${isDark ? 'text-white' : 'text-ink'}`}>{promo.title}</h2>
-
-            {/* Pista para deslizar: va debajo del título, en la vista inicial,
-                y se desvanece apenas se empieza a scrollear. Es solo un
-                indicador, no se puede tocar. */}
+            {/* Pista para deslizar: se desvanece apenas se empieza a scrollear.
+                Es solo un indicador, no se puede tocar. */}
             <div
               aria-hidden="true"
-              className="pointer-events-none mt-4 flex flex-col items-center gap-1.5 transition-opacity duration-150"
+              className="pointer-events-none flex flex-col items-center gap-1.5 transition-opacity duration-150"
               style={{ opacity: Math.max(0, 1 - progress * 2.5) }}
             >
               <span
@@ -300,8 +278,28 @@ export default function PromoDrawer() {
           </div>
 
           {/* El bloque de abajo arranca un poco más abajo para que en la vista
-              inicial no se asome nada más que la foto, el comercio y el título. */}
+              inicial no se asome nada más que la foto y la pista. */}
           <div className="mt-2 flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              {promo.seller.logo_url && (
+                <img
+                  src={promo.seller.logo_url}
+                  alt=""
+                  className="h-6 w-6 rounded-md object-cover ring-1 ring-sand-300 sm:h-7 sm:w-7"
+                  loading="lazy"
+                  draggable={false}
+                />
+              )}
+              <a
+                href={`/comercio/${promo.seller.id}`}
+                className={`min-w-0 flex-1 truncate text-[13px] font-semibold tracking-wide sm:text-[15px] ${
+                  isDark ? 'text-white/90 hover:text-white' : 'text-ink hover:text-brand'
+                }`}
+              >
+                {promo.seller.business_name}
+              </a>
+            </div>
+            <h2 className={`font-display text-2xl font-bold leading-snug ${isDark ? 'text-white' : 'text-ink'}`}>{promo.title}</h2>
             {description && (
               <p className={`whitespace-pre-line text-sm leading-relaxed ${isDark ? 'text-white/75' : 'text-ink-soft'}`}>{description}</p>
             )}
