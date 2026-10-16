@@ -170,13 +170,16 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
                     )}
                   </>
                 )}
-                <div className="mt-1 flex gap-3 text-sm">
+                <div className="mt-1 flex items-center gap-3 text-sm">
                   {p.estado === 'DRAFT' && (
                     <>
                       <a href={`/seller/promo/${p.id}`} className="font-medium text-brand hover:underline">
                         Continuar editando
                       </a>
-                      <a href={`/checkout?promo=${p.id}`} className="font-medium text-moss hover:underline">
+                      <a
+                        href={`/checkout?promo=${p.id}`}
+                        className="gradiente-pro inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                      >
                         Publicar
                       </a>
                       <button onClick={() => handleDelete(p.id)} className="text-ink-soft hover:text-brand-dark">
@@ -196,7 +199,10 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
                   )}
                   {p.estado === 'FINISHED' && (
                     <>
-                      <a href={`/checkout?promo=${p.id}`} className="font-medium text-moss hover:underline">
+                      <a
+                        href={`/checkout?promo=${p.id}`}
+                        className="gradiente-pro inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                      >
                         Volver a publicar
                       </a>
                       <a href={`/seller/promo/${p.id}`} className="font-medium text-brand hover:underline">
