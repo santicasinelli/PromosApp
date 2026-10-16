@@ -267,6 +267,36 @@ export default function PromoDrawer() {
               </a>
             </div>
             <h2 className={`mt-1 font-display text-2xl font-bold leading-snug ${isDark ? 'text-white' : 'text-ink'}`}>{promo.title}</h2>
+
+            {/* Pista para deslizar: va debajo del título, en la vista inicial,
+                y se desvanece apenas se empieza a scrollear. Es solo un
+                indicador, no se puede tocar. */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none mt-4 flex flex-col items-center gap-1.5 transition-opacity duration-150"
+              style={{ opacity: Math.max(0, 1 - progress * 2.5) }}
+            >
+              <span
+                className={`grid h-9 w-9 place-items-center rounded-full shadow-sm ring-1 backdrop-blur-sm ${
+                  isDark ? 'bg-white/10 text-white/75 ring-white/25' : 'bg-white/55 text-ink-soft/80 ring-ink/10'
+                }`}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-4 w-4 animate-bounce"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="m18 15-6-6-6 6" />
+                </svg>
+              </span>
+              <span className={`text-[11px] font-medium tracking-wide ${isDark ? 'text-white/70' : 'text-ink-soft/80'}`}>
+                Más información
+              </span>
+            </div>
           </div>
 
           {/* El bloque de abajo arranca un poco más abajo para que en la vista
