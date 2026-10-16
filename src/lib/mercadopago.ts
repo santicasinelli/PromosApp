@@ -12,6 +12,17 @@ let testModeLogged = false;
  * se tocan: para volver a producción alcanza con vaciar o borrar la variable de
  * prueba (en `.env` y en las Environment Variables de Vercel).
  */
+/**
+ * true cuando el backend está usando las credenciales de prueba.
+ *
+ * No alcanza con la credencial para que el pago sea de sandbox: el comprador
+ * tiene que entrar por `sandbox_init_point` (ver create-preference), si no
+ * Mercado Pago marca el pago como `live_mode: true` igual.
+ */
+export function isTestMode(): boolean {
+  return Boolean(import.meta.env.TEST_MP_ACCESS_TOKEN);
+}
+
 function getAccessToken(): string {
   const testAccessToken = import.meta.env.TEST_MP_ACCESS_TOKEN;
 

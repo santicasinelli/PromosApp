@@ -11,12 +11,25 @@ import {
   PRO_PLAN_PRICE,
   type CartItemInput,
 } from '../../../lib/pricing';
-import { getPreferenceClient } from '../../../lib/mercadopago';
+import { getPreferenceClient, isTestMode } from '../../../lib/mercadopago';
 import { loadAdditionalIds, loadPriceCatalog } from '../../../lib/priceCatalog';
 import { findCupoConflict, cupoLimitMessage, findComercioConflict, comercioConflictMessage } from '../../../lib/cupos';
 
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+/**
+ * URL del checkout a la que se manda al comprador.
+ *
+ * `init_point` apunta al checkout de producción: aunque la credencial sea de
+ * prueba, el pago queda marcado por Mercado Pago con `live_mode: true`. En modo
+ * prueba hay que usar `sandbox_init_point` (https://sandbox.mercadopago.com.ar)
+ * para que el pago sea realmente de sandbox.
+ */
+function getCheckoutUrl(preference: { init_point?: string; sandbox_init_point?: string }) {
+  if (!isTestMode()) return preference.init_point;
+  return preference.sandbox_init_point ?? preference.init_point;
 }
 
 interface OrderItemPayload {
@@ -291,7 +304,7 @@ export const POST = async ({ request, locals }: any) => {
       },
     });
 
-    return json({ init_point: preference.init_point, order_id: order.id });
+    return json({ init_point: getCheckoutUrl(preference), order_id: order.id });
   } catch (err: any) {
     return json({ error: err.message ?? 'Error creando la preferencia de pago en Mercado Pago' }, 500);
   }
