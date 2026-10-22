@@ -29,7 +29,8 @@ const cityHint = Astro.cookies.get('promosapp_city')?.value ?? null;
         curvas se ve el rojo de este bloque, justo entre los filtros y las
         categorías. El padding vive en el padre (y no como margin en la
         sección): con margin el margen se "come" el fondo del padre y la
-        franja de separación salía blanca. */}
+        franja de separación salía blanca (y el rojo de las esquinas
+        desaparecía). */}
     <div class="bg-brand pt-4">
       <CategoryPills categories={categories} />
     </div>
