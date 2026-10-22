@@ -12,10 +12,38 @@ try {
   filtros = [];
 }
 
-const chips = filtros.map((f) => ({
-  ...f,
-  iconUrl: filterIconUrl(supabase, f.icono),
-}));
+// "Todas" y "Hoy" no salen del catálogo `filtros`: "Todas" es el chip base y
+// "Hoy" depende del día en que se mira la app, no de la promo (ver
+// promosapp_dias_validos_incluyen). Son chips fijos con su propio ícono, al
+// principio de la tira.
+const fijos = [
+  { slug: '', nombre: 'Todas', iconUrl: '/filtros/todas.webp', iconClass: 'h-8 w-auto sm:h-10' },
+  { slug: 'hoy', nombre: 'Hoy', iconUrl: '/filtros/hoy.webp', iconClass: 'h-8 w-auto sm:h-10' },
+];
+
+// Tamaño del ícono dentro del círculo blanco. Cada archivo viene con un
+// padding distinto, así que el mismo tamaño de caja se ve más o menos grande:
+// "Nuevas", "Vence pronto", "En local" y "En efectivo" tienen mucho aire
+// (el dibujo útil ocupa ~60-75% de la caja) y quedaban más chicos que el
+// resto, así que se les agranda la caja para emparejar el tamaño visible.
+// El máximo se mantiene por debajo del círculo (44px en mobile, 56px desde
+// sm) para que el ícono nunca toque el borde.
+const iconClass = (slug: string) => {
+  if (slug === 'enlocal') return 'h-10 w-10 sm:h-11 sm:w-11';
+  if (slug === 'nuevas' || slug === 'vencepronto') return 'h-9 w-9 sm:h-10 sm:w-10';
+  if (slug === 'enefectivo') return 'h-8 w-8 sm:h-9 sm:w-9';
+  return 'h-7 w-7 sm:h-8 sm:w-8';
+};
+
+const chips = [
+  ...fijos,
+  ...filtros.map((f) => ({
+    slug: f.slug,
+    nombre: f.nombre,
+    iconUrl: filterIconUrl(supabase, f.icono),
+    iconClass: iconClass(f.slug),
+  })),
+];
 
 // Los filtros son combinables: en la URL viajan repetidos (`?filtro=a&filtro=b`)
 // y un chip se enciende/apaga sin tocar el resto.
@@ -28,13 +56,22 @@ const otros = ['q', 'categoria'].filter((k) => Astro.url.searchParams.get(k));
 // URL: antes nunca se encendia porque `activos` nunca contiene "".
 const chipActivo = (slug: string) => (slug === '' ? activos.length === 0 : activos.includes(slug));
 
-const chipClass = (slug: string) =>
+// Cada filtro es un ícono dentro de un círculo blanco, con el nombre debajo
+// en blanco sobre la banda roja de marca. El chip activo se marca con un aro
+// mostaza (`offer`) alrededor del círculo: se lee sobre el rojo de fondo sin
+// tapar el ícono. En mobile el tamaño va bien como está; desde `sm` (tablet
+// y PC) la tira crece para que los filtros no queden chicos en pantallas
+// anchas, donde además entra entera sin scroll.
+const circleClass = (slug: string) =>
   [
-    'flex h-12 shrink-0 items-center rounded-full px-4 text-sm font-medium transition-colors',
-    ['', 'hoy', 'nuevas', 'vencepronto', 'enlocal'].includes(slug) ? 'gap-1.5' : 'gap-2.5',
-    // La banda de filtros va en rojo de marca (como el header), asi que los
-    // chips son blancos y sin borde: solo la foto y el nombre.
-    chipActivo(slug) ? 'bg-offer text-ink' : 'bg-white text-ink-soft hover:bg-sand-200',
+    'flex h-11 w-11 items-center justify-center rounded-full bg-white transition-shadow hover:shadow-lg sm:h-14 sm:w-14',
+    chipActivo(slug) ? 'ring-2 ring-offer' : '',
+  ].join(' ');
+
+const nameClass = (slug: string) =>
+  [
+    'whitespace-nowrap text-xs font-medium leading-none text-white sm:text-sm',
+    chipActivo(slug) ? 'font-semibold' : '',
   ].join(' ');
 
 // Los filtros viajan por la URL, no en estado de React: así el resultado es
@@ -54,34 +91,40 @@ const href = (slug: string) => {
 };
 ---
 {chips.length > 0 && (
-  <div class="bg-brand">
+  /* Barra de filtros fija: se queda pegada bajo el header (`--header-h`, que
+     mide el alto real del header) mientras el resto de la página scrollea.
+     El `z-[25]` la deja por encima del contenido (los badges de las promo
+     cards llegan a z-20) y por debajo del header (z-30) y de las capas de
+     overlay (z-40/z-50), así que las cards pasan por detrás de la banda roja
+     y se esconden debajo, en vez de taparla. El fondo es opaco y lleva una
+     sombra suave para que se lea que la banda está flotando. */
+  <div class="sticky top-[var(--header-h,0px)] z-[25] bg-brand shadow-[0_8px_16px_-10px_rgba(35,31,26,0.6)]">
     <nav
       aria-label="Filtros de promociones"
-      class="w-full overflow-x-auto px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      class="w-full overflow-x-auto px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:py-4"
     >
-      <div class="flex w-max min-w-full items-center justify-center gap-2">
-      <a href={href('')} aria-current={activos.length === 0 ? 'page' : undefined} class={chipClass('')}>
-        <img src="/filtros/todas.webp" alt="" width={244} height={364} loading="lazy" class="h-7 w-auto shrink-0 object-contain" />
-        Todas</a>
-      {/* "Hoy" no sale del catálogo `filtros`: no depende de la promo sino del
-          día en que se mira (ver promosapp_dias_validos_incluyen). Por eso es un
-          chip fijo, con su propio ícono, justo después de "Todas". */}
-      <a href={href('hoy')} aria-current={activos.includes('hoy') ? 'page' : undefined} class={chipClass('hoy')}>
-        <img src="/filtros/hoy.webp" alt="" width={296} height={513} loading="lazy" class="h-7 w-auto shrink-0 object-contain" />
-        Hoy</a>
-      {chips.map((f) => (
-        <a href={href(f.slug)} aria-current={activos.includes(f.slug) ? 'page' : undefined} class={chipClass(f.slug)}>
-          {f.iconUrl && (
-            <img
-              src={f.iconUrl}
-              alt=""
-              width={28}
-              height={28}
-              loading="lazy"
-              class={`${['vencepronto', 'enlocal'].includes(f.slug) ? 'h-8 w-8' : 'h-7 w-7'} object-contain`}
-            />
-          )}
-          {f.nombre}
+      <div class="flex w-max min-w-full items-start justify-center gap-3 sm:gap-5">
+      {chips.map((c) => (
+        <a
+          href={href(c.slug)}
+          aria-current={chipActivo(c.slug) ? 'page' : undefined}
+          class="flex shrink-0 flex-col items-center gap-1.5 sm:gap-2"
+        >
+          <span class={circleClass(c.slug)}>
+            {c.iconUrl ? (
+              <img
+                src={c.iconUrl}
+                alt=""
+                loading="lazy"
+                class={`${c.iconClass} shrink-0 object-contain`}
+              />
+            ) : (
+              // Sin archivo de ícono se cae a la inicial del nombre, para que
+              // el círculo nunca quede vacío.
+              <span class="text-lg font-semibold text-ink-soft sm:text-xl">{c.nombre.charAt(0)}</span>
+            )}
+          </span>
+          <span class={nameClass(c.slug)}>{c.nombre}</span>
         </a>
       ))}
       </div>

@@ -54,6 +54,29 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
     <PromoDrawer client:load />
 
     <script>
+      // El alto del header se publica en `--header-h` para que lo que va
+      // pegado debajo (la barra de filtros sticky) se apile sin pisarse. Se
+      // mide en vez de fijarlo por CSS porque el header cambia de alto según
+      // el viewport: en mobile se parte en dos filas.
+      document.addEventListener('astro:page-load', () => {
+        const header = document.querySelector('header');
+        const root = document.documentElement;
+        const setH = () => root.style.setProperty('--header-h', `${header?.offsetHeight ?? 0}px`);
+        setH();
+
+        // Con ViewTransitions el header se reemplaza en cada navegación, así
+        // que el observer anterior apunta a un nodo viejo: se rehace siempre.
+        // Va en `window` para que, si el script se vuelve a ejecutar, no se
+        // acumulen observers.
+        window.__promosHeaderObserver?.disconnect();
+        window.__promosHeaderObserver = null;
+        if (header) {
+          const obs = new ResizeObserver(setH);
+          obs.observe(header);
+          window.__promosHeaderObserver = obs;
+        }
+      });
+
       // Delegación global de clicks en tarjetas de promo -> abre el Drawer
       // (PromoDrawer.tsx), sin necesitar navegar a otra página (flujo 4 del brief).
       document.addEventListener('click', (e) => {
