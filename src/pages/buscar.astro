@@ -4,11 +4,14 @@ import SearchResults from '../components/SearchResults.tsx';
 import FilterBar from '../components/FilterBar.astro';
 ---
 <Layout title="Buscar promociones — PromosApp" showSearch>
-  <main class="flex-1">
-    <!-- El filtro viaja en la URL, así que el bar también va acá: si solo
-         estuviera en la home, al aterrizar en /buscar no habría forma de ver
-         cuál está activo ni de cambiarlo sin volver atrás. -->
-    <FilterBar />
+  <!-- El filtro viaja en la URL, así que el bar también va acá: si solo
+       estuviera en la home, al aterrizar en /buscar no habría forma de ver
+       cuál está activo ni de cambiarlo sin volver atrás. Va fuera del `main`
+       (como en la home) para que el `main` pueda taparlo al scrollear: la
+       banda va con `z-[-1]` y el contenido de los resultados pasa por
+       encima. -->
+  <FilterBar />
+  <main class="flex-1 bg-white">
     <SearchResults client:load />
   </main>
 </Layout>

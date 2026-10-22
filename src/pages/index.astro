@@ -23,7 +23,11 @@ const cityHint = Astro.cookies.get('promosapp_city')?.value ?? null;
 <Layout title="PromosApp — Promociones cerca tuyo" showSearch>
   <FilterBar />
 
-  <main class="flex-1">
+  {/* El `bg-white` es lo que hace que el contenido tape la banda de filtros
+      al scrollear: la banda va con `z-[-1]` y queda por debajo de todo lo
+      que está en este `main`. Sin fondo opaco se transparentaría y los
+      filtros se verían a través de los huecos. */}
+  <main class="flex-1 bg-white">
     {/* Bloque rojo que da paso a la tira de categorías: la hoja blanca de
         categorías entra con las esquinas superiores redondeadas, apenas
         debajo de la banda de filtros, y por esas curvas se ve el rojo de

@@ -45,7 +45,12 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
   </head>
   <body class="min-h-dvh flex flex-col">
     {showHeader && <Header showSearch={showSearch} />}
-    <div class="relative flex flex-1 flex-col bg-white">
+    {/* `isolate` cierra el stacking context de la página: la barra de filtros
+        va con `z-[-1]` para que el contenido de abajo (categorías, promos)
+        pase por encima de ella. Sin aislar, ese `z-[-1]` escaparía al
+        contexto raíz y la banda quedaría tapada por el fondo blanco de este
+        mismo contenedor. */}
+    <div class="relative isolate flex flex-1 flex-col bg-white">
       <slot />
       <Preloader client:load />
     </div>
@@ -57,25 +62,29 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
       // El alto del header se publica en `--header-h` para que lo que va
       // pegado debajo (la barra de filtros sticky) se apile sin pisarse. Se
       // mide en vez de fijarlo por CSS porque el header cambia de alto según
-      // el viewport: en mobile se parte en dos filas.
-      document.addEventListener('astro:page-load', () => {
+      // el viewport y el contenido (en mobile se parte en dos filas).
+      let headerObserver: ResizeObserver | null = null;
+
+      function medirHeader() {
         const header = document.querySelector('header');
         const root = document.documentElement;
         const setH = () => root.style.setProperty('--header-h', `${header?.offsetHeight ?? 0}px`);
         setH();
 
         // Con ViewTransitions el header se reemplaza en cada navegación, así
-        // que el observer anterior apunta a un nodo viejo: se rehace siempre.
-        // Va en `window` para que, si el script se vuelve a ejecutar, no se
-        // acumulen observers.
-        window.__promosHeaderObserver?.disconnect();
-        window.__promosHeaderObserver = null;
-        if (header) {
-          const obs = new ResizeObserver(setH);
-          obs.observe(header);
-          window.__promosHeaderObserver = obs;
-        }
-      });
+        // que el observer anterior queda apuntando a un nodo viejo: se rehace
+        // en cada medición.
+        headerObserver?.disconnect();
+        headerObserver = null;
+        if (!header) return;
+        headerObserver = new ResizeObserver(setH);
+        headerObserver.observe(header);
+      }
+
+      // Se mide de entrada (los módulos se ejecutan con el DOM ya parseado) y
+      // se vuelve a medir en cada navegación, para cuando cambia el header.
+      medirHeader();
+      document.addEventListener('astro:page-load', medirHeader);
 
       // Delegación global de clicks en tarjetas de promo -> abre el Drawer
       // (PromoDrawer.tsx), sin necesitar navegar a otra página (flujo 4 del brief).
