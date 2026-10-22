@@ -21,18 +21,15 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders(3600, 86400)['Cac
 const cityHint = Astro.cookies.get('promosapp_city')?.value ?? null;
 ---
 <Layout title="PromosApp — Promociones cerca tuyo" showSearch>
-  {/* La banda de filtros va dentro de main a propósito: main es el bloque de
-      contenido y sus esquinas superiores redondeadas recortan el rojo de la
-      banda, que queda como una hoja redondeada apenas debajo del header.
-      `overflow-clip` (y no `overflow-hidden`) porque hidden convierte a main en
-      contenedor de scroll y su min-height:auto pasa a 0: main se achicaba y
-      cortaba el contenido de la home. */}
-  <main class="flex-1 overflow-clip rounded-t-[2rem]">
-    <FilterBar />
+  <FilterBar />
 
-    {/* Bloque rojo que da paso a la tira de categorías. El padding vive en el
-        padre (y no como margin en la sección): con margin el margen se "come"
-        el fondo del padre y la franja de separación salía blanca. */}
+  <main class="flex-1">
+    {/* Bloque rojo que da paso a la tira de categorías: la hoja blanca de
+        categorías entra con las esquinas superiores redondeadas y por esas
+        curvas se ve el rojo de este bloque, justo entre los filtros y las
+        categorías. El padding vive en el padre (y no como margin en la
+        sección): con margin el margen se "come" el fondo del padre y la
+        franja de separación salía blanca. */}
     <div class="bg-brand pt-4">
       <CategoryPills categories={categories} />
     </div>
