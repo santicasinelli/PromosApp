@@ -6,7 +6,7 @@ interface Props {
 }
 const { categories } = Astro.props;
 ---
-<section aria-label="Categorías" class="pt-4 pb-0">
+<section aria-label="Categorías" class="bg-white rounded-t-[2rem] pt-4 pb-0">
   <div class="overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
   <div class="mx-auto flex w-max items-center gap-3 px-4 pb-2">
     {categories.map((c) => (

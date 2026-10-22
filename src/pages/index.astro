@@ -24,7 +24,11 @@ const cityHint = Astro.cookies.get('promosapp_city')?.value ?? null;
   <FilterBar />
 
   <main class="flex-1">
-    <CategoryPills categories={categories} />
+    {/* La tira de categorías entra con las esquinas superiores redondeadas: el
+        rojo de la banda de filtros se ve por detrás de esas esquinas. */}
+    <div class="bg-brand">
+      <CategoryPills categories={categories} />
+    </div>
     <div class="pt-2">
       <BannerSlider />
     </div>
