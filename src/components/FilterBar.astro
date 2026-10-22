@@ -62,6 +62,11 @@ const chipActivo = (slug: string) => (slug === '' ? activos.length === 0 : activ
 // tapar el ícono. En mobile el tamaño va bien como está; desde `sm` (tablet
 // y PC) la tira crece para que los filtros no queden chicos en pantallas
 // anchas, donde además entra entera sin scroll.
+// El chip tiene ancho FIJO (ver `w-[78px] sm:w-[90px]`): si el ancho lo
+// marcara el texto, los íconos quedarían a distancias distintas según lo
+// largo del nombre (y hasta se solaparían con los nombres vecinos). El ancho
+// fijo es el del nombre más largo ("Vence pronto"), así los nombres nunca se
+// tocan y todos los círculos quedan separados por el mismo hueco.
 const circleClass = (slug: string) =>
   [
     'flex h-11 w-11 items-center justify-center rounded-full bg-white transition-shadow hover:shadow-lg sm:h-14 sm:w-14',
@@ -93,22 +98,22 @@ const href = (slug: string) => {
 {chips.length > 0 && (
   /* Barra de filtros fija: se queda pegada bajo el header (`--header-h`, que
      mide el alto real del header) mientras el resto de la página scrollea.
-     El `z-[25]` la deja por encima del contenido (los badges de las promo
-     cards llegan a z-20) y por debajo del header (z-30) y de las capas de
-     overlay (z-40/z-50), así que las cards pasan por detrás de la banda roja
-     y se esconden debajo, en vez de taparla. El fondo es opaco y lleva una
-     sombra suave para que se lea que la banda está flotando. */
-  <div class="sticky top-[var(--header-h,0px)] z-[25] bg-brand shadow-[0_8px_16px_-10px_rgba(35,31,26,0.6)]">
+     El `z-[-1]` la deja en el fondo de la pila: el contenido de abajo
+     (categorías, promos) pasa por ENCIMA de la banda y se la come, en vez de
+     esconderse detrás. Para que el `z-[-1]` no escape al contexto raíz (donde
+     lo taparía el fondo blanco del contenedor), el contenedor de la página
+     aísla su stacking context (ver Layout.astro). */
+  <div class="sticky top-[var(--header-h,0px)] z-[-1] bg-brand">
     <nav
       aria-label="Filtros de promociones"
       class="w-full overflow-x-auto px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:py-4"
     >
-      <div class="flex w-max min-w-full items-start justify-center gap-3 sm:gap-5">
+      <div class="flex w-max min-w-full items-start justify-center">
       {chips.map((c) => (
         <a
           href={href(c.slug)}
           aria-current={chipActivo(c.slug) ? 'page' : undefined}
-          class="flex shrink-0 flex-col items-center gap-1.5 sm:gap-2"
+          class="flex w-[78px] shrink-0 flex-col items-center gap-1.5 sm:w-[90px] sm:gap-2"
         >
           <span class={circleClass(c.slug)}>
             {c.iconUrl ? (
