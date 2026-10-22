@@ -2,6 +2,11 @@ import type { APIRoute } from 'astro';
 import { publicCacheHeaders, NO_CACHE_HEADERS } from '../../lib/cache';
 import { RADIO_CERCA_TUYO_M, withSellerLogo, type PromoCardData } from '../../lib/promos';
 
+// El id de categoría (y de cualquier otra cosa que sea uuid) tiene que tener
+// forma de uuid: si no, Postgres responde "invalid input syntax for type
+// uuid" y la API devuelve un 500 por un error del cliente.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Búsqueda de promos (flujo 6). Delega todo el trabajo pesado (joins +
  * normalización de texto sin acentos) al RPC `buscar_promos`, que ya filtra
@@ -25,6 +30,15 @@ export const GET: APIRoute = async ({ url, locals }) => {
     return new Response(JSON.stringify({ error: 'Falta el parámetro ciudad' }), { status: 400 });
   }
 
+  // Si la categoría no es un uuid, Postgres revienta la consulta y el error
+  // llega como 500. Se corta acá con un 400 y un mensaje que se entienda.
+  if (categoriaId && !UUID_RE.test(categoriaId)) {
+    return new Response(JSON.stringify({ error: 'El parámetro categoria no es un id válido' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
   const lat = Number.parseFloat(url.searchParams.get('lat') ?? '');
   const lon = Number.parseFloat(url.searchParams.get('lon') ?? '');
   const hasCoords = Number.isFinite(lat) && Number.isFinite(lon);
@@ -42,7 +56,17 @@ export const GET: APIRoute = async ({ url, locals }) => {
   });
 
   if (error) {
-    return new Response(JSON.stringify({ error: error.message }), { status: 500 });
+    // 22P02 = invalid_text_representation: algún parámetro llegó a una
+    // columna uuid con un valor que no lo es. Es un error del cliente, no
+    // del servidor, así que se responde 400 y no 500.
+    const entradaInvalida = (error as { code?: string }).code === '22P02';
+    return new Response(
+      JSON.stringify({ error: entradaInvalida ? 'Alguno de los parámetros no es válido' : error.message }),
+      {
+        status: entradaInvalida ? 400 : 500,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    );
   }
 
   // El RPC `buscar_promos` solo devuelve `seller.logo_path`; la URL pública la
