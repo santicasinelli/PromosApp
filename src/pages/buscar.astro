@@ -12,6 +12,15 @@ import FilterBar from '../components/FilterBar.astro';
        encima. -->
   <FilterBar />
   <main class="flex-1 bg-white">
-    <SearchResults client:load />
+    {/* Igual que en la home: la hoja blanca de resultados entra con las
+        esquinas superiores redondeadas, apenas debajo de la banda de filtros,
+        y por esas curvas se ve el rojo del bloque de abajo (que queda por
+        detrás de la hoja). El bloque rojo no lleva padding: la separación con
+        la banda es 0 y el aire de arriba va dentro de la hoja. */}
+    <div class="bg-brand">
+      <section class="bg-white rounded-t-[2rem]">
+        <SearchResults client:load />
+      </section>
+    </div>
   </main>
 </Layout>
