@@ -13,7 +13,7 @@ const { categories } = Astro.props;
       <a
         href={`/buscar?categoria=${c.id}`}
         title={c.nombre}
-        class="group flex h-36 w-24 shrink-0 flex-col overflow-hidden rounded-card border border-sand-200 bg-white text-center shadow-card transition-colors hover:border-brand"
+        class="group flex h-36 w-24 shrink-0 flex-col overflow-hidden rounded-card bg-white text-center transition-colors"
       >
         {c.image_url ? (
           <img
