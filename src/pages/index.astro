@@ -25,13 +25,12 @@ const cityHint = Astro.cookies.get('promosapp_city')?.value ?? null;
 
   <main class="flex-1">
     {/* Bloque rojo que da paso a la tira de categorías: la hoja blanca de
-        categorías entra con las esquinas superiores redondeadas y por esas
-        curvas se ve el rojo de este bloque, justo entre los filtros y las
-        categorías. El padding vive en el padre (y no como margin en la
-        sección): con margin el margen se "come" el fondo del padre y la
-        franja de separación salía blanca (y el rojo de las esquinas
-        desaparecía). */}
-    <div class="bg-brand pt-4">
+        categorías entra con las esquinas superiores redondeadas, apenas
+        debajo de la banda de filtros, y por esas curvas se ve el rojo de
+        este bloque (el fondo del padre, que queda por detrás de la hoja).
+        Sin padding arriba: la franja roja entre los filtros y las categorías
+        sobraba y quedaba como un margen raro. */}
+    <div class="bg-brand">
       <CategoryPills categories={categories} />
     </div>
     <div class="pt-2">
