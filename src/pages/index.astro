@@ -45,12 +45,16 @@ const cityHint = Astro.cookies.get('promosapp_city')?.value ?? null;
   </main>
 
   <!-- Botón flotante de mapa: abre el mapa con todos los pines de las promos
-       activas en sus direcciones (flujo 5 del brief). -->
+       activas en sus direcciones (flujo 5 del brief). Sin borde ni fondo: el
+       ícono 3D flota solo sobre el contenido (y también se le quita la
+       sombra, que con el fondo transparente se vería como un disco gris
+       detrás del ícono). La caja sigue siendo del tamaño del ícono para no
+       achicar el área clickeable. -->
   <a
     href="/mapa"
     aria-label="Ver mapa de promociones"
     title="Ver mapa de promociones"
-    class="fixed bottom-6 right-6 z-30 grid h-16 w-16 place-items-center rounded-full border-2 border-brand bg-white shadow-card transition-transform duration-200 hover:scale-105 active:scale-95 md:h-20 md:w-20"
+    class="fixed bottom-6 right-6 z-30 grid h-16 w-16 place-items-center rounded-full bg-transparent transition-transform duration-200 hover:scale-105 active:scale-95 md:h-20 md:w-20"
   >
     <img src="/map.webp" alt="Ver mapa de promociones" class="h-11 w-11 object-contain md:h-14 md:w-14" />
   </a>
