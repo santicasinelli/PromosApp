@@ -295,6 +295,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         }).addTo(mapRef.current);
 
         setMapReady(true);
+        const tilePane = containerRef.current?.querySelector('.leaflet-tile-pane') as HTMLElement | null;
         if (tilePane) tilePane.style.filter = 'grayscale(1) contrast(1.05) brightness(1.05)';
       } else if (!mapReady) {
         setMapReady(true);
