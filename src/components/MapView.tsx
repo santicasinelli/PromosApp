@@ -74,8 +74,12 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
   const [pins, setPins] = useState<Pin[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
-  const [userLoc, setUserLoc] = useState<{ lat: number; lon: number } | null>(null);
-  const [mapError, setMapError] = useState(false);
+  const userLocRef = useRef<{ lat: number; lon: number } | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+
+  useEffect(() => {
+    userLocRef.current = userLoc;
+  }, [userLoc]);
 
   // Filtrar por categoría (una por vez). `null` = mostrar todas.
   const effectivePins = useMemo(() => {
@@ -273,19 +277,33 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       };
 
       if (!mapRef.current) {
-        const center: [number, number] = grupos[0] ? [grupos[0].lat, grupos[0].lon] : [-34.6037, -58.3816];
+        const center: [number, number] = grupos[0]
+          ? [grupos[0].lat, grupos[0].lon]
+          : userLocRef.current
+            ? [userLocRef.current.lat, userLocRef.current.lon]
+            : [-34.6037, -58.3816];
         // Mapa lo más limpio posible: sin controles de zoom ni atribución.
         mapRef.current = L.map(containerRef.current, {
           zoomControl: false,
           attributionControl: false,
-        }).setView(center, 13);
+        }).setView(center, userLocRef.current && grupos.length === 0 ? 14 : 13);
+        setMapReady(true);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '&copy; OpenStreetMap contributors',
           maxZoom: 19,
         }).addTo(mapRef.current);
 
-        const tilePane = containerRef.current.querySelector('.leaflet-tile-pane') as HTMLElement | null;
+        setMapReady(true);
         if (tilePane) tilePane.style.filter = 'grayscale(1) contrast(1.05) brightness(1.05)';
+      } else if (!mapReady) {
+        setMapReady(true);
+      }
+
+      // Si el mapa ya estaba inicializado pero la ubicación del usuario llegó
+      // después (geolocalización asíncrona), centramos el mapa ahí la primera
+      // vez, siempre que no haya promos en la ciudad.
+      if (mapRef.current && grupos.length === 0 && userLoc && !focusSellerId) {
+        mapRef.current.setView([userLoc.lat, userLoc.lon], Math.max(mapRef.current.getZoom(), 14), { animate: true });
       }
 
       const map = mapRef.current;
