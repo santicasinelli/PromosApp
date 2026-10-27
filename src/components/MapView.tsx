@@ -76,6 +76,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
   const userLocRef = useRef<{ lat: number; lon: number } | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [userLoc, setUserLoc] = useState<{ lat: number; lon: number } | null>(null);
 
   useEffect(() => {
     userLocRef.current = userLoc;
