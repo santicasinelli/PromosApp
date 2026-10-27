@@ -316,6 +316,8 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         if (tilePane) tilePane.style.filter = 'grayscale(1) contrast(1.05) brightness(1.05)';
       }
 
+      const map = mapRef.current;
+
       // Al cargar por primera vez, si tenemos coordenadas guardadas de la
       // ciudad/usuario pero el mapa aún no se centró ahí (y no hay un
       // focusSellerId que obligue a ir a otro lado), reciente.
@@ -335,15 +337,13 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         if (!initialCenteredRef.current && grupos[0]) {
           map.setView([grupos[0].lat, grupos[0].lon], 14, { animate: false });
           initialCenteredRef.current = true;
-        } else if (userLoc && !initialCenteredRef.current) {
+        } else if (!initialCenteredRef.current && userLoc) {
           map.setView([userLoc.lat, userLoc.lon], 14, { animate: false });
           initialCenteredRef.current = true;
-        } else {
+        } else if (!initialCenteredRef.current) {
           initialCenteredRef.current = true;
         }
       }
-
-      const map = mapRef.current;
 
       // Pin "Mi ubicación": punto azul con anillo pulsante, siempre arriba de
       // los pines de promos. Se crea una sola vez y se actualiza si cambia.
