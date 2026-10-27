@@ -41,7 +41,9 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     <title>{title}</title>
     <ViewTransitions />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/iconoweb.webp" type="image/webp" />
+    <link rel="shortcut icon" href="/iconoweb.webp" type="image/webp" />
+    <link rel="apple-touch-icon" href="/iconoweb.webp" />
   </head>
   <body class="min-h-dvh flex flex-col">
     {showHeader && <Header showSearch={showSearch} />}
