@@ -473,7 +473,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
             </p>
           </div>
         ) : (
-          <div className="grid h-full place-items-center px-4 text-center text-ink-soft">
+          <div className="grid h-full w-full place-items-center px-4 text-center text-ink-soft">
             No hay promociones activas con ubicación en tu ciudad todavía.
           </div>
         )
