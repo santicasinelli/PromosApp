@@ -34,6 +34,18 @@ interface Grupo {
 const fmt = (n: number) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
 
+/**
+ * Límites del mapa: Argentina continental + Tierra del Fuego, con un margen
+ * chico para que ninguna ciudad quede pegada al borde. Deja afuera la
+ * Antártida (reclamada, pero a otro nivel de zoom) y corta el océano y los
+ * países vecinos. Se usa como `maxBounds` y para calcular el zoom mínimo.
+ * Va como pares [lat, lon] porque Leaflet se importa dinámicamente.
+ */
+const AR_BOUNDS: [[number, number], [number, number]] = [
+  [-55.6, -73.9],
+  [-21.2, -53.1],
+];
+
 /** Escapa lo que viene de la base (nombre de comercio, título de la promo)
  * antes de meterlo en el HTML del pin y del popup. */
 function esc(s: string): string {
@@ -277,6 +289,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       };
 
       if (!mapRef.current) {
+        const bounds = L.latLngBounds(AR_BOUNDS);
         // Al cargar el mapa, centrar en la ubicación guardada del usuario/ciudad
         // (promosapp_coords) cuando exista; si hay pines de esa ciudad usar el
         // primer pin como fallback, sino caer en Buenos Aires. El zoom 14 es
@@ -303,9 +316,16 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
           zoom = 14;
         }
         // Mapa lo más limpio posible: sin controles de zoom ni atribución.
+        // `maxBounds` encierra el mapa en Argentina (continental + Tierra del
+        // Fuego, con margen); la viscosidad 1 lo clava, así no se puede
+        // arrastrar hacia países vecinos ni al océano.
         mapRef.current = L.map(containerRef.current, {
           zoomControl: false,
           attributionControl: false,
+          maxBounds: bounds,
+          maxBoundsViscosity: 1,
+          minZoom: 4,
+          maxZoom: 18,
         }).setView(center, zoom);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '&copy; OpenStreetMap contributors',
@@ -317,6 +337,33 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       }
 
       const map = mapRef.current;
+
+      // Zoom mínimo dinámico: el menor zoom en el que Argentina todavía cubre
+      // el viewport. Con un valor fijo, en pantallas anchas al alejarse
+      // entrarían Chile/Brasil/océano por los costados; y en mobile un fijo
+      // alto impediría ver el país entero. Se recalcula al redimensionar.
+      const aplicarMinZoom = () => {
+        const size = map.getSize();
+        if (!size.x || !size.y) return;
+        const bounds = L.latLngBounds(AR_BOUNDS);
+        // Tamaño de los límites en píxeles al zoom 0; a zoom z se multiplica
+        // por 2^z, así que el zoom necesario sale de log2(viewport / límites).
+        const sw = map.project(bounds.getSouthWest(), 0);
+        const ne = map.project(bounds.getNorthEast(), 0);
+        const anchoLimites = Math.abs(ne.x - sw.x);
+        const altoLimites = Math.abs(ne.y - sw.y);
+        if (!anchoLimites || !altoLimites) return;
+        const z = Math.ceil(
+          Math.max(Math.log2(size.x / anchoLimites), Math.log2(size.y / altoLimites)) - 1e-9,
+        );
+        map.setMinZoom(z);
+        if (map.getZoom() < z) map.setZoom(z, { animate: false });
+      };
+      aplicarMinZoom();
+      // El efecto se re-ejecuta cuando cambian pines/ubicación; se reemplaza
+      // el handler anterior en vez de acumular uno nuevo por corrida.
+      map.off('resize');
+      map.on('resize', aplicarMinZoom);
 
       // Al cargar por primera vez, si tenemos coordenadas guardadas de la
       // ciudad/usuario pero el mapa aún no se centró ahí (y no hay un
