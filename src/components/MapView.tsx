@@ -76,6 +76,10 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
   const [userLoc, setUserLoc] = useState<{ lat: number; lon: number } | null>(null);
   const [mapError, setMapError] = useState(false);
+  // Evita recentrar automáticamente cada vez que cambian los pines/filtros:
+  // solo lo hace la primera vez con una ubicación conocida (coords de ciudad
+  // o geolocalización). El `focusSellerId` sigue pudiendo centrar en un pin.
+  const initialCenteredRef = useRef(false);
 
   // Filtrar por categoría (una por vez). `null` = mostrar todas.
   const effectivePins = useMemo(() => {
@@ -273,12 +277,36 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       };
 
       if (!mapRef.current) {
-        const center: [number, number] = grupos[0] ? [grupos[0].lat, grupos[0].lon] : [-34.6037, -58.3816];
+        // Al cargar el mapa, centrar en la ubicación guardada del usuario/ciudad
+        // (promosapp_coords) cuando exista; si hay pines de esa ciudad usar el
+        // primer pin como fallback, sino caer en Buenos Aires. El zoom 14 es
+        // lo suficientemente cercano para ver la zona sin quedarse a nivel de
+        // manzana cuando aún no hay pines.
+        let center: [number, number] = [-34.6037, -58.3816];
+        let zoom = 13;
+        try {
+          const cached = localStorage.getItem('promosapp_coords');
+          if (cached) {
+            const c = JSON.parse(cached);
+            if (typeof c?.lat === 'number' && typeof c?.lon === 'number') {
+              center = [c.lat, c.lon];
+              zoom = 14;
+            }
+          }
+        } catch {
+          /* ignore */
+        }
+        if (grupos[0]) {
+          // Si hay pines, priorizar el primer pin de la ciudad (puede ser más
+          // preciso que el centro guardado). Se mantiene el zoom cercano.
+          center = [grupos[0].lat, grupos[0].lon];
+          zoom = 14;
+        }
         // Mapa lo más limpio posible: sin controles de zoom ni atribución.
         mapRef.current = L.map(containerRef.current, {
           zoomControl: false,
           attributionControl: false,
-        }).setView(center, 13);
+        }).setView(center, zoom);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '&copy; OpenStreetMap contributors',
           maxZoom: 19,
@@ -286,6 +314,33 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
 
         const tilePane = containerRef.current.querySelector('.leaflet-tile-pane') as HTMLElement | null;
         if (tilePane) tilePane.style.filter = 'grayscale(1) contrast(1.05) brightness(1.05)';
+      }
+
+      // Al cargar por primera vez, si tenemos coordenadas guardadas de la
+      // ciudad/usuario pero el mapa aún no se centró ahí (y no hay un
+      // focusSellerId que obligue a ir a otro lado), reciente.
+      if (!initialCenteredRef.current && !focusSellerId) {
+        try {
+          const cached = localStorage.getItem('promosapp_coords');
+          if (cached) {
+            const c = JSON.parse(cached);
+            if (typeof c?.lat === 'number' && typeof c?.lon === 'number') {
+              map.setView([c.lat, c.lon], 14, { animate: false });
+              initialCenteredRef.current = true;
+            }
+          }
+        } catch {
+          /* ignore */
+        }
+        if (!initialCenteredRef.current && grupos[0]) {
+          map.setView([grupos[0].lat, grupos[0].lon], 14, { animate: false });
+          initialCenteredRef.current = true;
+        } else if (userLoc && !initialCenteredRef.current) {
+          map.setView([userLoc.lat, userLoc.lon], 14, { animate: false });
+          initialCenteredRef.current = true;
+        } else {
+          initialCenteredRef.current = true;
+        }
       }
 
       const map = mapRef.current;
