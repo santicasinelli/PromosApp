@@ -465,18 +465,12 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         </div>
       )}
 
-      {loading ? null : effectivePins.length === 0 ? (
-        selectedCat ? (
-          <div className="pointer-events-none absolute inset-x-0 top-24 z-[1000] flex justify-center px-3">
-            <p className="rounded-full bg-ink/80 px-4 py-1.5 text-sm font-medium text-white">
-              No hay promos de esa categoría en tu ciudad.
-            </p>
-          </div>
-        ) : (
-          <div className="grid h-full w-full place-items-center px-4 text-center text-ink-soft">
-            No hay promociones activas con ubicación en tu ciudad todavía.
-          </div>
-        )
+      {loading ? null : effectivePins.length === 0 && selectedCat ? (
+        <div className="pointer-events-none absolute inset-x-0 top-24 z-[1000] flex justify-center px-3">
+          <p className="rounded-full bg-ink/80 px-4 py-1.5 text-sm font-medium text-white">
+            No hay promos de esa categoría en tu ciudad.
+          </p>
+        </div>
       ) : null}
 
       <div ref={containerRef} className="h-full w-full" />
