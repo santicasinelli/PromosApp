@@ -88,6 +88,10 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
   const [userLoc, setUserLoc] = useState<{ lat: number; lon: number } | null>(null);
   const [mapError, setMapError] = useState(false);
+  // Estado del botón "mi ubicación": `locating` mientras pide el GPS y
+  // `locError` para el aviso cuando no hay permiso o falla.
+  const [locating, setLocating] = useState(false);
+  const [locError, setLocError] = useState<string | null>(null);
   // Evita recentrar automáticamente cada vez que cambian los pines/filtros:
   // solo lo hace la primera vez con una ubicación conocida (coords de ciudad
   // o geolocalización). El `focusSellerId` sigue pudiendo centrar en un pin.
@@ -176,6 +180,58 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       );
     }
   }, []);
+
+  // Botón GPS: centra y acerca el mapa a la ubicación del usuario. Pide una
+  // lectura fresca al navegador y, si no hay permiso o falla, cae a la última
+  // ubicación conocida (la del pin azul) para que el botón nunca quede muerto.
+  const centrarEnUbicacion = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    setLocError(null);
+    setLocating(true);
+
+    const ir = (lat: number, lon: number) => {
+      // Si ya estábamos más cerca que 16, no alejamos al usuario.
+      map.flyTo([lat, lon], Math.max(16, map.getZoom()), { duration: 0.8 });
+    };
+
+    const usarGuardada = () => {
+      if (userLoc) ir(userLoc.lat, userLoc.lon);
+      else setLocError('No pudimos obtener tu ubicación.');
+    };
+
+    if (!('geolocation' in navigator)) {
+      setLocating(false);
+      usarGuardada();
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const loc = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        try {
+          localStorage.setItem('promosapp_coords', JSON.stringify(loc));
+        } catch {
+          /* almacenamiento no disponible */
+        }
+        setUserLoc(loc);
+        setLocating(false);
+        ir(loc.lat, loc.lon);
+      },
+      () => {
+        setLocating(false);
+        usarGuardada();
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
+    );
+  };
+
+  // El aviso de error se borra solo a los 5s.
+  useEffect(() => {
+    if (!locError) return;
+    const t = setTimeout(() => setLocError(null), 5000);
+    return () => clearTimeout(t);
+  }, [locError]);
 
   // 2) Inicializar el mapa y dibujar los pines una vez que los tenemos
   useEffect(() => {
@@ -578,6 +634,43 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       ) : null}
 
       <div ref={containerRef} className="h-full w-full" />
+
+      {/* Botón GPS: centra y acerca a la ubicación del usuario. Va después del
+          contenedor del mapa para quedar por encima del canvas de Leaflet. */}
+      <button
+        type="button"
+        onClick={centrarEnUbicacion}
+        aria-label="Centrar en mi ubicación"
+        title="Centrar en mi ubicación"
+        className="absolute bottom-6 right-6 z-[1000] grid h-12 w-12 place-items-center rounded-full bg-white text-brand shadow-card transition-transform hover:scale-105 active:scale-95 sm:h-14 sm:w-14"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={`h-6 w-6 sm:h-7 sm:w-7 ${locating ? 'animate-spin' : ''}`}
+          aria-hidden="true"
+        >
+          {locating ? (
+            // Mientras busca el GPS, un anillo girando en vez del crosshair.
+            <path d="M21 12a9 9 0 1 1-6.22-8.56" />
+          ) : (
+            <>
+              <circle cx="12" cy="12" r="3" />
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+            </>
+          )}
+        </svg>
+      </button>
+
+      {locError && (
+        <div className="pointer-events-none absolute bottom-24 right-6 z-[1000] max-w-[15rem] rounded-card bg-ink px-3 py-2 text-xs font-medium leading-snug text-white shadow-card sm:bottom-28 sm:right-8">
+          {locError}
+        </div>
+      )}
     </>
   );
 }
