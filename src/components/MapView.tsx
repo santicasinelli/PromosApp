@@ -254,22 +254,42 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       const buildPin = (categoria: string | null | undefined, size: number, promos: number) => {
         const cat = categories.find((c) => norm(c.nombre) === (categoria ?? ''));
         const img = cat?.image_url ?? null;
-        const imgSize = Math.round(size * 0.82);
+        // El aro blanco escala con el pin: a tamaños chicos un borde fijo se
+        // come el ícono.
+        const ring = Math.max(2, Math.round(size * 0.055));
+        const imgSize = Math.round(size * 0.76);
         const inner = img
           ? `<img src="${esc(img)}" alt="" style="width:${imgSize}px;height:${imgSize}px;object-fit:contain;display:block;" />`
-          : `<span style="font-size:${Math.round(size * 0.44)}px;font-weight:700;color:#D6293B;">${esc((categoria ?? '?').charAt(0).toUpperCase())}</span>`;
-        const tail = Math.round(size * 0.24);
-        const total = size + tail;
-        const tW = Math.round(size * 0.18);
-        const b = Math.max(17, Math.round(size * 0.52));
+          : `<span style="font-size:${Math.round(size * 0.4)}px;font-weight:700;line-height:1;color:#D6293B;">${esc((categoria ?? '?').charAt(0).toUpperCase())}</span>`;
+
+        // Cola del pin: triángulo con el mismo contorno blanco que el globo,
+        // para que el pin se lea como una sola pieza (antes era un triángulo
+        // de bordes duros pegado abajo). Se solapa con el círculo para que no
+        // quede costura entre los dos.
+        const tailH = Math.round(size * 0.3);
+        const tailW = Math.round(size * 0.52);
+        const tailTop = size - Math.round(tailH * 0.4);
+        // El alto del pin termina justo en la punta de la cola: así el ancla
+        // del marker (iconAnchor) cae exactamente donde apunta el pin.
+        const total = tailTop + tailH;
+        // `stroke-linejoin: round` redondea la punta y las esquinas.
+        const tailSvg = `<svg width="${tailW}" height="${tailH}" viewBox="0 0 ${tailW} ${tailH}" style="position:absolute;left:50%;top:${tailTop}px;transform:translateX(-50%);display:block;overflow:visible;" aria-hidden="true"><path d="M0 0 L${tailW} 0 L${tailW / 2} ${tailH} Z" fill="#D6293B" stroke="#fff" stroke-width="${ring}" stroke-linejoin="round" /></svg>`;
+
+        const b = Math.max(18, Math.round(size * 0.5));
         const badge = promos > 1
-          ? `<span style="position:absolute;top:${-Math.round(b * 0.28)}px;right:${-Math.round(b * 0.34)}px;box-sizing:border-box;display:grid;place-items:center;min-width:${b}px;height:${b}px;padding:0 ${Math.round(b * 0.18)}px;border-radius:999px;background:#D6293B;border:2px solid #fff;box-shadow:0 1px 4px rgba(35,31,26,0.4);color:#fff;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:${Math.round(b * 0.54)}px;font-weight:700;line-height:1;">${promos}</span>`
+          ? `<span style="position:absolute;top:${-Math.round(b * 0.26)}px;right:${-Math.round(b * 0.3)}px;box-sizing:border-box;display:grid;place-items:center;min-width:${b}px;height:${b}px;padding:0 ${Math.round(b * 0.2)}px;border-radius:999px;background:#D6293B;border:2px solid #fff;box-shadow:0 2px 5px rgba(35,31,26,0.35);color:#fff;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:${Math.round(b * 0.5)}px;font-weight:700;line-height:1;">${promos}</span>`
           : '';
+
+        // El globo: blanco con un degradé muy suave (para que no se vea plano)
+        // y el aro blanco grueso. La sombra va en el contenedor con
+        // `drop-shadow` para que siga la silueta del pin completo (globo +
+        // cola) y no solo la del círculo; así no hace falta un aro oscuro,
+        // que marcaba una costura justo donde arranca la cola.
         return L.divIcon({
           className: 'app-pin',
-          html: `<div style="position:relative;width:${size}px;height:${total}px;">
-            <div style="width:${size}px;height:${size}px;border-radius:50%;background:#fff;display:grid;place-items:center;box-shadow:0 2px 6px rgba(35,31,26,0.35);border:2px solid #fff;overflow:hidden;">${inner}</div>
-            <div style="position:absolute;left:50%;top:${size - 2}px;transform:translateX(-50%);width:0;height:0;border-left:${tW}px solid transparent;border-right:${tW}px solid transparent;border-top:${tail}px solid #D6293B;"></div>
+          html: `<div class="app-pin-body" style="position:relative;width:${size}px;height:${total}px;">
+            ${tailSvg}
+            <div style="position:absolute;left:0;top:0;box-sizing:border-box;width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle at 32% 26%, #ffffff 0%, #ffffff 55%, #f2f0ed 100%);display:grid;place-items:center;border:${ring}px solid #fff;overflow:hidden;">${inner}</div>
             ${badge}
           </div>`,
           iconSize: [size, total],
@@ -545,6 +565,21 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
           cursor: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='26'%20height='26'%20viewBox='0%200%2026%2026'%3E%3Cpath%20d='M4%202.5L4%2020L8.9%2015.4L11.9%2022.3L15.1%2021L12.1%2014.2L18.6%2014.2Z'%20fill='%23A81F2E'%20stroke='%23FFFFFF'%20stroke-width='2'%20stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, grabbing;
         }
         .app-user-pin { background: transparent; border: none; }
+        /* Pin de comercio: crece apenas al pasar el mouse (anclado en la punta,
+           así no se mueve del lugar) y se resalta el globo. */
+        .app-pin { background: transparent; border: none; }
+        .app-pin .app-pin-body {
+          /* La sombra va acá (y no inline) para que el hover pueda cambiarla:
+             un estilo inline le gana a la regla :hover. */
+          filter: drop-shadow(0 2px 3px rgba(35,31,26,0.3));
+          transform-origin: 50% 100%;
+          transition: transform 0.16s ease, filter 0.16s ease;
+        }
+        .app-pin:hover .app-pin-body,
+        .app-pin:focus-visible .app-pin-body {
+          transform: scale(1.08);
+          filter: drop-shadow(0 4px 7px rgba(35,31,26,0.4));
+        }
         .user-loc-pin { position: relative; width: 100%; height: 100%; }
         .user-loc-dot {
           position: absolute; inset: 0; border-radius: 9999px;
