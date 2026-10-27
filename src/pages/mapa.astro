@@ -13,7 +13,7 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
 <Layout title="Mapa de promociones — PromosApp" showSearch hideFooter>
   <main class="relative flex-1 bg-white">
     <div class="absolute inset-0 isolate">
-      <MapView client:only="react" focusSellerId={focusSellerId} categories={categories} />
+      <MapView client:load focusSellerId={focusSellerId} categories={categories} />
     </div>
   </main>
 </Layout>
