@@ -533,6 +533,17 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
   return (
     <>
       <style>{`
+        /* Cursor del mapa en rojo: la manito negra del sistema se pierde sobre
+           el gris de los tiles. Se reemplaza por una flecha roja con contorno
+           blanco (se lee sobre cualquier zona del mapa) y el punto activo en
+           la punta. Los pines conservan el cursor pointer de Leaflet porque
+           son clickeables. */
+        .leaflet-container.leaflet-grab {
+          cursor: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='26'%20height='26'%20viewBox='0%200%2026%2026'%3E%3Cpath%20d='M4%202.5L4%2020L8.9%2015.4L11.9%2022.3L15.1%2021L12.1%2014.2L18.6%2014.2Z'%20fill='%23D6293B'%20stroke='%23FFFFFF'%20stroke-width='2'%20stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, grab;
+        }
+        .leaflet-container.leaflet-dragging.leaflet-grab {
+          cursor: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='26'%20height='26'%20viewBox='0%200%2026%2026'%3E%3Cpath%20d='M4%202.5L4%2020L8.9%2015.4L11.9%2022.3L15.1%2021L12.1%2014.2L18.6%2014.2Z'%20fill='%23A81F2E'%20stroke='%23FFFFFF'%20stroke-width='2'%20stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, grabbing;
+        }
         .app-user-pin { background: transparent; border: none; }
         .user-loc-pin { position: relative; width: 100%; height: 100%; }
         .user-loc-dot {
