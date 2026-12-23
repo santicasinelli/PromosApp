@@ -1,3 +1,4 @@
+import { discount } from '../lib/promoDisplay';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
 import type { CategoryData, PromoCardData } from '../lib/promos';
@@ -244,17 +245,10 @@ export default function MapView({ focusSellerId, categories = [], visibleIds }: 
         return Math.round(34 * factor);
       };
 
-      const buildPin = (categoria: string | null | undefined, size: number, promos: number) => {
-        const cat = categories.find((c) => norm(c.nombre) === (categoria ?? ''));
-        const img = cat?.image_url ?? null;
-        // El aro blanco escala con el pin: a tamaños chicos un borde fijo se
-        // come el ícono.
+      const buildPin = (porcentaje:number, size: number, promos: number) => {
         const ring = Math.max(2, Math.round(size * 0.055));
-        const imgSize = Math.round(size * 0.76);
-        const inner = img
-          ? `<img src="${esc(img)}" alt="" style="width:${imgSize}px;height:${imgSize}px;object-fit:contain;display:block;" />`
-          : `<span style="font-size:${Math.round(size * 0.4)}px;font-weight:700;line-height:1;color:#bf231f;">${esc((categoria ?? '?').charAt(0).toUpperCase())}</span>`;
-
+        const scale = porcentaje === 100 ? 0.27 : porcentaje ? 0.32 : 0.52;
+        const inner = '<strong style="font-size:' + Math.round(size * scale) + 'px;color:white;text-shadow:0 2px 2px #870516">' + (porcentaje || '') + '%</strong>';
         // Cola del pin: triángulo con el mismo contorno blanco que el globo,
         // para que el pin se lea como una sola pieza (antes era un triángulo
         // de bordes duros pegado abajo). Se solapa con el círculo para que no
@@ -282,7 +276,7 @@ export default function MapView({ focusSellerId, categories = [], visibleIds }: 
           className: 'app-pin',
           html: `<div class="app-pin-body" style="position:relative;width:${size}px;height:${total}px;">
             ${tailSvg}
-            <div style="position:absolute;left:0;top:0;box-sizing:border-box;width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle at 32% 26%, #ffffff 0%, #ffffff 55%, #f2f0ed 100%);display:grid;place-items:center;border:${ring}px solid #fff;overflow:hidden;">${inner}</div>
+            <div style="position:absolute;left:0;top:0;box-sizing:border-box;width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle at 32% 20%, #ff8590 0%, #f61936 32%, #b30a20 85%, #ed1c35 100%);display:grid;place-items:center;border:${ring}px solid #fff;overflow:hidden;">${inner}</div>
             ${badge}
           </div>`,
           iconSize: [size, total],
@@ -500,13 +494,14 @@ export default function MapView({ focusSellerId, categories = [], visibleIds }: 
       const markers: any[] = [];
 
       grupos.forEach((grupo) => {
+        const porcentaje=Math.max(0,...grupo.promos.map(x=>x.promo?discount(x.promo):0));
         const marker = L.marker([grupo.lat, grupo.lon], {
-          icon: buildPin(grupo.categoria, pinSize(map.getZoom()), grupo.promos.length),
+          icon: buildPin(porcentaje, pinSize(map.getZoom()), grupo.promos.length),
           title: grupo.businessName,
         })
           .addTo(map)
           .bindPopup(buildPopup(grupo), { className: 'app-popup', maxWidth: 360, minWidth: 240, autoPanPadding: [16, 16] });
-        (marker as any).categoria = grupo.categoria;
+        (marker as any).porcentaje = porcentaje;
         (marker as any).promos = grupo.promos.length;
         markers.push(marker);
         if (focusSellerId && grupo.sellerId === focusSellerId) {
@@ -518,7 +513,7 @@ export default function MapView({ focusSellerId, categories = [], visibleIds }: 
       // Redimensionar los pines según el zoom actual.
       map.on('zoomend', () => {
         const z = map.getZoom();
-        markers.forEach((m) => m.setIcon(buildPin(m.categoria, pinSize(z), m.promos)));
+        markers.forEach((m) => m.setIcon(buildPin(m.porcentaje, pinSize(z), m.promos)));
       });
     }).catch(() => {
       // Si el chunk de Leaflet no carga (caché de Vite desactualizada, red

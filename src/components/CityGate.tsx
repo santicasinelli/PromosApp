@@ -129,7 +129,7 @@ export default function CityGate({ initialCity }: Props) {
       aria-labelledby="city-gate-title"
     >
       <div className="card relative max-h-[92dvh] w-full max-w-md overflow-auto p-6 text-center">
-        <img src="/promos/mascot.webp" className="mx-auto mb-4 h-40 object-contain" alt="" />
+        <img src="/promos/tandil.webp" className="mx-auto mb-4 w-full rounded-2xl" alt="" />
         {localStorage.getItem('promosapp_city') && (
           <button
             className="icon-btn absolute right-3 top-3 text-2xl"
@@ -140,7 +140,7 @@ export default function CityGate({ initialCity }: Props) {
           </button>
         )}
         <h2 id="city-gate-title" className="text-[26px] leading-tight font-extrabold tracking-tight">
-          ¡Bienvenido a Promos!
+          Todas las ofertas en un mismo lugar
         </h2>
         <p className="mt-2 text-sm text-ink-soft">
           Elegí tu ciudad para encontrar las mejores promos cerca de vos.

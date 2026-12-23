@@ -1,3 +1,5 @@
+import Editorial from './Editorial';
+import Finanzas from './Finanzas';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/apiAhorro';
 import { Condiciones } from './Oferta';
@@ -10,17 +12,14 @@ const nombres: Record<string, string> = {
   usuario: 'Usuarios',
   ah_rol: 'Permisos',
   ah_audit: 'Auditoría',
-  ah_miembro: 'Suscripciones',
-  ah_config: 'Configuración',
+  ah_reporte: 'Reportes de demanda y consumo',
   ah_movimiento: 'Ahorros y canjes',
-  ah_factura: 'Facturas',
-  plan_publicacion: 'Planes comerciales',
-  adicional: 'Adicionales',
   ciudad: 'Ciudades',
   provincia: 'Provincias',
   ah_aviso: 'Notificaciones',
 };
 export default function Gestion() {
+  const [version, bump] = useState(0);
   const [tabla, select] = useState('promo'),
     [desde, page] = useState(0),
     [err, msg] = useState(''),
@@ -30,7 +29,11 @@ export default function Gestion() {
     wait(true);
     msg('');
     try {
-      if (k) await api(k, b);
+      if (k) {
+        await api(k, b);
+        if (k === 'ficha') bump((n) => n + 1);
+        msg('Cambio registrado');
+      }
       set(await api('gestion', { tabla, desde }));
     } catch (e: any) {
       msg(e.message);
@@ -53,9 +56,15 @@ export default function Gestion() {
   }
   return (
     <fieldset disabled={busy} className="panel">
-      {err && <p role="alert">{err}</p>}
+      {err && <p role={err === 'Cambio registrado' ? 'status' : 'alert'}>{err}</p>}
       {d ? (
         <>
+          {d.full && (
+            <>
+              <Finanzas admin />
+              <Editorial key={version} refresh={() => load()} />
+            </>
+          )}
           <label>
             Sección
             <select
@@ -73,6 +82,47 @@ export default function Gestion() {
             </select>
           </label>
           <p>{d.count} registros</p>
+          {tabla === 'comercio' && d.full && (
+            <details>
+              <summary>Crear ficha pública de Tandil</summary>
+              <p>Para un local que todavía no tiene cuenta. Solo permite difundir ofertas públicas.</p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const f = new FormData(e.currentTarget);
+                  load('ficha', {
+                    ...Object.fromEntries(f),
+                    lat: Number(f.get('lat')),
+                    lon: Number(f.get('lon')),
+                  });
+                }}
+              >
+                <label>
+                  Nombre del comercio
+                  <input required name="nombre" />
+                </label>
+                <div className="columnas">
+                  <label>
+                    Calle
+                    <input required name="calle" />
+                  </label>
+                  <label>
+                    Número
+                    <input required name="nro" />
+                  </label>
+                  <label>
+                    Latitud
+                    <input required type="number" step="any" name="lat" />
+                  </label>
+                  <label>
+                    Longitud
+                    <input required type="number" step="any" name="lon" />
+                  </label>
+                </div>
+                <button className="btn-primary">Crear ficha sin cuenta</button>
+              </form>
+            </details>
+          )}
           {tabla === 'ah_banco' && (
             <details>
               <summary>Registrar o corregir beneficio</summary>
@@ -141,11 +191,45 @@ export default function Gestion() {
                 {label}
               </button>
             );
+            if (tabla === 'ah_reporte')
+              return (
+                <details key={id}>
+                  <summary>
+                    {x.comercio} · {x.nombre} · {x.interesados} interesados
+                  </summary>
+                  <p>
+                    {x.vistas} vistas · {x.guardados} guardados · {x.canjes} canjes
+                  </p>
+                  <p>
+                    Consumo neto $ {x.consumo} · Ahorro $ {x.ahorro}
+                  </p>
+                  {!x.exclusiva && <Editorial original={x} refresh={() => load()} />}
+                </details>
+              );
             return (
               <details key={id}>
                 <summary>
                   {x.nombre || x.datos?.proveedor || x.local || id} · {x.estado || x.rol || x.tipo || ''}
                 </summary>
+                {tabla === 'comercio' && d.full && x.ficha_editorial && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const f = new FormData(e.currentTarget);
+                      load('ficha', { id, usuario: f.get('usuario'), verificada: f.has('verificada') });
+                    }}
+                  >
+                    <label>
+                      ID de la cuenta del titular
+                      <input name="usuario" required />
+                    </label>
+                    <label>
+                      <input type="checkbox" required name="verificada" />
+                      Verifiqué la identidad y la autorización para administrar este comercio.
+                    </label>
+                    <button className="btn-primary">Vincular titular</button>
+                  </form>
+                )}
                 {x.campania && <Condiciones r={x.campania} />}
                 <dl>
                   {Object.entries(x).map(([k, v]) => (
@@ -158,7 +242,7 @@ export default function Gestion() {
                 <div className="fila">
                   {tabla === 'promo' && (
                     <>
-                      {x.campania?.pro &&
+                      {x.campania?.canjeable &&
                         action(
                           'aprobar',
                           x.aprobada ? 'Retirar aprobación' : 'Aprobar exclusiva',
@@ -186,57 +270,10 @@ export default function Gestion() {
                       x.ah_verificado?.verificado ? 'Retirar verificación' : 'Verificar',
                       !x.ah_verificado?.verificado,
                     )}
-                  {tabla === 'ah_miembro' &&
-                    action('suspender', x.suspendido ? 'Restaurar' : 'Suspender', !x.suspendido)}
                   {tabla === 'usuario' && action('moderador', 'Dar permiso de moderación')}
                   {tabla === 'ah_rol' &&
                     x.rol === 'moderador' &&
                     action('moderador', 'Retirar permiso', false)}
-                  {tabla === 'ah_config' && (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        load(
-                          'config',
-                          Object.fromEntries(
-                            [...new FormData(e.currentTarget)].map(([k, v]) => [
-                              k,
-                              k === 'beneficios' ? v : Number(v),
-                            ]),
-                          ),
-                        );
-                      }}
-                    >
-                      {[
-                        'mensual',
-                        'precio_comercial',
-                        'dias_comerciales',
-                        'limite_pro',
-                        'limite_inicial',
-                      ].map((k) => (
-                        <label key={k}>
-                          {k}
-                          <input type="number" min="1" name={k} defaultValue={x[k]} required />
-                        </label>
-                      ))}
-                      <label>
-                        Beneficios comerciales
-                        <textarea name="beneficios" defaultValue={x.beneficios} />
-                      </label>
-                      <button className="btn-primary">Actualizar</button>
-                    </form>
-                  )}
-                  {['plan_publicacion', 'adicional'].includes(tabla) && (
-                    <button
-                      className="btn-secondary"
-                      onClick={() => {
-                        const precio = prompt('Precio por día', x.precio_por_dia);
-                        if (precio?.trim()) load('tarifa', { id, tabla, precio: Number(precio) });
-                      }}
-                    >
-                      Cambiar tarifa
-                    </button>
-                  )}
                 </div>
               </details>
             );

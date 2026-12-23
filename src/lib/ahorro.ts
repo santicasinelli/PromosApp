@@ -22,6 +22,9 @@ export const campania = z.object({
   modo: z.enum(['general', 'producto', 'varios']),
   productos: z.array(producto).max(100),
   pro: z.boolean(),
+  canjeable: z.boolean().optional(),
+  fuente: z.string().url().startsWith('https://').max(1200).optional(),
+  origen: z.string().uuid().optional(),
   tipo: z.enum(['porcentaje', 'pesos', 'cantidad']),
   valor: dinero,
   lleva: cantidad,
@@ -46,6 +49,7 @@ export const inicial: Campania = {
   modo: 'general',
   productos: [],
   pro: false,
+  canjeable: false,
   tipo: 'porcentaje',
   valor: 0,
   lleva: 2,
@@ -67,6 +71,7 @@ export const inicial: Campania = {
 };
 export const nuevoProducto = { nombre: '', foto: '', antes: 0, precio: 0, descripcion: '', disponible: true };
 export function validar(r: Campania) {
+  if (r.pro) return 'Promos Pro está desactivada';
   if ((r.modo === 'general' && r.productos.length) || (r.modo === 'producto' && r.productos.length !== 1))
     return 'Revisá la modalidad';
   if (r.productos.length && r.disponible && !r.productos.some((p) => p.disponible))
@@ -80,11 +85,11 @@ export function validar(r: Campania) {
   if (
     r.tipo === 'cantidad'
       ? r.paga < 1 || r.lleva <= r.paga
-      : (r.tipo === 'porcentaje' && r.valor > 100) || (r.pro && !r.valor)
+      : (r.tipo === 'porcentaje' && r.valor > 100) || (r.canjeable && !r.valor)
   )
     return 'Revisá el descuento';
-  if (r.pro && (!r.inicio || !r.fin || !r.condiciones.trim()))
-    return 'Completá vigencia y condiciones de Pro';
+  if (r.canjeable && (!r.inicio || !r.fin || !r.condiciones.trim()))
+    return 'Completá vigencia y condiciones de canje';
   return '';
 }
 export function calcular(antes: number, campo: string, n: number) {

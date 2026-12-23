@@ -392,7 +392,7 @@ export default function PromoEditor({
 
         {ready&&<CampaniaForm r={form.campania} cambiar={campania=>setForm(f=>{
  const p=campania.productos[0]
- return {...f,campania,...(p?{precio:String(p.precio),precio_anterior:String(p.antes),image_url:p.foto||f.image_url}:{}),exclusiva:campania.pro}
+ return {...f,campania,...(p?{precio:String(p.precio),precio_anterior:String(p.antes),image_url:p.foto||f.image_url}:{}),exclusiva:!!campania.canjeable}
  })}/>}
  <p aria-live="polite" className="mb-2 text-sm">{saveState==='saved'?'Cambios guardados':saveState==='error'?'No pudimos guardar. Revisá los valores y volvé a intentar.':'Guardando…'}</p>
  <div className="card flex flex-col p-5">
@@ -619,14 +619,14 @@ export default function PromoEditor({
               <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-card border border-sand-300 bg-sand-100 p-3">
                 <input
                   type="checkbox"
-                  disabled={form.campania.pro} checked={form.exclusiva}
+                  disabled={form.campania.canjeable} checked={form.exclusiva}
                   onChange={(e) => update('exclusiva', e.target.checked)}
                   className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
                 />
                 <span>
-                  <span className="block text-sm font-semibold text-ink">{form.campania.pro?'Exclusiva Promos Pro':'Solo publicada en Promos'}</span>
+                  <span className="block text-sm font-semibold text-ink">{form.campania.canjeable?'Exclusiva con QR':'Solo publicada en Promos'}</span>
                   <span className="block text-xs text-ink-soft">
-                    {form.campania.pro?'Canje con código o QR.':'Distintivo de la plataforma. La promo sigue siendo pública.'}
+                    {form.campania.canjeable?'Canje con código o QR.':'Distintivo de la plataforma. La promo sigue siendo pública.'}
                   </span>
                 </span>
               </label>
@@ -731,8 +731,8 @@ export default function PromoEditor({
               </button>
             ) : promoId ? (
               form.id_categoria && form.image_url ? (
-                saveState!=='saved'||validar(form.campania)?<button disabled className="btn-secondary">Revisá el guardado</button>:<a href={`/checkout?promo=${promoId}`} className="btn-primary shrink-0">
-                  {published ? 'Aplicar cambios' : 'Continuar a publicar →'}
+                saveState!=='saved'||validar(form.campania)?<button disabled className="btn-secondary">Revisá el guardado</button>:<a href={published?"/seller/dashboard":`/checkout?promo=${promoId}`} className="btn-primary shrink-0">
+                  {published ? 'Volver al panel' : 'Continuar a publicar →'}
                 </a>
               ) : (
                 <button

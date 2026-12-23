@@ -139,9 +139,7 @@ export default function HomeSections() {
         <a href="/bancos" className="btn-secondary">
           Bancos y billeteras
         </a>
-        <a href="/pro" className="btn-secondary">
-          Promos Pro
-        </a>
+
         <a href="/ahorro" className="btn-secondary">
           Mi ahorro
         </a>

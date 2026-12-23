@@ -3,7 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import Icon from '../components/Icon';
 if(Astro.locals.user)return Astro.redirect('/cuenta/perfil');
 Astro.response.headers.set('Cache-Control','private, no-store');
-const sections=[['Alertas','bell','/alertas'],['Favoritos','heart','/favoritos'],['Mis cupones','ticket','/cupones'],['Mi ahorro','chart','/ahorro'],['Promos Pro','spark','/pro'],['Ayuda','user','/ayuda'],['Panel de comercios','store','/seller/dashboard']];
+const sections=[['Alertas','bell','/alertas'],['Favoritos','heart','/favoritos'],['Mis cupones','ticket','/cupones'],['Mi ahorro','chart','/ahorro'],['Validar en caja','check','/caja'],['Ayuda','user','/ayuda'],['Panel de comercios','store','/seller/dashboard']];
 ---
 <Layout title="Mi perfil — Promos">
   <main class="page-shell max-w-3xl space-y-5">

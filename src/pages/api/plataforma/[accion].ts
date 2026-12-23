@@ -4,8 +4,7 @@ import { z } from 'zod';
 import { getSupabaseServiceClient } from '../../../lib/supabaseServer';
 import { getOwnSeller } from '../../../lib/sellerAuth';
 import { preferencias, banco, dinero, diaAR, validar, ajustesBase } from '../../../lib/ahorro';
-import { proveedores, procesar } from '../../../lib/pagosPro';
-import { clearPriceCatalogCache } from '../../../lib/priceCatalog';
+import { inicial, campania } from '../../../lib/ahorro';
 const id = z.string().uuid();
 const nombre = z.string().trim().min(1).max(140);
 const json = (x: any, status = 200) =>
@@ -20,13 +19,11 @@ export const POST: APIRoute = async ({ request, params, locals }) => {
   const accion = params.accion!;
   const usuario = locals.user?.id;
   try {
+    if (['pago', 'pro', 'contratar', 'cancelar'].includes(accion))
+      return fail('Promos Pro está desactivada', 410);
     if (!import.meta.env.SUPABASE_SERVICE_ROLE_KEY) return fail('Servicio pendiente de configuración', 503);
     const db = getSupabaseServiceClient();
     const table = (name: string) => db.from('ah_' + name);
-    if (accion === 'pago') {
-      const canal = z.enum(['web', 'ios', 'android']).parse(new URL(request.url).searchParams.get('canal'));
-      return (await procesar(db, canal, request)) ? json({ ok: true }) : fail('Pago no acreditado', 409);
-    }
     if (!request.headers.get('content-type')?.startsWith('application/json')) return fail('Se espera JSON');
     const raw = await request.text();
     if (raw.length > 64000) return fail('Solicitud demasiado grande');
@@ -36,16 +33,6 @@ export const POST: APIRoute = async ({ request, params, locals }) => {
         (x: any) => x.datos.fin >= diaAR(),
       );
     if (accion === 'bancos') return json(await vigentes());
-    if (accion === 'pro') {
-      const { mensual } = await read(table('config').select('mensual').single());
-      return json({
-        mensual,
-        canales: Object.keys(proveedores),
-        miembro: usuario
-          ? await read(table('miembro').select('*').eq('usuario', usuario).maybeSingle())
-          : null,
-      });
-    }
     if (accion === 'detalle') {
       const promo = id.parse(b.promo);
       const card = await read(
@@ -77,7 +64,18 @@ export const POST: APIRoute = async ({ request, params, locals }) => {
         vigentes(),
         read(table('verificado').select('verificado').eq('comercio', comercio).maybeSingle()),
       ]);
+      const interesado =
+        usuario &&
+        (await read(
+          table('evento')
+            .select('id')
+            .eq('promo', promo)
+            .eq('usuario', usuario)
+            .eq('tipo', 'interes')
+            .maybeSingle(),
+        ));
       return json({
+        interesado: !!interesado,
         card,
         sucursales,
         medios: perfil?.ajustes.medios ?? [],
@@ -87,42 +85,18 @@ export const POST: APIRoute = async ({ request, params, locals }) => {
       });
     }
     if (accion === 'evento') {
-      const tipo = z.enum(['vista', 'ruta', 'compartir']).parse(b.tipo);
+      const tipo = z.enum(['vista', 'ruta', 'compartir', 'interes']).parse(b.tipo);
       const promo = id.parse(b.promo);
       const card = await read(
         db.rpc('promosapp_card_base', { p_ciudad: null }).select('id').eq('id', promo).maybeSingle(),
       );
       if (!card) return fail('Publicación inactiva');
-      return json(await read(table('evento').insert({ usuario, promo, tipo })));
+      if (tipo === 'interes' && !usuario) return fail('Ingresá para registrar tu interés', 401);
+      const { error } = await table('evento').insert({ usuario, promo, tipo });
+      if (error && !(tipo === 'interes' && error.code === '23505')) throw error;
+      return json({ ok: true });
     }
     if (!usuario) return fail('Ingresá a tu cuenta', 401);
-    if (accion === 'contratar' || accion === 'cancelar') {
-      const canal = z.enum(['web', 'ios', 'android']).parse(b.canal);
-      const gateway = proveedores[canal];
-      if (!gateway) return fail('Contratación aún no habilitada en esta plataforma', 503);
-      if (accion === 'cancelar') {
-        await gateway.cancelar(usuario);
-        await read(
-          table('factura')
-            .update({ estado: 'anulada' })
-            .eq('usuario', usuario)
-            .eq('proveedor', canal)
-            .eq('estado', 'pendiente'),
-        );
-        return json(await read(table('miembro').update({ renovar: false }).eq('usuario', usuario)));
-      }
-      const { mensual } = await read(table('config').select('mensual').single());
-      if (b.monto !== mensual) return fail('Cambió el precio. Actualizá la página.', 409);
-      const factura = await read(
-        table('factura').insert({ usuario, monto: mensual, proveedor: canal }).select('id').single(),
-      );
-      try {
-        return json(await gateway.contratar(factura.id, usuario, mensual));
-      } catch (e) {
-        await table('factura').update({ estado: 'anulada' }).eq('id', factura.id).eq('estado', 'pendiente');
-        throw e;
-      }
-    }
     if (['consultar', 'emitir', 'cotizar', 'confirmar'].includes(accion)) {
       if (!(await read(db.rpc('ah_limitar', { actor_id: usuario }))))
         return fail('Esperá un minuto para volver a intentar', 429);
@@ -143,7 +117,7 @@ export const POST: APIRoute = async ({ request, params, locals }) => {
               .update(s)
               .digest('hex')
           : null;
-      const firma = (ahorro: number) =>
+      const firma = (ahorro: number, tarifa: number) =>
         hash(
           JSON.stringify([
             'cotizacion',
@@ -153,12 +127,14 @@ export const POST: APIRoute = async ({ request, params, locals }) => {
             b.unidades ?? 1,
             b.sucursal || null,
             ahorro,
+            tarifa,
           ]),
         );
-      if (accion === 'confirmar' && firma(b.ahorro) !== b.cotizacion)
+      if (accion === 'confirmar' && firma(b.ahorro, b.comision) !== b.cotizacion)
         return fail('Volvé a calcular el descuento', 409);
       const { data, error } = await db.rpc('ah_canje', {
         actor: usuario,
+        tarifa_esperada: accion === 'confirmar' ? dinero.parse(b.comision) : null,
         operacion: accion,
         oferta: caja ? null : id.parse(b.promo),
         secreto: hash(token.length === 64 ? token : ''),
@@ -174,8 +150,62 @@ export const POST: APIRoute = async ({ request, params, locals }) => {
           .parse(b.unidades ?? 1),
       });
       if (error) return fail(error.code === 'P0001' ? error.message : 'No pudimos validar el beneficio', 409);
-      if (accion === 'cotizar') return json({ ...data, cotizacion: firma(data.ahorro) });
-      return json(emitir ? { ...data, token, pin } : data);
+      if (accion === 'cotizar') return json({ ...data, cotizacion: firma(data.ahorro, data.comision) });
+      const origen = import.meta.env.PUBLIC_SITE_URL || new URL(request.url).origin;
+      return json(emitir ? { ...data, token, pin, url: new URL('/caja#' + token, origen).href } : data);
+    }
+    if (['alta', 'baja', 'tarifa', 'liquidar'].includes(accion)) {
+      const datos = ['alta', 'baja'].includes(accion)
+        ? { usuario: id.parse(b.usuario) }
+        : {
+            monto: dinero.parse(b.monto),
+            ...(accion === 'liquidar' ? { referencia: nombre.parse(b.referencia) } : {}),
+          };
+      const { error } = await db.rpc('ah_operar', {
+        actor: usuario,
+        tarea: accion,
+        objeto: accion === 'tarifa' ? null : id.parse(b.id),
+        datos,
+      });
+      if (error) return fail(error.code === 'P0001' ? error.message : 'Revisá la cuenta o la operación', 409);
+      return json({ ok: true });
+    }
+    if (accion === 'finanzas') {
+      const admin = z.boolean().parse(b.admin);
+      if (
+        admin &&
+        !(await read(table('rol').select('rol').eq('usuario', usuario).eq('rol', 'admin').maybeSingle()))
+      )
+        return fail('Solo administración', 403);
+      const seller = admin ? null : await getOwnSeller(locals.supabase, usuario);
+      if (!admin && !seller) return fail('Sin permiso', 403);
+      const scope = (q: any) => (seller ? q.eq('comercio', seller.id) : q);
+      const desde = z
+        .number()
+        .int()
+        .nonnegative()
+        .parse(b.desde ?? 0);
+      const saldos = await read(
+        admin ? table('saldo_global').select('*') : scope(table('saldos').select('*')),
+      );
+      const config = await read(table('config').select('comision').single());
+      let q = scope(
+        table('comision').select(
+          'id,comercio,monto,fecha,cobrada,referencia,canje:ah_movimiento(local,promo,total,sucursal)',
+          { count: 'exact' },
+        ),
+      );
+      q = b.cobradas ? q.not('cobrada', 'is', null) : q.is('cobrada', null);
+      const { data, count, error } = await q.order('fecha', { ascending: false }).range(desde, desde + 19);
+      if (error) throw error;
+      const empleados = seller
+        ? await read(
+            table('empleado')
+              .select('usuario,sucursal,local:ah_sucursal!inner(comercio,direccion,activa)')
+              .eq('local.comercio', seller.id),
+          )
+        : [];
+      return json({ saldos, config, data, count, empleados });
     }
     if (accion === 'perfil') {
       const propios = (t: string) =>
@@ -250,43 +280,17 @@ export const POST: APIRoute = async ({ request, params, locals }) => {
             table('sucursal').update({ activa: false }).eq('id', id.parse(b.id)).eq('comercio', comercio),
           ),
         );
-      const promos = await read(
-        db.from('promo').select('id,nombre,aprobada,campania,estado').eq('id_comercio', comercio),
-      );
-      const ids = promos.map((p: any) => p.id);
-      const [eventos, guardados, canjes] = await Promise.all([
-        ids.length ? read(table('evento').select('promo,usuario,tipo,fecha').in('promo', ids)) : [],
-        ids.length ? read(db.from('favorito').select('id_promo').in('id_promo', ids)) : [],
+      const [metricas, canjes] = await Promise.all([
+        read(db.rpc('ah_metricas', { tienda: comercio })),
         read(
           table('movimiento')
             .select('id,promo,fecha,compra,ahorro,total,sucursal')
             .eq('comercio', comercio)
-            .order('fecha', { ascending: false }),
+            .order('fecha', { ascending: false })
+            .limit(50),
         ),
       ]);
-      const resumen = (ev: any[], g: any[], c: any[]) => ({
-        Vistas: ev.filter((e) => e.tipo === 'vista').length,
-        'Cuentas únicas': new Set(ev.map((e) => e.usuario).filter(Boolean)).size,
-        Guardados: g.length,
-        Rutas: ev.filter((e) => e.tipo === 'ruta').length,
-        Compartidas: ev.filter((e) => e.tipo === 'compartir').length,
-        Canjes: c.length,
-        Compras: c.reduce((s, x) => s + x.compra, 0),
-        Descuentos: c.reduce((s, x) => s + x.ahorro, 0),
-      });
-      return json({
-        total: resumen(eventos, guardados, canjes),
-        canjes,
-        fechas: eventos.map((e: any) => diaAR(new Date(e.fecha))),
-        promos: promos.map((p: any) => ({
-          ...p,
-          metricas: resumen(
-            eventos.filter((e: any) => e.promo === p.id),
-            guardados.filter((g: any) => g.id_promo === p.id),
-            canjes.filter((c: any) => c.promo === p.id),
-          ),
-        })),
-      });
+      return json({ ...metricas, canjes });
     }
     return await gestionar(db, usuario, accion, b);
   } catch (e: any) {
@@ -294,15 +298,27 @@ export const POST: APIRoute = async ({ request, params, locals }) => {
     return fail('No pudimos completar la operación', 500);
   }
 };
-export const GET: APIRoute = async ({ locals }) => {
+export const GET: APIRoute = async ({ locals, url, params }) => {
   if (!locals.user) return fail('Ingresá a tu cuenta', 401);
+  const db = getSupabaseServiceClient();
   const seller = await getOwnSeller(locals.supabase, locals.user.id);
-  if (!seller) return fail('Sin comercio', 403);
-  return json(
-    await read(
-      getSupabaseServiceClient().from('ah_sucursal').select('*').eq('comercio', seller.id).eq('activa', true),
-    ),
-  );
+  if (params.accion !== 'sucursales') return fail('Ruta desconocida', 404);
+  const asignadas =
+    !seller || url.searchParams.has('caja')
+      ? await read(
+          db
+            .from('ah_empleado')
+            .select('local:ah_sucursal!inner(id,direccion,activa)')
+            .eq('usuario', locals.user.id)
+            .eq('local.activa', true),
+        )
+      : [];
+  const propias = seller
+    ? await read(db.from('ah_sucursal').select('id,direccion').eq('comercio', seller.id).eq('activa', true))
+    : [];
+  if (!seller && !asignadas.length) return fail('Tu cuenta no tiene una caja autorizada', 403);
+  const filas = [...propias, ...asignadas.map((x: any) => x.local)];
+  return json(url.searchParams.has('caja') ? { filas, central: !!seller } : filas);
 };
 
 async function gestionar(db: any, actor: string, accion: string, b: any) {
@@ -311,7 +327,7 @@ async function gestionar(db: any, actor: string, accion: string, b: any) {
   const full = rol === 'admin';
   const fuentes: Record<string, string> = {
     promo: 'id,nombre,id_comercio,estado,aprobada,campania,revision,bloqueada',
-    comercio: 'id,nombre,ah_verificado(verificado)',
+    comercio: 'id,nombre,ficha_editorial,ah_verificado(verificado)',
     ah_denuncia: '*',
     ah_sucursal: '*',
     ah_banco: '*',
@@ -320,12 +336,8 @@ async function gestionar(db: any, actor: string, accion: string, b: any) {
           usuario: 'id,nombre,apellido,tipo',
           ah_rol: '*',
           ah_audit: '*',
-          ah_miembro: '*',
-          ah_config: '*',
-          ah_movimiento: 'id,comercio,fecha,compra,ahorro,total,promo',
-          ah_factura: '*',
-          plan_publicacion: 'id,duracion_dias,precio_por_dia,activo',
-          adicional: 'id,nombre,precio_por_dia,activo',
+          ah_reporte: '*',
+          ah_movimiento: 'id,comercio,fecha,compra,ahorro,total,promo,operador,sucursal',
           ciudad: 'id,nombre,id_provincia',
           provincia: 'id,nombre',
           ah_aviso: 'id,fecha,enviado',
@@ -340,14 +352,15 @@ async function gestionar(db: any, actor: string, accion: string, b: any) {
       .int()
       .min(0)
       .parse(b.desde ?? 0);
-    const key = ['ah_rol', 'ah_miembro'].includes(tabla) ? 'usuario' : 'id';
-    const { data, count, error } = await db
+    const key = tabla === 'ah_rol' ? 'usuario' : tabla === 'ah_reporte' ? 'interesados' : 'id';
+    const request = db
       .from(tabla)
       .select(fuentes[tabla], { count: 'exact' })
-      .order(key, { ascending: false })
-      .range(desde, desde + 29);
+      .order(key, { ascending: false });
+    if (tabla === 'ah_reporte') request.order('id');
+    const { data, count, error } = await request.range(desde, desde + 29);
     if (error) throw error;
-    return json({ tablas: Object.keys(fuentes), data, count });
+    return json({ full, tablas: Object.keys(fuentes), data, count });
   }
   if (!full && !['aprobar', 'bloquear', 'resolver', 'verificar', 'revisar'].includes(accion))
     return fail('Solo administración', 403);
@@ -357,9 +370,74 @@ async function gestionar(db: any, actor: string, accion: string, b: any) {
     db.from(t).update(v).eq(k, id.parse(key)).select(k).single();
   let q;
   switch (accion) {
+    case 'ficha': {
+      if (key && b.verificada !== true) return fail('Verificá al titular');
+      const datos = key
+        ? { usuario: id.parse(b.usuario) }
+        : z
+            .object({
+              nombre,
+              calle: nombre,
+              nro: nombre,
+              lat: z.number().min(-90).max(90),
+              lon: z.number().min(-180).max(180),
+            })
+            .parse(b);
+      const { data, error } = await db.rpc('ah_ficha', { actor, tienda: key, datos });
+      if (error) return fail(error.code === 'P0001' ? error.message : 'Revisá la ficha de Tandil', 409);
+      return json({ id: data });
+    }
+    case 'catalogo': {
+      const [comercios, categorias, sucursales] = await Promise.all([
+        read(
+          db
+            .from('comercio')
+            .select('id,nombre,direccion!inner(ciudad!inner(nombre))')
+            .ilike('direccion.ciudad.nombre', 'Tandil')
+            .eq('online', false)
+            .order('nombre'),
+        ),
+        read(db.from('categoria').select('id,nombre').order('nombre')),
+        read(db.from('ah_sucursal').select('id,comercio,direccion').eq('activa', true)),
+      ]);
+      return json({ comercios, categorias, sucursales });
+    }
+    case 'editorial': {
+      const origen = b.origen ? id.parse(b.origen) : undefined;
+      const tipo = origen
+        ? 'cantidad'
+        : z.enum(['porcentaje', 'pesos', 'cantidad']).parse(b.tipo ?? 'porcentaje');
+      const reglas = campania.parse({
+        ...inicial,
+        fuente: z.string().url().startsWith('https://').parse(b.fuente),
+        condiciones: z.string().trim().min(1).max(1000).parse(b.condiciones),
+        inicio: z.string().date().parse(b.inicio),
+        fin: z.string().date().parse(b.fin),
+        sucursales: b.sucursal ? [id.parse(b.sucursal)] : [],
+        canjeable: !!origen,
+        origen,
+        tipo,
+        valor: tipo === 'cantidad' ? 0 : dinero.parse(b.valor),
+      });
+      if (validar(reglas) || (tipo !== 'cantidad' && !reglas.valor) || (origen && b.acuerdo !== true))
+        return fail('Revisá el descuento y el acuerdo');
+      const { error } = await db.rpc('ah_editorial', {
+        actor,
+        tienda: id.parse(b.comercio),
+        categoria_id: id.parse(b.categoria),
+        titulo: nombre.parse(b.nombre),
+        etiqueta:
+          tipo === 'cantidad' ? '2×1' : tipo === 'pesos' ? '$' + reglas.valor + ' OFF' : reglas.valor + '%',
+        reglas,
+        imagen: b.imagen ? z.string().url().startsWith('https://').max(1200).parse(b.imagen) : null,
+      });
+      return error
+        ? fail(error.code === 'P0001' ? error.message : 'No se pudo publicar', 409)
+        : json({ ok: true });
+    }
     case 'aprobar': {
       const p = await read(db.from('promo').select('campania,revision').eq('id', id.parse(key)).single());
-      if (!p.campania?.pro || validar(p.campania) || b.revision !== p.revision)
+      if (!p.campania?.canjeable || validar(p.campania) || b.revision !== p.revision)
         return fail('Revisá la versión y las condiciones');
       q = db
         .from('promo')
@@ -407,28 +485,6 @@ async function gestionar(db: any, actor: string, accion: string, b: any) {
         : db.from('ah_banco').insert({ datos }).select('id').single();
       break;
     }
-    case 'config': {
-      const config = z
-        .object({
-          mensual: dinero.refine((v) => v > 0),
-          precio_comercial: dinero.refine((v) => v > 0),
-          dias_comerciales: z.number().int().min(1).max(366),
-          beneficios: z.string().max(500),
-          limite_inicial: z.number().int().positive(),
-          limite_pro: z.number().int().positive(),
-        })
-        .parse(b);
-      q = db.from('ah_config').update(config).eq('id', 1);
-      break;
-    }
-    case 'tarifa':
-      q = update(z.enum(['plan_publicacion', 'adicional']).parse(b.tabla), {
-        precio_por_dia: dinero.parse(b.precio),
-      });
-      break;
-    case 'suspender':
-      q = update('ah_miembro', { suspendido: valor() }, 'usuario');
-      break;
     case 'ciudad':
       q = db
         .from('ciudad')
@@ -445,21 +501,19 @@ async function gestionar(db: any, actor: string, accion: string, b: any) {
       return fail('Acción desconocida', 404);
   }
   await read(
-    db
-      .from('ah_audit')
-      .insert({
-        actor,
-        accion,
-        objeto: JSON.stringify({
-          id: key,
-          valor: b.valor,
-          tabla: b.tabla,
-          precio: b.precio,
-          mensual: b.mensual,
-        }),
+    db.from('ah_audit').insert({
+      actor,
+      accion,
+      objeto: JSON.stringify({
+        id: key,
+        valor: b.valor,
+        tabla: b.tabla,
+        precio: b.precio,
+        revision: b.revision,
       }),
+    }),
   );
   await read(q);
-  if (accion === 'tarifa') clearPriceCatalogCache();
+
   return json({ ok: true });
 }

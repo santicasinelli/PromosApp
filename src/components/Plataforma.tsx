@@ -1,3 +1,4 @@
+import Finanzas from './Finanzas';
 import { useEffect, useState, lazy, Suspense } from 'react';
 import { ars, diaAR, medios } from '../lib/ahorro';
 import { api } from '../lib/apiAhorro';
@@ -14,7 +15,7 @@ export function Metricas({ valores }: { valores: Record<string, any> }) {
       {Object.entries(valores).map(([k, v]) => (
         <div key={k}>
           {k}
-          <strong>{['Compras', 'Descuentos'].includes(k) ? ars(v) : v}</strong>
+          <strong>{['Compras', 'Descuentos', 'Consumo neto'].includes(k) ? ars(v) : v}</strong>
         </div>
       ))}
     </div>
@@ -84,7 +85,7 @@ export default function Plataforma({
       locales(Array.isArray(x) ? x : []);
     }
     if (seccion === 'ahorro') banco(await api('bancos'));
-    if (['metricas', 'pro', 'ahorro', 'bancos'].includes(seccion))
+    if (['metricas', 'ahorro', 'bancos'].includes(seccion))
       set(await api(seccion === 'ahorro' ? 'perfil' : seccion));
   }
   useEffect(() => {
@@ -101,87 +102,8 @@ export default function Plataforma({
   function vista() {
     if (seccion === 'oferta' && promo) return <Oferta promo={promo} auth={auth} deep />;
     if (seccion === 'gestion') return <Gestion />;
-    if (seccion === 'caja') return <Caja />;
-    if (!d)
-      return err ? (
-        seccion === 'pro' ? (
-          <section className="hero-pro">
-            <h1>Promos Pro</h1>
-            <p>Beneficios exclusivos, canjes por QR y registro de tu ahorro verificado.</p>
-            <p>La contratación no está disponible en este entorno.</p>
-          </section>
-        ) : null
-      ) : (
-        <p>Cargando…</p>
-      );
-    if (seccion === 'pro') {
-      const activo = d.miembro && !d.miembro.suspendido && Date.parse(d.miembro.hasta) > Date.now();
-      return (
-        <>
-          <section className="hero-pro">
-            <h1>Promos Pro</h1>
-            <p className="text-3xl font-bold">{ars(d.mensual)} por mes</p>
-            <p>
-              Descuentos exclusivos en comercios adheridos. Mostrá tu QR en caja y seguí tu ahorro verificado.
-            </p>
-            {activo && (
-              <p>
-                Activa hasta el {fecha(d.miembro.hasta)} ·{' '}
-                {d.miembro.renovar ? 'Renovación habilitada' : 'Sin renovación'}
-              </p>
-            )}
-            {!auth ? (
-              <a className="btn-primary" href="/login?redirect=/pro">
-                Ingresar
-              </a>
-            ) : d.canales.includes('web') ? (
-              <>
-                <p>Entorno de prueba · renovación manual sin débitos automáticos</p>
-                <div className="fila">
-                  <button
-                    disabled={busy}
-                    className="btn-primary"
-                    onClick={() =>
-                      run(async () => {
-                        const x = await api('contratar', { canal: 'web', monto: d.mensual });
-                        if (x.url) location.assign(x.url);
-                      })
-                    }
-                  >
-                    {activo ? 'Renovar un mes de prueba' : 'Contratar en sandbox'}
-                  </button>
-                  <button
-                    disabled={busy}
-                    className="btn-secondary"
-                    onClick={() =>
-                      run(async () => {
-                        await api('cancelar', { canal: 'web' });
-                        await load();
-                        msg('Solicitud pendiente cancelada. Conservás los períodos acreditados.');
-                      })
-                    }
-                  >
-                    Cancelar solicitud pendiente
-                  </button>
-                </div>
-              </>
-            ) : (
-              <p>La contratación todavía no está habilitada.</p>
-            )}
-          </section>
-          <section className="panel">
-            <h2>¿Cuándo recuperás el costo?</h2>
-            <p>
-              Con un beneficio del 20% necesitarías {ars(d.mensual / 0.2)} en compras elegibles al mes, si los
-              topes lo permiten.
-            </p>
-            <a href="/ahorro">Ver mi ahorro y facturación →</a>
-          </section>
-          <p>Explorar, guardar y compartir ofertas públicas sigue siendo gratis.</p>
-          <a href="/">Explorar ofertas</a>
-        </>
-      );
-    }
+    if (seccion === 'caja') return <Caja auth={auth} />;
+    if (!d) return err ? null : <p>Cargando…</p>;
     if (seccion === 'bancos')
       return (
         <>
@@ -222,22 +144,23 @@ export default function Plataforma({
         <>
           <p>Las interacciones indican interés. Solo los canjes confirmados suman compras.</p>
           <Metricas valores={d.total} />
-          <Performance items={d.promos}/>
+          <Finanzas sucursales={sucursales} />
+          <Performance items={d.promos} />
           <section className="panel">
-            <h2>Interacciones por día</h2>
-            <Grafico datos={d.fechas.reduce((a: any, k: string) => ({ ...a, [k]: (a[k] || 0) + 1 }), {})} />
+            <h2>Últimos 30 días con actividad</h2>
+            <Grafico datos={d.dias} />
             {d.promos.map((p: any) => (
               <details key={p.id}>
                 <summary>
                   {p.nombre} ·{' '}
-                  {p.campania?.pro ? (p.aprobada ? 'Aprobada' : 'Pendiente de aprobación') : p.estado}
+                  {p.campania?.canjeable ? (p.aprobada ? 'Aprobada' : 'Pendiente de aprobación') : p.estado}
                 </summary>
                 <Metricas valores={p.metricas} />
               </details>
             ))}
           </section>
           <section className="panel">
-            <h2>Canjes confirmados</h2>
+            <h2>Últimos 50 canjes confirmados</h2>
             <Historial rows={d.canjes} />
           </section>
           <form
@@ -309,10 +232,6 @@ export default function Plataforma({
       pro = suma(
         mesActual.filter((x: any) => x.promo),
         'ahorro',
-      ),
-      costo = suma(
-        d.facturas.filter((x: any) => actual(x) && x.estado === 'pagada'),
-        'monto',
       );
     const a = d.ajustes;
     const edit = (key: string, v: any) => set({ ...d, ajustes: { ...a, [key]: v } });
@@ -338,10 +257,8 @@ export default function Plataforma({
         </section>
         <Metricas
           valores={{
-            'Pro verificado': ars(pro),
+            'Canjes verificados': ars(pro),
             Declarado: ars(suma(mesActual, 'ahorro') - pro),
-            'Costo Pro': ars(costo),
-            'Neto Pro': ars(pro - costo),
           }}
         />
         <section className="panel">
@@ -383,15 +300,6 @@ export default function Plataforma({
             Registrar compra
           </button>
         </form>
-        <section className="panel">
-          <h2>Facturación de Promos Pro</h2>
-          {d.facturas.map((x: any) => (
-            <p key={x.id}>
-              {fecha(x.fecha)} · {ars(x.monto)} · {x.estado}
-            </p>
-          ))}
-          <a href="/pro">Gestionar membresía</a>
-        </section>
         <section className="panel">
           <h2>Comercios que seguís</h2>
           {d.seguidos.map((x: any) => (

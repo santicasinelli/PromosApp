@@ -4,7 +4,7 @@ import { mapEmbeddedPromo, type EmbeddedPromoRow } from '../../lib/promos';
 
 const FAVORITE_FIELDS = `
   promo:promo (
-    id, nombre, descripcion, precio, precio_anterior, exclusiva,
+    id, nombre, descripcion, precio, precio_anterior, exclusiva,campania,
     dias_modo, dias_semana, dias_fechas,
     oferta_personalizada,
     oferta:oferta ( nombre ),

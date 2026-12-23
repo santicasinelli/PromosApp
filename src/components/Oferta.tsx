@@ -34,6 +34,11 @@ export function Condiciones({ r }: { r: Campania }) {
       {r.incluidos && <p>Incluye {r.incluidos}</p>}
       {r.excluidos && <p>Excluye {r.excluidos}</p>}
       <p>{r.condiciones}</p>
+      {r.fuente && (
+        <a href={r.fuente} target="_blank" rel="noopener noreferrer">
+          Ver fuente de la oferta ↗
+        </a>
+      )}
       <p>{r.combinable ? 'Acumulable solo con beneficios confirmados' : 'Sin acumulación confirmada'}</p>
     </>
   );
@@ -69,7 +74,7 @@ export default function Oferta({
       const x = await api('detalle', { promo });
       set(x);
       registrar('vista');
-      if (x.card.seller.campania?.pro && auth) setSaldo(await api('consultar', { promo }));
+      if (x.card.seller.campania?.canjeable && auth) setSaldo(await api('consultar', { promo }));
     });
   }, [promo]);
   useEffect(() => {
@@ -110,7 +115,7 @@ export default function Oferta({
       precio,
       promo,
       s.id,
-      r?.combinable && !r.pro,
+      r?.combinable && !r.canjeable,
       bancos,
       medios,
       undefined,
@@ -142,6 +147,24 @@ export default function Oferta({
           {card.promo_price != null && <h2>{ars(card.promo_price)}</h2>}
         </>
       )}
+      {auth ? (
+        <button
+          className="btn-secondary"
+          disabled={busy || data.interesado}
+          onClick={() =>
+            run(async () => {
+              await api('evento', { promo, tipo: 'interes' });
+              set({ ...data, interesado: true });
+            })
+          }
+        >
+          {data.interesado ? '✓ Interés registrado' : 'Me interesa'}
+        </button>
+      ) : (
+        <a href={'/login?redirect=' + encodeURIComponent('/oferta?id=' + promo)}>
+          Ingresá para marcar tu interés
+        </a>
+      )}{' '}
       {data.verificado && <small>✓ Comercio verificado</small>}
       {card.vence && (
         <p>
@@ -153,7 +176,7 @@ export default function Oferta({
       )}
       {r && (
         <>
-          <h2>{r.pro ? 'Exclusiva Promos Pro' : 'Oferta pública'}</h2>
+          <h2>{r.canjeable ? 'Exclusiva con QR' : 'Oferta pública'}</h2>
           <Condiciones r={r} />
           {r.productos.map((p, i) => (
             <div key={i} className="my-3 border-t pt-2">
@@ -180,7 +203,7 @@ export default function Oferta({
             <p>Ahorro potencial de {ars(card.original_price - card.promo_price)}</p>
           )}
           {!r.productos.length && !r.sucursales.length && estimar(card.original_price, card.promo_price)}
-          {r.pro && (
+          {r.canjeable && (
             <div className="my-3">
               {saldo ? (
                 <>
@@ -191,7 +214,8 @@ export default function Oferta({
                   </p>
                   {saldo.token && seg > 0 ? (
                     <div className="grid justify-items-center gap-2">
-                      <QRCodeSVG value={saldo.token} size={176} marginSize={3} />
+                      <QRCodeSVG value={saldo.url} size={210} marginSize={4} />
+                      <p>Mostralo en caja. Válido por dos minutos.</p>
                       <strong className="text-2xl tracking-widest">{saldo.pin}</strong>Vence en {seg} s
                     </div>
                   ) : (
@@ -210,7 +234,11 @@ export default function Oferta({
                   )}
                 </>
               ) : (
-                <a href="/pro">Conocé Promos Pro →</a>
+                !auth && (
+                  <a href={'/login?redirect=' + encodeURIComponent('/oferta?id=' + promo)}>
+                    Ingresá para canjear
+                  </a>
+                )
               )}
             </div>
           )}
@@ -224,21 +252,23 @@ export default function Oferta({
       ))}
       {!s.online && !r?.sucursales.length && s.address && route(s.address + ', ' + s.city, s.address)}
       <div className="fila">
-        {deep && <button
-          className="btn-secondary"
-          onClick={() =>
-            run(async () => {
-              if (navigator.share) await navigator.share({ title: card.title, url });
-              else {
-                await navigator.clipboard.writeText(url);
-                msg('Enlace copiado');
-              }
-              registrar('compartir');
-            })
-          }
-        >
-          Compartir
-        </button>}
+        {deep && (
+          <button
+            className="btn-secondary"
+            onClick={() =>
+              run(async () => {
+                if (navigator.share) await navigator.share({ title: card.title, url });
+                else {
+                  await navigator.clipboard.writeText(url);
+                  msg('Enlace copiado');
+                }
+                registrar('compartir');
+              })
+            }
+          >
+            Compartir
+          </button>
+        )}
         {auth ? (
           <>
             <button

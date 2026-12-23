@@ -1,10 +1,13 @@
 import { validar } from './ahorro';
 import { getSupabaseServiceClient } from './supabaseServer';
 import { DURATION_DAYS, type CartItemInput } from './pricing';
-export async function limiteComercial(pro: boolean) {
-  const { data, error } = await getSupabaseServiceClient().from('ah_config').select('*').single();
+export async function configComercial() {
+  const { data, error } = await getSupabaseServiceClient()
+    .from('ah_config')
+    .select('limite_inicial,comision')
+    .single();
   if (error) throw error;
-  return Number(pro ? data.limite_pro : data.limite_inicial);
+  return { maxActivas: Number(data.limite_inicial), comision: Number(data.comision) };
 }
 export function validarCarrito(rows: any[] | null, items: CartItemInput[]) {
   if (rows?.length !== items.length) return 'Carrito inválido';
@@ -15,7 +18,7 @@ export function validarCarrito(rows: any[] | null, items: CartItemInput[]) {
       return 'Revisá el precio promocional';
     const r = p.campania;
     if (r && validar(r)) return validar(r);
-    if (r?.pro && !p.aprobada) return 'Promos Pro requiere aprobación administrativa antes del checkout';
+    if (r?.canjeable && !p.aprobada) return 'La exclusiva requiere aprobación antes de publicar';
     const dates = i.blocks.flatMap((b) => b.dates);
     if (
       i.blocks.some((b) => b.dates.length !== DURATION_DAYS[b.duration]) ||
@@ -27,7 +30,7 @@ export function validarCarrito(rows: any[] | null, items: CartItemInput[]) {
   }
 }
 
-// El precio por día cambia con la duración. Revalidar el calendario en ambos checkouts.
+// Verificar fechas y duración antes de programar la publicación.
 export function calendarioValido(items: CartItemInput[]) {
   if (!Array.isArray(items) || !items.length) return false;
   return items.every(
@@ -38,6 +41,7 @@ export function calendarioValido(items: CartItemInput[]) {
       i.blocks.every((b) => {
         if (
           !b ||
+          !Object.hasOwn(DURATION_DAYS, b.duration) ||
           !Array.isArray(b.dates) ||
           b.dates.length !== DURATION_DAYS[b.duration] ||
           b.startDate !== b.dates[0]

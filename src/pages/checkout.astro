@@ -4,7 +4,7 @@ import CheckoutCart from '../components/CheckoutCart.tsx';
 
 const promoId = Astro.url.searchParams.get('promo') ?? undefined;
 ---
-<Layout title="Checkout — PromosApp">
+<Layout title="Programar promoción — PromosApp">
   <main class="flex-1">
     <CheckoutCart client:load initialPromoId={promoId} />
   </main>

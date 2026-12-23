@@ -2,7 +2,8 @@
 import Layout from '../layouts/Layout.astro';
 import AuthForm from '../components/AuthForm.tsx';
 
-const redirectTo = Astro.url.searchParams.get('redirect') || '/';
+import { retorno } from '../lib/retorno';
+const redirectTo = retorno(Astro.url);
 
 if (Astro.locals.user) {
   return Astro.redirect(redirectTo);

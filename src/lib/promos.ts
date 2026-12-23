@@ -239,6 +239,7 @@ export async function getCategories(supabase: SupabaseClient): Promise<CategoryD
  * y comercio/[id].astro), usada porque no hay un RPC dedicado para esos dos
  * casos (favoritas de un usuario / listado de promos de un comercio puntual). */
 export interface EmbeddedPromoRow {
+  campania?:import('./ahorro').Campania;
   id: string;
   nombre: string;
   descripcion: string | null;
@@ -282,6 +283,7 @@ export function mapEmbeddedPromo(row: EmbeddedPromoRow, supabase: SupabaseClient
     description: row.descripcion?.trim() || null,
     seller: {
       id: row.comercio.id,
+      campania:row.campania,
       business_name: row.comercio.nombre,
       city: row.comercio.direccion?.ciudad?.nombre ?? '',
       online: !!row.comercio.online,

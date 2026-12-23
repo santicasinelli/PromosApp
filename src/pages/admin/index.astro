@@ -75,20 +75,6 @@ if (authed) {
         count('favorito'),
       ]);
 
-    // Comercios con Plan Pro: dueños con suscripción ACTIVE a un plan PRO.
-    const { data: subs } = await admin
-      .from('suscripcion')
-      .select('id_vendedor, fin, plan:plan!inner ( tipo )')
-      .eq('estado', 'ACTIVE')
-      .eq('plan.tipo', 'PRO');
-    const proOwners = new Set(
-      (subs ?? [])
-        .filter((s: any) => !s.fin || new Date(s.fin).getTime() > nowMs)
-        .map((s: any) => s.id_vendedor),
-    );
-    const { data: comercios } = await admin.from('comercio').select('id, id_vendedor');
-    const comerciosPro = (comercios ?? []).filter((c: any) => proOwners.has(c.id_vendedor)).length;
-
     // Cupos de hoy (Instagram / Inicio).
     const { data: cupoHoy } = await admin
       .from('cupo_promocion_dia')
@@ -100,7 +86,6 @@ if (authed) {
       promosTotal,
       promosActivas,
       comerciosTotal,
-      comerciosPro,
       usuariosTotal,
       vendedoresTotal,
       favoritosTotal,
@@ -184,14 +169,12 @@ if (authed) {
       { data: comercioRows },
       { data: usuarioRows },
       { data: favoritoRows },
-      { data: subsRows },
       { data: cupoRows },
     ] = await Promise.all([
       admin.from('promo').select('created_at, estado'),
       admin.from('comercio').select('fecha_creacion'),
       admin.from('usuario').select('fecha_creacion, tipo'),
       admin.from('favorito').select('created_at'),
-      admin.from('suscripcion').select('inicio, created_at, plan:plan!inner ( tipo )'),
       admin.from('cupo_promocion_dia').select('fecha, instagram_usadas').order('fecha'),
     ]);
 
@@ -210,10 +193,6 @@ if (authed) {
         ),
       },
       comercios: { label: 'Comercios', ...cum(comercioRows, 'fecha_creacion') },
-      comerciosPro: {
-        label: 'Comercios con Pro',
-        ...cum((subsRows ?? []).filter((s: any) => s.plan?.tipo === 'PRO'), 'inicio'),
-      },
       usuarios: { label: 'Usuarios', ...cum(usuarioRows, 'fecha_creacion') },
       vendedores: {
         label: 'Vendedores',
@@ -236,7 +215,6 @@ const statCards = [
   { label: 'Promos totales', value: fmtNum(stats.promosTotal), metric: 'promos' },
   { label: 'Promos activas', value: fmtNum(stats.promosActivas), metric: 'promosActivas' },
   { label: 'Comercios', value: fmtNum(stats.comerciosTotal), metric: 'comercios' },
-  { label: 'Comercios con Pro', value: fmtNum(stats.comerciosPro), accent: true, metric: 'comerciosPro' },
   { label: 'Usuarios', value: fmtNum(stats.usuariosTotal), metric: 'usuarios' },
   { label: 'Vendedores', value: fmtNum(stats.vendedoresTotal), metric: 'vendedores' },
   { label: 'Favoritos', value: fmtNum(stats.favoritosTotal), metric: 'favoritos' },

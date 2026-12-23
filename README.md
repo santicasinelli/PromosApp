@@ -1,6 +1,6 @@
 # PromosApp
 
-**Desarrollo de la plataforma de ahorro** · Ver [ENTREGA.md](./ENTREGA.md) para la configuración de esta rama, la migración, Expo y el estado de pruebas. Las fases y notas de pago de abajo describen la versión anterior. En esta rama los cobros reales están deshabilitados por defecto y el checkout de ensayo exige una URL de prueba propia.
+**Tandil y canjes confirmados** · Consultá [el informe de la rama](./INFORME-TANDIL.md) para ver los cambios, las pruebas y la configuración de ensayo. Las secciones de pagos, suscripciones y planes que siguen son históricas. En esta versión el alta y las publicaciones son gratis. Solo los canjes confirmados generan una comisión para el comercio.
 
 Marketplace hiperlocal de promociones. Astro (SSR) + Supabase (PostGIS) + Tailwind + Vercel + Mercado Pago.
 

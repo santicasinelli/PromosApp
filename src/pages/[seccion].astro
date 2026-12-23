@@ -2,7 +2,8 @@
 import Layout from '../layouts/Layout.astro'
 import Plataforma from '../components/Plataforma'
 const seccion=Astro.params.seccion!
-const titulos:Record<string,string>={pro:'Promos Pro',ahorro:'Mi ahorro',bancos:'Bancos y billeteras',caja:'Validar beneficio',metricas:'Rendimiento comercial',gestion:'Gestión de plataforma',oferta:'Detalle de promoción'}
+const titulos:Record<string,string>={ahorro:'Mi ahorro',bancos:'Bancos y billeteras',caja:'Validar beneficio',metricas:'Rendimiento comercial',gestion:'Gestión de plataforma',oferta:'Detalle de promoción'}
+if(seccion==='pro')return Astro.redirect('/');
 if(!Object.hasOwn(titulos,seccion))return new Response('Página no encontrada',{status:404})
 Astro.response.headers.set('Cache-Control','private, no-store')
 ---

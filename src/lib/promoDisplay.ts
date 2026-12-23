@@ -2,6 +2,8 @@ import { formatDiasValidos, type PromoCardData } from './promos';
 
 export function discount(p: PromoCardData) {
   const r = p.seller.campania;
+  if (r?.tipo === 'cantidad' && r.lleva > r.paga && r.paga > 0)
+    return Math.round((100 * (r.lleva - r.paga)) / r.lleva);
   const value =
     p.original_price && p.original_price > 0 && p.promo_price != null
       ? (100 * (p.original_price - p.promo_price)) / p.original_price
@@ -13,7 +15,11 @@ export function discount(p: PromoCardData) {
 
 export function badge(p: PromoCardData) {
   const r = p.seller.campania;
-  if (r?.pro) return 'Promos Pro';
+  if (r?.canjeable)
+    return (
+      (r.tipo === 'cantidad' ? r.lleva + '×' + r.paga : r.tipo === 'pesos' ? peso(r.valor) : r.valor + '%') +
+      ' · QR'
+    );
   return (
     p.offer_label?.trim() ||
     (r?.tipo === 'cantidad'

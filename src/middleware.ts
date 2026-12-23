@@ -1,7 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { createClient } from '@supabase/supabase-js';
 import { getSupabaseServerClient } from './lib/supabaseServer';
-const privados = ['/seller', '/checkout', '/cuenta', '/ahorro', '/metricas', '/caja', '/gestion'];
+const privados = ['/seller', '/checkout', '/cuenta', '/ahorro', '/metricas', '/gestion'];
 export const onRequest = defineMiddleware(async (context, next) => {
   const { request, url, locals, cookies } = context;
   const token = request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];

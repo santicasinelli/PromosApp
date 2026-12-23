@@ -1,3 +1,5 @@
+> Documento histórico. Para la rama de Tandil, ver [informe actualizado](./INFORME-TANDIL.md). La pauta paga y Promos Pro quedaron desactivadas.
+
 # Promos en la web
 
 El diseño del archivo `diseño promo.zip` se integró en la aplicación Astro y React. La app de Expo en `mobile/` conserva su interfaz. El repositorio local ya incluía cambios de ahorro y canjes.

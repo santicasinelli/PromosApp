@@ -57,31 +57,39 @@ create function promosapp_promo_cumple_filtro(text[],text,float8,timestamptz,tim
     )[0],
   );
   await c.query(sql);
+  await c.query(
+    'create table usuario(id uuid primary key,tipo text);create table favorito(id_promo uuid);alter table promo_publicacion add column destacar_fechas date[],add column instagram_fechas date[], add column precio_base numeric, add column precio_adicionales numeric, add column precio_total numeric;',
+  );
+  await c.query(readFileSync('supabase/migrations/20261222120000_canjes_tandil.sql', 'utf8'));
   const [a, b, s, p, m, f] = Array.from({ length: 6 }, () => randomUUID());
   const query = async (sql, params = [], client = c) => (await client.query(sql, params)).rows[0]?.v;
   await c.query(`insert into auth.users values ('${a}'),('${b}'),('${s}');
 insert into comercio values('${m}','${s}','Prueba');
-insert into promo(id,id_comercio,estado,campania,aprobada) values('${p}','${m}','ACTIVE','{"productos":[{"nombre":"Atún"}],"pro":true,"periodo":"month","tipo":"porcentaje","valor":20,"minimo":100,"acumulado":12000,"cupo":2,"sucursales":[]}',true);
+insert into promo(id,id_comercio,estado,campania,aprobada) values('${p}','${m}','ACTIVE','{"productos":[{"nombre":"Atún"}],"canjeable":true,"periodo":"month","tipo":"porcentaje","valor":20,"minimo":100,"acumulado":12000,"cupo":2,"sucursales":[]}',true);
 insert into promo_publicacion values('${p}','ACTIVE',array[(now() at time zone 'America/Argentina/Buenos_Aires')::date],now()-interval '1 day',now()+interval '1 day');
 insert into ah_factura(id,usuario,monto,proveedor) values('${f}','${a}',5000,'web');`);
   const rpc = (user, op, key, amount = null, expected = null, client = c) =>
     query(
-      'select ah_canje($1,$2,$3,$4,$5,$6,$7) v',
+      'select ah_canje($1,$2,$3,$4,$5,$6,$7,null,1,300) v',
       [user, op, p, key, op === 'emitir' ? key + 'pin' : null, amount, expected],
       client,
     );
-  await assert.rejects(rpc(a, 'emitir', 'abc'), /activo/);
+
   assert.equal(await query("select count(*) v from buscar_promos(null,'atún')"), '1');
   assert.equal(await query("select count(*) v from buscar_promos(null,'otra cosa')"), '0');
-  const pay = (n) => query("select ah_pago($1,'test',$2,'pagada','web') v", [f, n]);
-  assert.equal(await pay(1), false);
-  assert.equal(await pay(5000), true);
-  assert.equal(await pay(5000), false);
   await rpc(a, 'emitir', 'abc');
-  await assert.rejects(rpc(b, 'cotizar', 'abc', 20000), /autorizado/);
+  assert.equal(
+    await query(
+      "select vence-clock_timestamp() between interval '115 seconds' and interval '120 seconds' v from ah_codigo",
+    ),
+    true,
+  );
+  await assert.rejects(rpc(b, 'cotizar', 'abc', 20000), /autorizad/);
   await assert.rejects(rpc(s, 'cotizar', 'abc', 10), /mínimo/);
   await assert.rejects(rpc(s, 'confirmar', 'abc', 20000, 9999), /calcular/);
   assert.equal((await rpc(s, 'cotizar', 'abc', 20000)).saldo, 8000);
+  assert.equal(await query('select count(*) v from ah_comision'), '0');
+  assert.equal(await query('select count(*) v from ah_movimiento'), '0');
   const race = async (k, t, n, v) => {
     const x = await Promise.allSettled([rpc(s, 'confirmar', k, n, v), rpc(s, 'confirmar', t, n, v, d)]);
     assert.equal(x.filter((y) => y.status === 'fulfilled').length, 1, JSON.stringify(x));
@@ -90,11 +98,6 @@ insert into ah_factura(id,usuario,monto,proveedor) values('${f}','${a}',5000,'we
   await assert.rejects(rpc(s, 'confirmar', 'abc', 20000, 4000));
   await rpc(a, 'emitir', 'def');
   assert.equal((await rpc(s, 'cotizar', 'def', 100000)).ahorro, 8000);
-  await c.query("update ah_miembro set hasta=now()-interval '1 second'");
-  await assert.rejects(rpc(s, 'confirmar', 'def', 100000, 8000), /activo/);
-  await c.query(
-    `update ah_miembro set hasta=now()+interval '1 day';insert into ah_miembro(usuario,hasta) values('${b}',now()+interval '1 day');`,
-  );
   await rpc(b, 'emitir', 'ghi');
   await race('def', 'ghi', 20000, 4000);
   assert.equal(await query('select count(*) v from ah_movimiento'), '2');
@@ -117,7 +120,122 @@ insert into ah_factura(id,usuario,monto,proveedor) values('${f}','${a}',5000,'we
   await c.query("update promo set nombre='Cambio'");
   assert.equal(await query('select aprobada v from promo'), false);
   assert.equal(await query("select count(*) v from buscar_promos(null,'atún')"), '0');
+  const inicial = process.env.TEST_CAJA === '1' ? 4 : 3;
+  assert.equal(Number(await query('select count(*) v from ah_comision')), inicial);
+  const [ciudad, local, otro, cat, admin] = Array.from({ length: 5 }, () => randomUUID());
+  await c.query('insert into auth.users values($1)', [admin]);
+  await c.query("insert into ah_rol values($1,'admin')", [admin]);
+  await c.query("insert into ciudad values($1,'Tandil')", [ciudad]);
+  await c.query('insert into direccion(id,id_ciudad) values($1,$1)', [ciudad]);
+  await c.query('update comercio set online=false,id_direccion=$1', [ciudad]);
+  await c.query("insert into categoria values($1,'Café')", [cat]);
+  await c.query("insert into ah_sucursal values($1,$3,$4,'Centro',0,0,true),($2,$3,$4,'Norte',0,0,true)", [
+    local,
+    otro,
+    m,
+    ciudad,
+  ]);
+  const operar = (user, task, id, data) => query('select ah_operar($1,$2,$3,$4) v', [user, task, id, data]);
+  await assert.rejects(operar(a, 'alta', local, { usuario: b }), /autorizada/);
+  await operar(s, 'alta', local, { usuario: b });
+  const hoy = await query('select promosapp_hoy()::text v');
+  const reglas = {
+    fuente: 'https://example.org/',
+    condiciones: 'Solo mostrador',
+    inicio: hoy,
+    fin: hoy,
+    canjeable: false,
+    periodo: 'month',
+    sucursales: [],
+    tipo: 'porcentaje',
+    valor: 20,
+  };
+  const editorial = (user, r) =>
+    query("select ah_editorial($1,$2,$3,'Café','Oferta',$4,null) v", [user, m, cat, r]);
+  await assert.rejects(editorial(a, reglas), /administración/);
+  await assert.rejects(editorial(admin, { ...reglas, fuente: '' }), /fuente/);
+  const publica = await editorial(admin, reglas);
+  assert.equal(await query('select precio_total v from promo_publicacion where id_promo=$1', [publica]), '0');
+  await assert.rejects(query("select ah_canje($1,'emitir',$2,'pub','pin') v", [a, publica]), /habilitado/);
+  await c.query("insert into ah_evento(usuario,promo,tipo) values($1,$2,'interes')", [a, publica]);
+  await assert.rejects(
+    c.query("insert into ah_evento(usuario,promo,tipo) values($1,$2,'interes')", [a, publica]),
+  );
+  assert.equal(await query('select interesados v from ah_reporte where id=$1', [publica]), '1');
+  const exclusiva = await editorial(admin, {
+    ...reglas,
+    canjeable: true,
+    origen: publica,
+    tipo: 'cantidad',
+    lleva: 2,
+    paga: 1,
+    sucursales: [local, otro],
+  });
+  const emitir = (key) => query("select ah_canje($1,'emitir',$2,$3,$4) v", [a, exclusiva, key, key + 'pin']);
+  const venta = (suc, fee = 300, key = 'actual', actor = b) =>
+    query("select ah_canje($1,'confirmar',null,$2,null,4000,2000,$3,2,$4) v", [actor, key, suc, fee]);
+  await emitir('viejo');
+  await emitir('actual');
+  await assert.rejects(venta(local, 300, 'viejo'), /inválido/);
+  await assert.rejects(venta(otro), /autorizada/);
+  await assert.rejects(venta(null), /autorizada/);
+  await assert.rejects(venta(local, 300, 'actual', a), /autorizado/);
+  await operar(s, 'baja', local, { usuario: b });
+  await assert.rejects(venta(local), /autorizada/);
+  await operar(s, 'alta', local, { usuario: b });
+  await assert.rejects(operar(s, 'tarifa', null, { monto: 999 }), /administración/);
+  await operar(admin, 'tarifa', null, { monto: 450 });
+  await assert.rejects(venta(local), /calcular/);
+  await c.query('update ah_sucursal set activa=false where id=$1', [local]);
+  await assert.rejects(venta(local, 450), /adherida/);
+  await c.query('update ah_sucursal set activa=true where id=$1', [local]);
+  const ticket = await venta(local, 450);
+  assert.equal(ticket.ahorro, 2000);
+  assert.equal(await query('select pendiente v from ah_saldos'), (inicial * 300 + 450).toFixed(2));
+  const recibo = { monto: 450, referencia: 'recibo local' };
+  await assert.rejects(operar(s, 'liquidar', ticket.recibo, recibo), /administración/);
+  await operar(admin, 'liquidar', ticket.recibo, recibo);
+  await assert.rejects(operar(admin, 'liquidar', ticket.recibo, recibo), /cobrada/);
+  assert.equal(await query('select pendiente v from ah_saldos'), (inicial * 300).toFixed(2));
+  assert.equal(await query('select cobrado v from ah_saldos'), '450.00');
+  assert.equal(await query("select count(*) v from ah_audit where accion='canje'"), String(inicial + 1));
+  const stats = await query('select ah_metricas($1) v', [m]);
+  assert.equal(stats.total.Interesados, 1);
+  assert.equal(stats.total.Canjes, inicial + 1);
+  assert.equal(stats.promos.find((x) => x.id === exclusiva).metricas['Consumo neto'], 2000);
+  assert.equal(await query('select cobrado v from ah_saldo_global'), '450.00');
+  await c.query("insert into usuario values($1,'C')", [a]);
+  const ficha = (user, id, datos) => query('select ah_ficha($1,$2,$3) v', [user, id, datos]);
+  const fichaDatos = { nombre: 'Tandil', calle: 'Prueba', nro: '100', lat: -37.32, lon: -59.14 };
+  await assert.rejects(ficha(b, null, fichaDatos), /administración/);
+  const comercioNuevo = await ficha(admin, null, fichaDatos);
+  const conFicha = (r) =>
+    query("select ah_editorial($1,$2,$3,'Prueba','Oferta',$4,null) v", [admin, comercioNuevo, cat, r]);
+  const fuente = await conFicha(reglas);
+  const acuerdo = { ...reglas, origen: fuente, canjeable: true, tipo: 'cantidad', lleva: 2, paga: 1 };
+  await assert.rejects(conFicha(acuerdo), /titular/);
+  await ficha(admin, comercioNuevo, { usuario: a });
+  await assert.rejects(ficha(admin, comercioNuevo, { usuario: a }));
+  assert.ok(await conFicha(acuerdo));
+  const draft = randomUUID();
+  const revision = await query(
+    "insert into promo(id,id_comercio,id_categoria,nombre,estado) values($1,$2,$3,'Gratis','DRAFT') returning revision v",
+    [draft, m, cat],
+  );
+  const programar = (user) =>
+    query('select ah_publicar($1,$2,$3) v', [
+      user,
+      m,
+      JSON.stringify([{ id: draft, revision, fechas: [hoy] }]),
+    ]);
+  await assert.rejects(programar(b), /autorizado/);
+  await programar(s);
+  await assert.rejects(programar(s));
+  assert.equal(await query('select precio_total v from promo_publicacion where id_promo=$1', [draft]), '0');
   await c.query('set role authenticated');
+  for (const table of ['ah_comision', 'ah_reporte', 'ah_empleado', 'ah_saldos', 'ah_codigo'])
+    await assert.rejects(c.query('select * from ' + table), /permission|permiso/i);
+  await assert.rejects(operar(admin, 'tarifa', null, { monto: 1 }), /permission|permiso/i);
   await assert.rejects(rpc(b, 'emitir', 'x'), /permission|permiso/i);
   await assert.rejects(c.query('select * from ah_movimiento'), /permission|permiso/i);
   console.log('OK PostgreSQL: facturación, vigencia, comercio, topes, duplicados, concurrencia y permisos');

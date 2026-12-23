@@ -41,11 +41,12 @@ export async function testAPI(pg, usuario, comerciante, otro, promo) {
           'esperado',
           'suc',
           'unidades',
+          'tarifa_esperada',
         ];
         return reply(
           (
             await pg.query(
-              'select ah_canje($1,$2,$3,$4,$5,$6,$7,$8,$9) as v',
+              'select ah_canje($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) as v',
               fields.map((f) => args[f]),
             )
           ).rows[0].v,
@@ -76,6 +77,7 @@ export async function testAPI(pg, usuario, comerciante, otro, promo) {
       env: {
         ...process.env,
         NODE_ENV: 'development',
+        PUBLIC_SITE_URL: 'http://127.0.0.1:' + port,
         PUBLIC_SUPABASE_URL: host,
         PUBLIC_SUPABASE_ANON_KEY: randomUUID(),
         SUPABASE_SERVICE_ROLE_KEY: key,
@@ -109,19 +111,39 @@ export async function testAPI(pg, usuario, comerciante, otro, promo) {
       return JSON.parse(text);
     };
     await send('emitir', 'invalido', { promo }, 401);
+    for (const path of ['webhook', 'create-preference'])
+      assert.equal((await fetch(new URL('/api/checkout/' + path, url), { method: 'POST' })).status, 410);
+    assert.equal(
+      (
+        await fetch(url + 'confirmar', {
+          method: 'POST',
+          headers: { origin: 'https://example.org', 'content-type': 'application/json' },
+          body: '{}',
+        })
+      ).status,
+      403,
+    );
     const emit = await send('emitir', cliente, { promo });
+    assert.equal(new URL(emit.url).hash, '#' + emit.token);
+    assert.equal(new URL(emit.url).pathname, '/caja');
+    await send('contratar', cliente, {}, 410);
+    await send('pago', cliente, {}, 410);
     assert.match(emit.pin, /^\d{8}$/);
     assert.equal(emit.token.length, 64);
     const v = { codigo: emit.pin, compra: 6000, unidades: 2 };
     await send('cotizar', ajeno, v, 409);
     const quote = await send('cotizar', caja, v);
     assert.equal(quote.ahorro, 3000);
-    const confirm = { ...v, ahorro: quote.ahorro, cotizacion: quote.cotizacion };
+    assert.equal(quote.comision, 300);
+    const confirm = { ...v, comision: quote.comision, ahorro: quote.ahorro, cotizacion: quote.cotizacion };
     await send('confirmar', caja, { ...confirm, compra: 8000 }, 409);
     await send('confirmar', caja, { ...confirm, ahorro: 1 }, 409);
+    await send('confirmar', caja, { ...confirm, comision: 0 }, 409);
     assert.ok((await send('confirmar', caja, confirm)).recibo);
     await send('confirmar', caja, confirm, 409);
     await send('cotizar', caja, { ...v, codigo: emit.token }, 409);
+    if (process.env.TEST_CAJA === '1')
+      await (await import('./caja.mjs')).probarCaja(url, promo, cliente, caja, pg);
     console.log(
       'OK API Astro → PostgreSQL: identidad, PIN, cotización firmada, canje y bloqueo del QR asociado',
     );

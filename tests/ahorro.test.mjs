@@ -55,3 +55,11 @@ test('Rechaza topes negativos, descuentos inválidos y publicaciones incompletas
   ])
     assert.ok(validar({ ...inicial, ...o }));
 });
+
+import { retorno } from '../src/lib/retorno.ts';
+test('Solo acepta rutas internas al regresar de caja', () => {
+  const volver = (x) => retorno(new URL('https://example.org/login?redirect=' + encodeURIComponent(x)));
+  assert.equal(volver('/caja'), '/caja');
+  assert.equal(volver('//otro.example/'), '/');
+  assert.equal(volver('/caja#secreto'), '/caja');
+});

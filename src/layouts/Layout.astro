@@ -21,7 +21,7 @@ interface Props {
 
 const {
   title = 'PromosApp — Promociones cerca tuyo',
-  description = 'Encontrá las mejores promociones de comercios en tu ciudad, cerca tuyo.',
+  description = 'Todas las ofertas en un mismo lugar. Descubrí comercios y beneficios cerca de vos.',
   hideFooter = false,
   showHeader = true,
   noindex = false,
@@ -29,7 +29,7 @@ const {
 } = Astro.props;
 
 const initialCity = null;
-const shop=Astro.url.pathname.startsWith('/seller/')||['/metricas','/caja'].includes(Astro.url.pathname);
+const shop=Astro.url.pathname.startsWith('/seller/')||Astro.url.pathname==='/metricas';
 ---
 <!doctype html>
 <html lang="es">

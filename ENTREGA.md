@@ -1,3 +1,5 @@
+> Documento histórico. Para la rama de Tandil, ver [informe actualizado](./INFORME-TANDIL.md). La pauta paga y Promos Pro quedaron desactivadas.
+
 # Promos · evolución para Tandil
 
 **Estado al 18 de diciembre de 2026.** Rama local `codex/promos-ahorro`, a partir de `d218b6d`. Apta para revisión técnica y pruebas aisladas. La salida comercial queda pendiente. No se modificó la base alojada ni se activaron cobros, tareas remotas, notificaciones reales o publicaciones en tiendas.

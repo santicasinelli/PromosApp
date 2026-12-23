@@ -157,16 +157,18 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
   const {data:old}=await db.from('promo').select('estado,campania').eq('id',params.id).eq('id_comercio',seller.id).maybeSingle()
   if(!old)return json({error:'Sin permiso'},403)
   const body = await request.json();
+  if(old.campania?.fuente)return json({error:'Oferta editorial'},403)
   if(body.campania || old.campania){
     const parsed=campania.safeParse(body.campania??old.campania)
     if(!parsed.success)return json({error:'Datos inválidos'},400)
     const r=parsed.data
+    if(r.pro || r.fuente || r.origen || (seller.online && r.canjeable))return json({error:'Modalidad no disponible'},400)
     if(old.estado!=='DRAFT' && validar(r))return json({error:validar(r)},400)
     if(r.sucursales.length){
       const {data}=await db.from('ah_sucursal').select('id').in('id',r.sucursales).eq('activa',true).eq('comercio',seller.id)
       if(data?.length!==r.sucursales.length)return json({error:'Sucursal no autorizada'},403)
     }
-    if(r.pro)body.exclusiva=true
+    if(r.canjeable)body.exclusiva=true
     if(r.productos.length){
       body.precio=r.productos[0].precio
       body.precio_anterior=r.productos[0].antes

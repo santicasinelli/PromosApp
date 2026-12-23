@@ -7,7 +7,7 @@ const merchant=Astro.url.pathname.startsWith('/seller/')||['/metricas','/caja'].
     <a href={merchant?'/':'/seller/dashboard'} class="py-3 font-bold text-action">{merchant?'Volver a la app':'Panel de comercios'} →</a>
   </div>
   <div class="flex flex-wrap gap-x-5 gap-y-3 pb-4 text-xs">
-    <a href="/ayuda">Ayuda</a><a href="/pro">Promos Pro</a><a href="/bancos">Bancos y billeteras</a><a href="/ahorro">Mi ahorro</a>
+    <a href="/ayuda">Ayuda</a><a href="/caja">Caja</a><a href="/bancos">Bancos y billeteras</a><a href="/ahorro">Mi ahorro</a>
     <a href="https://instagram.com/promosapp.ar" target="_blank" rel="noopener noreferrer">@promosapp.ar</a>
     <a href="mailto:promosappcontact@gmail.com">promosappcontact@gmail.com</a>
   </div>

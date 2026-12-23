@@ -87,9 +87,9 @@ export default function CampaniaForm({ r, cambiar }: { r: Campania; cambiar: (r:
         </label>
         <label>
           Acceso
-          <select value={String(r.pro)} onChange={(e) => update({ pro: e.target.value === 'true' })}>
+          <select value={String(r.canjeable)} onChange={(e) => update({ canjeable: e.target.value === 'true' })}>
             <option value="false">Pública · sin QR</option>
-            <option value="true">Exclusiva Promos Pro</option>
+            <option value="true">Exclusiva con QR</option>
           </select>
         </label>
       </div>
@@ -182,10 +182,10 @@ export default function CampaniaForm({ r, cambiar }: { r: Campania; cambiar: (r:
         </button>
       )}
       {error && <p role="status">{error}</p>}
-      {(r.pro || r.modo === 'general') && (
+      {(r.canjeable || r.modo === 'general') && (
         <>
           <p>
-            {r.pro
+            {r.canjeable
               ? 'Requiere aprobación. El descuento se calcula sobre el importe elegible en caja.'
               : 'Podés usar la etiqueta de oferta del asistente o definir el descuento acá.'}
           </p>
@@ -219,13 +219,13 @@ export default function CampaniaForm({ r, cambiar }: { r: Campania; cambiar: (r:
           <input type="date" value={r.fin} onChange={(e) => update({ fin: e.target.value })} />
         </label>
       </div>
-      <p>Elegí los días de publicación en el checkout, dentro de esta vigencia.</p>
-      <details open={r.pro}>
+      <p>Elegí los días de publicación al programar, dentro de esta vigencia.</p>
+      <details open={r.canjeable}>
         <summary>Condiciones y límites</summary>
         <div className="columnas">
           {numero('minimo', 'Compra mínima')}
           {numero('tope', 'Tope por compra')}
-          {r.pro && (
+          {r.canjeable && (
             <>
               {numero('acumulado', 'Tope por persona')}
               {numero('usos', 'Canjes por persona')}

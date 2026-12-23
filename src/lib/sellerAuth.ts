@@ -54,9 +54,7 @@ export async function countActivePromos(
 /**
  * Un vendedor (`usuario`) puede tener varios `comercio`, pero la app hoy
  * solo soporta "un comercio por vendedor" (ver flujo de onboarding), así
- * que tomamos el primero. `is_pro` no es una columna: se deriva de tener una
- * `suscripcion` en estado ACTIVE contra un `plan` de tipo PRO (ver
- * PromosApp_base_de_datos.md, sección 11 y 21.3).
+ * que tomamos el primero.
  */
 export async function getOwnSeller(
   supabase: SupabaseClient,
@@ -73,19 +71,6 @@ export async function getOwnSeller(
   if (comercioError) throw comercioError;
   if (!comercio) return null;
 
-  const { data: subs, error: subsError } = await supabase
-    .from('suscripcion')
-    .select('fin, estado, plan:plan!inner ( tipo )')
-    .eq('id_vendedor', userId)
-    .eq('estado', 'ACTIVE')
-    .eq('plan.tipo', 'PRO')
-    .order('inicio', { ascending: false })
-    .limit(1);
-
-  if (subsError) throw subsError;
-
-  const activeSub = (subs ?? []).find((s: any) => s.fin == null || new Date(s.fin) > new Date());
-
   const direccion = (comercio as any).direccion;
   const city = direccion?.ciudad?.nombre ?? null;
 
@@ -95,8 +80,8 @@ export async function getOwnSeller(
     business_name: comercio.nombre,
     city,
     online: comercio.online,
-    is_pro: !!activeSub,
-    pro_active_until: activeSub?.fin ?? null,
+    is_pro: false,
+    pro_active_until: null,
     logo_url: logoUrl(supabase, (comercio as any).logo_path),
   };
 }

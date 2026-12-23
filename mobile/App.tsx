@@ -22,7 +22,7 @@ import * as Picker from 'expo-image-picker';
 import QRCode from 'react-native-qrcode-svg';
 import { api, call, base, supa, configured, push } from './client';
 const pesos = (n: number) => '$' + Number(n).toLocaleString('es-AR');
-const tabs = ['Inicio', 'Mapa', 'Pro', 'Guardados', 'Perfil'];
+const tabs = ['Inicio', 'Mapa', 'Bancos', 'Guardados', 'Perfil'];
 const s = StyleSheet.create({
   page: { flex: 1, backgroundColor: '#f6f6f9' },
   bar: {
@@ -122,7 +122,6 @@ function Promos() {
     [cards, list] = useState<any[]>([]),
     [pins, map] = useState<any[]>([]),
     [profile, info] = useState<any>(),
-    [pro, plan] = useState<any>(),
     [banks, bank] = useState<any[]>([]);
   const [detail, show] = useState<any>(),
     [code, qr] = useState<any>(),
@@ -149,7 +148,7 @@ function Promos() {
     show(x);
     qr(null);
     call('evento', { promo, tipo: 'vista' }).catch(() => {});
-    if (x.card.seller.campania?.pro && user) qr(await call('consultar', { promo }));
+    if (x.card.seller.campania?.canjeable && user) qr(await call('consultar', { promo }));
   }
   useEffect(() => {
     const { data } = supa.auth.onAuthStateChange((_, session) => {
@@ -159,7 +158,6 @@ function Promos() {
         save([]);
         show(null);
         qr(null);
-        plan(null);
       }
     });
     const sub = AppState.addEventListener('change', (state) => {
@@ -183,8 +181,7 @@ function Promos() {
     return () => clearTimeout(t);
   }, [code]);
   async function refresh() {
-    if (tab === 'Pro') {
-      plan(await call('pro'));
+    if (tab === 'Bancos') {
       bank(await call('bancos'));
     }
     if (tab === 'Perfil' && user) info(await call('perfil'));
@@ -252,7 +249,12 @@ function Promos() {
   return (
     <>
       <View style={s.bar}>
-        <Text style={[s.h, { color: '#d71c35' }]}>promos.</Text>
+        <View style={s.row}>
+          <Image source={require('./logo.png')} style={{ width: 30, height: 30 }} />
+          <Text style={s.title}>
+            Promos<Text style={{ color: '#ce1925' }}>.</Text>
+          </Text>
+        </View>
         <Text style={s.title}>{tab}</Text>
         {busy && <ActivityIndicator color="#d71c35" />}
       </View>
@@ -323,7 +325,17 @@ function Promos() {
           ))}
         {['Guardados', 'Inicio'].includes(tab) && (
           <>
-            {tab === 'Inicio' && <Text style={s.h}>Todas las ofertas cerca tuyo, en un solo lugar.</Text>}
+            {tab === 'Inicio' && (
+              <View style={s.card}>
+                <Text style={s.h}>
+                  Todas las ofertas <Text style={{ color: '#ce1925' }}>en un mismo lugar</Text>
+                </Text>
+                <Image
+                  source={require('./tandil.webp')}
+                  style={{ width: '100%', aspectRatio: 2, borderRadius: 18 }}
+                />
+              </View>
+            )}
             {!visible.length && !busy && (
               <Text>
                 {tab === 'Guardados' && !user
@@ -338,24 +350,14 @@ function Promos() {
                 <Text style={s.title}>{c.title}</Text>
                 <Text style={{ color: '#cb122b', fontWeight: '800' }}>
                   {c.promo_price != null ? pesos(c.promo_price) : c.offer_label}{' '}
-                  {c.seller.campania?.pro ? ' · PRO' : ''}
+                  {c.seller.campania?.canjeable ? ' · QR' : ''}
                 </Text>
               </Pressable>
             ))}
           </>
         )}
-        {tab === 'Pro' && pro && (
+        {tab === 'Bancos' && (
           <>
-            <View style={[s.card, { backgroundColor: '#1a1a24' }]}>
-              <Text style={[s.h, { color: 'white' }]}>Promos Pro</Text>
-              <Text style={s.label}>{pesos(pro.mensual)} al mes</Text>
-              <Text style={s.label}>Exclusivas, canjes QR y ahorro verificado</Text>
-              <Text style={s.label}>
-                {!pro.miembro?.suspendido && Date.parse(pro.miembro?.hasta) > Date.now()
-                  ? 'Activa hasta ' + pro.miembro.hasta.slice(0, 10)
-                  : 'Contratación pendiente de habilitación'}
-              </Text>
-            </View>
             <Text style={s.title}>Bancos y billeteras</Text>
             {!banks.length && <Text>Sin beneficios verificados.</Text>}
             {banks.map(({ datos: b, id }) => (
@@ -401,14 +403,9 @@ function Promos() {
                 <Text style={s.h}>{pesos(sum(movements.filter(current)))}</Text>
                 <Text>Histórico {pesos(sum(movements))}</Text>
                 <Text>
-                  Pro neto{' '}
-                  {pesos(
-                    sum(movements.filter((x: any) => current(x) && x.promo)) -
-                      (profile?.facturas || [])
-                        .filter((x: any) => current(x) && x.estado === 'pagada')
-                        .reduce((s: number, x: any) => s + x.monto, 0),
-                  )}
+                  Canjes verificados {pesos(sum(movements.filter((x: any) => current(x) && x.promo)))}
                 </Text>
+                <Text selectable>ID para caja · {user}</Text>
                 {movements.map((x: any) => (
                   <Text key={x.id}>
                     {x.local} · {x.fecha.slice(0, 10)} · {x.promo ? 'Verificado' : 'Declarado'} ·{' '}
@@ -489,6 +486,18 @@ function Promos() {
                 <Text>
                   {p.description} · {p.offer_label} {p.promo_price != null && pesos(p.promo_price)}
                 </Text>
+                {r?.fuente && <Btn alt t="Fuente de la oferta" fn={() => Linking.openURL(r.fuente)} />}
+                {user && !detail.interesado && (
+                  <Btn
+                    t="Me interesa"
+                    fn={() =>
+                      run(async () => {
+                        await call('evento', { promo: p.id, tipo: 'interes' });
+                        show({ ...detail, interesado: true });
+                      })
+                    }
+                  />
+                )}
                 {r && (
                   <>
                     <Text>
@@ -509,17 +518,17 @@ function Promos() {
                         </Text>
                       </View>
                     ))}
-                    {r.pro && (
+                    {r.canjeable && (
                       <>
                         <Text>
-                          Promos Pro · Cupo {code?.cupo ?? 'sin informar'} · Tope restante{' '}
+                          Exclusiva · Cupo {code?.cupo ?? 'sin informar'} · Tope restante{' '}
                           {code?.restante != null ? pesos(code.restante) : 'sin informar'}
                         </Text>
                         {code?.token ? (
                           <View style={s.card}>
-                            <QRCode value={code.token} size={210} />
+                            <QRCode value={code.url} size={210} quietZone={15} />
                             <Text style={s.h}>{code.pin}</Text>
-                            <Text>Vence {new Date(code.vence).toLocaleTimeString()}</Text>
+                            <Text>Válido 2 minutos · Vence {new Date(code.vence).toLocaleTimeString()}</Text>
                           </View>
                         ) : (
                           <Btn
@@ -600,9 +609,9 @@ function Comercio({ run }: { run: (fn: () => Promise<unknown>) => Promise<void> 
     [dia, date] = useState(''),
     [id, draft] = useState('');
   async function load() {
-    set(await api('seller/promos'));
-    categories(await api('categories'));
     shops(await api('plataforma/sucursales'));
+    set(await api('seller/promos').catch(() => ({ promos: [] })));
+    categories(await api('categories'));
   }
   useEffect(() => {
     run(load);
@@ -660,7 +669,7 @@ function Comercio({ run }: { run: (fn: () => Promise<unknown>) => Promise<void> 
   if (!seller) return <Text>Ingresá con una cuenta comercial.</Text>;
   return (
     <>
-      <Text style={s.h}>{seller.seller.business_name}</Text>
+      <Text style={s.h}>{seller.seller?.business_name || 'Caja de sucursal'}</Text>
       <View style={s.card}>
         <Text style={s.title}>Validar en caja</Text>
         <Btn
@@ -678,8 +687,9 @@ function Comercio({ run }: { run: (fn: () => Promise<unknown>) => Promise<void> 
             style={{ height: 270 }}
             barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
             onBarcodeScanned={({ data }) => {
-              if (/^[a-f0-9]{64}$/.test(data)) {
-                code(data);
+              const token = data.split('#').pop();
+              if (token && /^[a-f0-9]{64}$/.test(token)) {
+                code(token);
                 quote(null);
                 camera(false);
               }
@@ -725,7 +735,8 @@ function Comercio({ run }: { run: (fn: () => Promise<unknown>) => Promise<void> 
         ))}
         {q && (
           <Text>
-            {q.nombre} · {q.reglas.condiciones} · {pesos(q.compra)} − {pesos(q.ahorro)} = {pesos(q.total)}
+            {q.nombre} · {q.reglas.condiciones} · {pesos(q.compra)} − {pesos(q.ahorro)} = {pesos(q.total)} ·
+            Comisión {pesos(q.comision)}
           </Text>
         )}
         <Btn
@@ -739,6 +750,7 @@ function Comercio({ run }: { run: (fn: () => Promise<unknown>) => Promise<void> 
                 sucursal,
                 ahorro: q?.ahorro,
                 cotizacion: q?.cotizacion,
+                comision: q?.comision,
               });
               if (x.recibo) {
                 Alert.alert('Canje confirmado', x.recibo);
@@ -750,28 +762,24 @@ function Comercio({ run }: { run: (fn: () => Promise<unknown>) => Promise<void> 
           }
         />
       </View>
-      <View style={s.card}>
-        <Text style={s.title}>Nueva oferta pública</Text>
-        <Field label="Producto" value={nombre} on={title} />
-        {pic(foto)}
-        <Btn alt t="Elegir foto" fn={() => run(subir)} />
-        <View style={s.row}>
-          {cats.map((c) => (
-            <Btn key={c.id} alt={c.id !== id_categoria} t={c.nombre} fn={() => select(c.id)} />
-          ))}
+      {seller.seller && (
+        <View style={s.card}>
+          <Text style={s.title}>Nueva oferta pública</Text>
+          <Field label="Producto" value={nombre} on={title} />
+          {pic(foto)}
+          <Btn alt t="Elegir foto" fn={() => run(subir)} />
+          <View style={s.row}>
+            {cats.map((c) => (
+              <Btn key={c.id} alt={c.id !== id_categoria} t={c.nombre} fn={() => select(c.id)} />
+            ))}
+          </View>
+          <Field label="Antes" number value={antes} on={original} />
+          <Field label="Ahora" number value={precio} on={price} />
+          <Btn t="Guardar borrador" fn={() => run(() => guardar())} />
+          <Field label="Publicar un día (AAAA-MM-DD)" value={dia} on={date} />
+          <Btn t="Publicar gratis" fn={() => run(() => guardar(true))} />
         </View>
-        <Field label="Antes" number value={antes} on={original} />
-        <Field label="Ahora" number value={precio} on={price} />
-        <Btn t="Guardar borrador" fn={() => run(() => guardar())} />
-        {seller.seller.is_pro ? (
-          <>
-            <Field label="Publicar un día (AAAA-MM-DD)" value={dia} on={date} />
-            <Btn t="Publicar con mi plan comercial" fn={() => run(() => guardar(true))} />
-          </>
-        ) : (
-          <Text>La publicación con cargo no está habilitada en el móvil.</Text>
-        )}
-      </View>
+      )}
       {seller.promos.map((p: any) => (
         <Text key={p.id}>
           {p.nombre} · {p.estado}

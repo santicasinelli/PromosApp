@@ -2,8 +2,7 @@ import type { APIRoute } from 'astro';
 import { NO_CACHE_HEADERS } from '../../../lib/cache';
 import { getOwnSeller, ESTADOS_PROMO_ACTIVA } from '../../../lib/sellerAuth';
 import { normalizarCanal } from '../../../lib/promos';
-import { limiteComercial } from '../../../lib/controlVenta';
-import { loadPriceCatalog, loadPublicationPlanIds } from '../../../lib/priceCatalog';
+import { configComercial } from '../../../lib/controlVenta';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -14,7 +13,7 @@ const json = (body: unknown, status = 200) =>
 // Los embeds van sin espacios en el anidado: `promo_filtro ( filtros ( slug ) )`
 // hace fallar el parse de select de PostgREST con PGRST100.
 const SELLER_PROMO_FIELDS = `
-  id, nombre, descripcion, precio, precio_anterior, estado,
+  id, nombre, descripcion, precio, precio_anterior, estado, campania, aprobada,
   id_categoria, id_oferta, oferta_personalizada, exclusiva, canal, created_at,
   comercio(online),
   promo_imagen ( path, orden ),
@@ -47,30 +46,22 @@ export const GET: APIRoute = async ({ locals }) => {
   const seller = await getOwnSeller(locals.supabase, locals.user.id);
   if (!seller) return json({ error: 'No tenés un comercio registrado' }, 404);
 
-  const [{ data, error }, catalog, planByDays] = await Promise.all([
+  const {data,error}=await
     locals.supabase
       .from('promo')
       .select(SELLER_PROMO_FIELDS)
       .eq('id_comercio', seller.id)
-      .order('created_at', { ascending: false }),
-    loadPriceCatalog().catch(() => null),
-    loadPublicationPlanIds().catch(() => new Map()),
-  ]);
+      .order('created_at', { ascending: false });
 
   if (error) return json({ error: error.message }, 500);
   const promos = (data ?? []).map(withImageUrl);
 
-  // Cupo de promos activas del plan, para que el frontend pueda avisar antes de
-  // llegar al checkout (la validación real vive en los endpoints de checkout).
-  const maxActivas = await limiteComercial(seller.is_pro);
+  const { maxActivas, comision } = await configComercial();
 
   return json({
     seller,
     promos,
-    pricing: {
-      catalog: catalog ?? null,
-      planByDays: Array.from(planByDays.entries()).map(([d, id]) => ({ duracion_dias: d, id })),
-    },
+    comision,
     limites: {
       max_activas: maxActivas,
       activas: promos.filter((p: any) =>

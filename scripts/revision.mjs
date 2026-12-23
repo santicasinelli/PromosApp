@@ -121,7 +121,7 @@ for (const { usuario, ajustes: a, token } of await query(
       const match =
         (a.tipos.includes('favoritos') && seg.some((x) => x.comercio === p.seller.id)) ||
         (a.tipos.includes('productos') && keys(a.productos).some((x) => p.searchable.includes(x))) ||
-        (a.tipos.includes('pro') && p.seller.campania?.pro) ||
+        (a.tipos.includes('pro') && p.seller.campania?.canjeable) ||
         (a.tipos.includes('cercanas') && p.distance_m != null && p.distance_m <= a.radio * 1000);
       if (match) avisos.push(p.seller.business_name + ' publicó ' + p.title);
     }

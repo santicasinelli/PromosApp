@@ -1,15 +1,15 @@
 ---
 import Icon from './Icon';
 const path = Astro.url.pathname;
-const merchant = path.startsWith('/seller/')||['/metricas','/caja'].includes(path);
+const merchant = path.startsWith('/seller/')||['/metricas'].includes(path);
 const nav = [['Inicio','home','/'],['Cupones','ticket','/cupones'],['Favoritos','heart','/favoritos'],['Perfil','user','/perfil']];
 const active = (url:string) => path === url || (url==='/perfil'&&path==='/cuenta/perfil') || (url === '/' && ['/buscar','/mapa','/oferta'].includes(path));
 ---
 <header class="sticky top-0 z-30 border-b border-[#ebe9ee] bg-white pt-[env(safe-area-inset-top)]">
   <div class="mx-auto flex h-[68px] max-w-[1280px] items-center justify-between gap-2 px-4 sm:h-[74px] sm:px-8">
     <a href="/" class="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl" aria-label="Promos, inicio">
-      <img src="/promos/logo.png" alt="" class="size-9 object-contain sm:size-10"/>
-      <span class="text-[27px] font-extrabold tracking-[-.08em]">Promo<span class="text-action">s</span></span>
+      <img src="/promos/logo.png" alt="" class="size-9 max-[359px]:size-7 object-contain sm:size-10"/>
+      <span class="text-[27px] max-[359px]:text-[22px] font-extrabold tracking-[-.08em]">Promos<span class="text-action">.</span></span>
     </a>
     {merchant ? <a href="/" class="btn-secondary">Ver app <Icon name="arrow" size={17}/></a> : <>
       <nav aria-label="Navegación principal" class="fixed inset-x-0 bottom-0 flex gap-1 border-t border-[#ece9ee] bg-white px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:static md:items-center md:border-0 md:p-0">

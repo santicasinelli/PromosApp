@@ -1,3 +1,4 @@
+import { retorno } from '../../../lib/retorno';
 import type { APIRoute } from 'astro';
 import type { User } from '@supabase/supabase-js';
 import { getSupabaseServerClient, getSupabaseServiceClient } from '../../../lib/supabaseServer';
@@ -19,7 +20,7 @@ function isBrandNewGoogleUser(user: User): boolean {
 export const GET: APIRoute = async ({ url, cookies, redirect }) => {
   const code = url.searchParams.get('code');
   const flowId = url.searchParams.get('sb_flow_id') ?? undefined;
-  const redirectTo = url.searchParams.get('redirect') || '/';
+  const redirectTo = retorno(url);
 
   if (code) {
     const supabase = getSupabaseServerClient(cookies);

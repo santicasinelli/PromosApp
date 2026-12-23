@@ -34,8 +34,8 @@ export default function SellerOnboardingForm() {
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   // Cuando el comercio queda creado, reemplazamos el formulario por la pantalla
-  // de éxito (con el mes de Plan Pro de regalo que otorga la base).
-  const [created, setCreated] = useState<{ nombre: string; proHasta: string | null } | null>(null);
+
+  const [created, setCreated] = useState<{ nombre: string } | null>(null);
   const cityDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const esOnline = tipoComercio === "online";
@@ -183,22 +183,8 @@ export default function SellerOnboardingForm() {
       });
       if (error) throw error;
 
-      // El mes de Plan Pro de regalo lo otorga un trigger en la base al crear el
-      // comercio. Lo leemos para mostrar hasta cuándo dura en la pantalla de
-      // éxito (si falla, mostramos el texto genérico de "30 días").
-      let proHasta: string | null = null;
-      const { data: sub } = await supabase
-        .from("suscripcion")
-        .select("fin")
-        .eq("id_vendedor", user.id)
-        .eq("estado", "ACTIVE")
-        .order("inicio", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      proHasta = (sub as { fin: string | null } | null)?.fin ?? null;
-
       setLoading(false);
-      setCreated({ nombre: businessName.trim(), proHasta });
+      setCreated({ nombre: businessName.trim() });
     } catch (err: any) {
       setErrorMsg(err.message ?? "Algo salió mal.");
       setLoading(false);
@@ -206,14 +192,6 @@ export default function SellerOnboardingForm() {
   }
 
   if (created) {
-    const hasta = created.proHasta
-      ? new Date(created.proHasta).toLocaleDateString("es-AR", {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-        })
-      : null;
-
     return (
       <div className="mx-auto w-full max-w-lg">
         <div className="overflow-hidden rounded-card border border-sand-300 bg-white shadow-card">
@@ -250,14 +228,7 @@ export default function SellerOnboardingForm() {
                 </span>
                 <div>
                   <p className="font-display text-lg font-bold text-brand-dark">
-                    Tenés 1 mes de Plan Pro gratis
-                  </p>
-                  <p className="mt-1 text-sm text-ink-soft">
-                    {hasta
-                      ? `Se activó automáticamente y vence el ${hasta}.`
-                      : "Se activó automáticamente por 30 días."}{" "}
-                    Publicá promos sin costo, con destacados y difusión en
-                    Instagram a precio Pro.
+                    Publicá gratis, sin mensualidad.</p><p>Solo se registra una comisión al confirmar un canje en caja.
                   </p>
                 </div>
               </div>

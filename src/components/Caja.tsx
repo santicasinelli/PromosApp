@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ars } from '../lib/ahorro';
 import { api } from '../lib/apiAhorro';
 import { Condiciones } from './Oferta';
-export default function Caja() {
+export default function Caja({ auth }: { auth: boolean }) {
   const [codigo, code] = useState(''),
     [compra, amount] = useState(''),
     [unidades, units] = useState(1),
@@ -11,12 +11,27 @@ export default function Caja() {
     [err, msg] = useState(''),
     [busy, wait] = useState(false),
     [q, quote] = useState<any>(),
+    [central, head] = useState(false),
+    [authorized, allow] = useState(false),
     [scan, camera] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
-    fetch('/api/plataforma/sucursales')
+    const fragment = location.hash.slice(1);
+    if (/^[a-f0-9]{64}$/.test(fragment)) {
+      history.replaceState(history.state, '', location.pathname);
+      sessionStorage.setItem('promos-caja', JSON.stringify({ fragment, fin: Date.now() + 120000 }));
+    }
+    if (!auth) return;
+    const pending = JSON.parse(sessionStorage.getItem('promos-caja') || 'null');
+    sessionStorage.removeItem('promos-caja');
+    if (pending?.fin > Date.now()) code(pending.fragment);
+    fetch('/api/plataforma/sucursales?caja=1')
       .then((r) => r.json())
-      .then((x) => (Array.isArray(x) ? set(x) : msg(x.error)))
+      .then((x) =>
+        Array.isArray(x.filas)
+          ? (head(x.central), branch(x.central ? '' : x.filas[0]?.id), allow(true), set(x.filas))
+          : msg(x.error),
+      )
       .catch(() => msg('Error al consultar sucursales'));
   }, []);
   useEffect(() => {
@@ -47,8 +62,9 @@ export default function Caja() {
           canvas.width,
           canvas.height,
         );
-        if (qr && /^[a-f0-9]{64}$/.test(qr.data)) {
-          code(qr.data);
+        const token = qr?.data.split('#').pop();
+        if (token && /^[a-f0-9]{64}$/.test(token)) {
+          code(token);
           camera(false);
           quote(null);
         }
@@ -75,6 +91,7 @@ export default function Caja() {
         sucursal,
         ahorro: q?.ahorro,
         cotizacion: q?.cotizacion,
+        comision: q?.comision,
       });
       quote(x);
     } catch (e: any) {
@@ -84,13 +101,30 @@ export default function Caja() {
       wait(false);
     }
   }
+  if (!auth)
+    return (
+      <section className="panel">
+        <h2>Ingresá con la cuenta de la sucursal</h2>
+        <p>Abrir el QR no registra un canje ni genera cargos. El código dura dos minutos.</p>
+        <a className="btn-primary" href="/login?redirect=/caja">
+          Ingresar a caja
+        </a>
+      </section>
+    );
+  if (!authorized)
+    return (
+      <section className="panel">
+        <p>{err || 'Comprobando permisos de caja…'}</p>
+        <p>El escaneo no genera cargos.</p>
+      </section>
+    );
   if (q?.recibo)
     return (
       <section className="panel">
         <h2>Canje confirmado</h2>
         {q.recibo}
         <p>
-          Descuento {ars(q.ahorro)} · Total {ars(q.total)}
+          Descuento {ars(q.ahorro)} · Total {ars(q.total)} · Comisión {ars(q.comision)}
         </p>
         <button
           className="btn-primary"
@@ -110,11 +144,12 @@ export default function Caja() {
       className="panel"
       onSubmit={(e) => {
         e.preventDefault();
-        submit();
+        if (!q) submit();
       }}
       onChange={() => quote(null)}
     >
       <fieldset disabled={busy}>
+        <p>Escanear y calcular es gratis. Aplicá el descuento antes de confirmar.</p>
         <button type="button" className="btn-secondary" onClick={() => camera(!scan)}>
           {scan ? 'Cerrar cámara' : 'Escanear QR'}
         </button>
@@ -126,7 +161,7 @@ export default function Caja() {
         <label>
           Sucursal
           <select value={sucursal} onChange={(e) => branch(e.target.value)}>
-            <option value="">Casa central</option>
+            {central && <option value="">Casa central</option>}
             {list.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.direccion}
@@ -157,11 +192,17 @@ export default function Caja() {
               Compra {ars(q.compra)} · Ahorro {ars(q.ahorro)}
             </p>
             <h2>Total {ars(q.total)}</h2>
+            <p>Comisión al confirmar · {ars(q.comision)}</p>
             {q.saldo != null && <p>Tope restante {ars(q.saldo)}</p>}
           </div>
         )}
         {err && <p role="alert">{err}</p>}
-        <button disabled={scan} className="btn-primary">
+        <button
+          type={q ? 'button' : 'submit'}
+          onClick={q ? () => submit() : undefined}
+          disabled={scan}
+          className="btn-primary"
+        >
           {q ? 'Confirmo que apliqué el descuento' : 'Calcular descuento'}
         </button>
       </fieldset>

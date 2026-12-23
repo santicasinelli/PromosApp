@@ -2,7 +2,8 @@
 import Layout from '../layouts/Layout.astro';
 import AuthForm from '../components/AuthForm.tsx';
 
-const redirectTo = Astro.url.searchParams.get('redirect') || '/';
+import { retorno } from '../lib/retorno';
+const redirectTo = retorno(Astro.url);
 
 // Si ya hay sesión, no tiene sentido mostrar el login de nuevo.
 if (Astro.locals.user) {

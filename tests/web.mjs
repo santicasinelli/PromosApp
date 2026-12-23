@@ -24,7 +24,11 @@ try {
     await page.goto(url + '/buscar?q=algodón');
     await page.waitForSelector('.promo-card', { timeout: 6000 });
     await page.goto(url + '/pro');
-    await page.getByRole('heading', { name: 'Promos Pro', exact: true }).first().waitFor({ timeout: 7000 });
+    assert.equal(new URL(page.url()).pathname, '/');
+    await page.goto(url + '/caja#' + 'a'.repeat(64));
+    await page.getByText('Ingresar a caja').waitFor();
+    await page.waitForFunction(() => !location.hash);
+    assert.equal(await page.getByText('Calcular descuento').count(), 0);
     await page.goto(url + '/ahorro');
     assert.match(page.url(), /login/);
     console.log(width, errors);
