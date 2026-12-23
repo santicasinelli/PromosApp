@@ -1,5 +1,7 @@
 # PromosApp
 
+**[Descubrir](./DESCUBRIR.md)** · Feed vertical, recomendaciones y métricas de canjes. Para recorrerlo localmente, ejecutá `npm run demo` y abrí [Descubrir](http://127.0.0.1:4321/descubrir).
+
 **Tandil y canjes confirmados** · Consultá [el informe de la rama](./INFORME-TANDIL.md) para ver los cambios, las pruebas y la configuración de ensayo. Las secciones de pagos, suscripciones y planes que siguen son históricas. En esta versión el alta y las publicaciones son gratis. Solo los canjes confirmados generan una comisión para el comercio.
 
 Marketplace hiperlocal de promociones. Astro (SSR) + Supabase (PostGIS) + Tailwind + Vercel + Mercado Pago.

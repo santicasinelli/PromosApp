@@ -63,3 +63,32 @@ test('Solo acepta rutas internas al regresar de caja', () => {
   assert.equal(volver('//otro.example/'), '/');
   assert.equal(volver('/caja#secreto'), '/caja');
 });
+
+import { ordenar, score, ubicacion } from '../src/lib/descubrir.ts';
+test('Descubrir prioriza intereses locales, diversifica y respeta foco y cercanía', () => {
+  const make = (id, seller) => ({ id, title: id, seller: { id: seller, city: 'Tandil' } });
+  const a = make('a', 1),
+    b = { ...make('b', 1), preferida: true },
+    c = make('c', 2);
+  const now = Date.parse('2026-12-14T12:30:00-03:00');
+  const keys = (m, f) =>
+    ordenar([a, b, c], m, f, undefined, now)
+      .map((p) => p.id)
+      .join('');
+  assert.equal(keys('vos'), 'bca');
+  assert.equal(keys('vos', 'a'), 'acb');
+  assert.equal(keys('cerca'), 'abc');
+  for (const extra of [
+    { preferida: true },
+    { banco: 'Cuenta DNI' },
+    { afinidad: 3 },
+    { distance_m: 500 },
+    { categoria: 'Comida' },
+    { vence: '2026-12-15T03:00:00Z' },
+  ]) {
+    assert.ok(score({ ...a, ...extra }, now) > score(a, now));
+  }
+  assert.ok(score({ ...a, reciente: true }, now) < score(a, now));
+  assert.equal(ubicacion({ seller: { online: true } }), '');
+  assert.equal(campania.safeParse({ ...inicial, video: 'http://example.org/p.mp4' }).success, false);
+});

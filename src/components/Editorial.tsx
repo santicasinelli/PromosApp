@@ -137,6 +137,15 @@ export default function Editorial({ original, refresh }: { original?: any; refre
               Foto opcional
               <input type="url" name="imagen" placeholder="https://…" />
             </label>
+            <label>
+              Video vertical opcional
+              <input name="video" type="url" placeholder="https://…/video.mp4" />
+            </label>
+            <label>
+              {original || tipo === 'cantidad' ? 'Precio habitual por las dos unidades' : 'Precio habitual'}{' '}
+              (opcional, con foto)
+              <input name="antes" type="number" min="0.01" max="999999999" step=".01" />
+            </label>
             <div className="columnas">
               <label>
                 Desde

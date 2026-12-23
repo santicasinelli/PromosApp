@@ -15,7 +15,7 @@ export function Metricas({ valores }: { valores: Record<string, any> }) {
       {Object.entries(valores).map(([k, v]) => (
         <div key={k}>
           {k}
-          <strong>{['Compras', 'Descuentos', 'Consumo neto'].includes(k) ? ars(v) : v}</strong>
+          <strong>{['Compras', 'Descuentos', 'Consumo neto', 'Comisiones'].includes(k) ? ars(v) : v}</strong>
         </div>
       ))}
     </div>
@@ -145,6 +145,24 @@ export default function Plataforma({
           <p>Las interacciones indican interés. Solo los canjes confirmados suman compras.</p>
           <Metricas valores={d.total} />
           <Finanzas sucursales={sucursales} />
+          {d.descubrir && (
+            <section className="panel">
+              <h2>Descubrir</h2>
+              <p>
+                La conversión compara canjes confirmados con vistas. Las cuentas únicas excluyen visitas sin
+                sesión.
+              </p>
+              <Metricas valores={d.descubrir} />
+              {d.promos
+                .filter((p: any) => p.descubrir)
+                .map((p: any) => (
+                  <details key={p.id}>
+                    <summary>{p.nombre}</summary>
+                    <Metricas valores={p.descubrir} />
+                  </details>
+                ))}
+            </section>
+          )}
           <Performance items={d.promos} />
           <section className="panel">
             <h2>Últimos 30 días con actividad</h2>

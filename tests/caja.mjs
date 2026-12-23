@@ -65,8 +65,28 @@ export async function probarCaja(url, promo, cliente, caja, pg) {
     };
     const consumer = await open(cliente, 320);
     const merchant = await open(caja, 390);
-    await consumer.goto(origin + '/oferta?id=' + promo);
-    await consumer.getByRole('button', { name: 'Usar promoción' }).click();
+    const count = async () => Number((await pg.query('select count(*) n from ah_comision')).rows[0].n);
+    const before = await count();
+    const viewed = consumer.waitForResponse(
+      (r) => r.url().endsWith('/api/descubrir') && r.request().postDataJSON().tipo === 'vista' && r.ok(),
+    );
+    await consumer.goto(origin + '/descubrir?id=' + promo);
+    const like = consumer.getByRole('button', { name: 'Me gusta' });
+    const liked = consumer.waitForResponse(
+      (r) => r.url().endsWith('/api/descubrir') && r.request().postDataJSON().tipo === 'gusta' && r.ok(),
+    );
+    await like.click();
+    await Promise.all([viewed, liked]);
+    await consumer.reload();
+    assert.equal(await like.getAttribute('aria-pressed'), 'true');
+    const unliked = consumer.waitForResponse(
+      (r) => r.url().endsWith('/api/descubrir') && r.request().postDataJSON().tipo === 'quitar' && r.ok(),
+    );
+    await like.click();
+    await unliked;
+    await consumer.getByRole('button', { name: 'APLICAR CUPÓN' }).click();
+    await consumer.getByText('Mismo precio', { exact: false }).first().waitFor();
+    await consumer.getByRole('button', { name: 'Generar QR de 2 minutos' }).click();
     const qr = consumer.locator('svg[width="210"]');
     const { data, info } = await sharp(await qr.screenshot())
       .ensureAlpha()
@@ -74,8 +94,7 @@ export async function probarCaja(url, promo, cliente, caja, pg) {
       .toBuffer({ resolveWithObject: true });
     const link = decode(new Uint8ClampedArray(data), info.width, info.height)?.data;
     assert.ok(link && link.startsWith(origin + '/caja#'));
-    const count = async () => Number((await pg.query('select count(*) n from ah_comision')).rows[0].n);
-    const before = await count();
+    assert.equal(await count(), before);
     await merchant.goto(link);
     await merchant.waitForFunction(
       () => location.hash === '' && document.querySelector('input')?.value.length === 64,
@@ -91,7 +110,16 @@ export async function probarCaja(url, promo, cliente, caja, pg) {
     await merchant.getByText('Confirmo que apliqué el descuento').click();
     await merchant.getByText('Canje confirmado').waitFor();
     assert.equal(await count(), before + 1);
-    console.log('OK QR leído desde pantalla de 320 px y confirmado en caja de 390 px');
+    assert.equal(
+      (
+        await pg.query(
+          'select count(*) n from ah_evento e join ah_movimiento m on m.comprobante=e.emision join ah_comision c on c.id=m.id where e.descubrir and e.promo=$1',
+          [promo],
+        )
+      ).rows[0].n,
+      '1',
+    );
+    console.log('OK Descubrir → QR leído desde pantalla de 320 px y confirmado en caja de 390 px');
     // Revisión visual de los paneles con respuestas de ejemplo.
     const { tmpdir } = await import('node:os');
     const { join } = await import('node:path');
@@ -130,10 +158,13 @@ export async function probarCaja(url, promo, cliente, caja, pg) {
     await mock(merchant, 'metricas', {
       dias: { '2026-12-22': 32 },
       total: metricas,
+      descubrir: (await pg.query('select ah_metricas(id_comercio) as datos from promo where id=$1', [promo]))
+        .rows[0].datos.descubrir,
       promos: [{ id: promo, nombre: 'Café 2×1', metricas }],
       canjes: [],
     });
     await merchant.goto(origin + '/metricas');
+    await merchant.getByText('Cupones generados', { exact: false }).first().waitFor();
     await merchant.getByText('Empleados y permisos de caja').click();
     await merchant.getByText('Autorizar en esta sucursal').waitFor();
     await panel(merchant, 'comercio');

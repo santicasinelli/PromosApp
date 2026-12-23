@@ -19,6 +19,7 @@ export const producto = z.object({
   disponible: z.boolean(),
 });
 export const campania = z.object({
+  video: z.string().url().startsWith('https://').max(1200).optional(),
   modo: z.enum(['general', 'producto', 'varios']),
   productos: z.array(producto).max(100),
   pro: z.boolean(),

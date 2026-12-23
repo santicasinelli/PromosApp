@@ -28,7 +28,7 @@ export const GET: APIRoute = async ({ locals }) => {
     .from('favorito')
     .select(FAVORITE_FIELDS)
     .eq('id_usuario', user.id)
-    .order('created_at', {ascending:false});
+    .order('created_at', { ascending: false });
 
   if (error) {
     return new Response(JSON.stringify({ error: error.message }), {
@@ -53,17 +53,28 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (!user) {
     return new Response(JSON.stringify({ error: 'No autenticado' }), { status: 401 });
   }
-  const { promo_id, action } = await request.json();
+  const { promo_id, action, descubrir } = await request.json();
 
   if (action === 'remove') {
-    const {error}=await supabase.from('favorito').delete().eq('id_usuario', user.id).eq('id_promo', promo_id);
-    if(error)return Response.json({error:'Error al quitar'},{status:400})
+    const { error } = await supabase
+      .from('favorito')
+      .delete()
+      .eq('id_usuario', user.id)
+      .eq('id_promo', promo_id);
+    if (error) return Response.json({ error: 'Error al quitar' }, { status: 400 });
   } else {
-    const {error}=await supabase.from('favorito').upsert(
-      { id_usuario: user.id, id_promo: promo_id, created_at: new Date().toISOString() },
-      { onConflict: 'id_usuario,id_promo' },
-    );
-    if(error)return Response.json({error:'Error al guardar'},{status:400})
+    const { error } = await supabase
+      .from('favorito')
+      .upsert(
+        {
+          id_usuario: user.id,
+          id_promo: promo_id,
+          desde_descubrir: descubrir === true,
+          created_at: new Date().toISOString(),
+        },
+        { onConflict: 'id_usuario,id_promo' },
+      );
+    if (error) return Response.json({ error: 'Error al guardar' }, { status: 400 });
   }
 
   return new Response(JSON.stringify({ ok: true }), {

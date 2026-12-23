@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { getSupabaseServiceClient } from '../../../lib/supabaseServer';
 import { getOwnSeller } from '../../../lib/sellerAuth';
 import { preferencias, banco, dinero, diaAR, validar, ajustesBase } from '../../../lib/ahorro';
-import { inicial, campania } from '../../../lib/ahorro';
+import { inicial, campania, calcular } from '../../../lib/ahorro';
 const id = z.string().uuid();
 const nombre = z.string().trim().min(1).max(140);
 const json = (x: any, status = 200) =>
@@ -132,23 +132,31 @@ export const POST: APIRoute = async ({ request, params, locals }) => {
         );
       if (accion === 'confirmar' && firma(b.ahorro, b.comision) !== b.cotizacion)
         return fail('Volvé a calcular el descuento', 409);
-      const { data, error } = await db.rpc('ah_canje', {
-        actor: usuario,
-        tarifa_esperada: accion === 'confirmar' ? dinero.parse(b.comision) : null,
-        operacion: accion,
-        oferta: caja ? null : id.parse(b.promo),
-        secreto: hash(token.length === 64 ? token : ''),
-        corto: hash(pin),
-        importe: caja ? dinero.parse(b.compra) : null,
-        esperado: accion === 'confirmar' ? dinero.parse(b.ahorro) : null,
-        suc: b.sucursal ? id.parse(b.sucursal) : null,
-        unidades: z
-          .number()
-          .int()
-          .positive()
-          .max(100000)
-          .parse(b.unidades ?? 1),
-      });
+      const { data, error } =
+        emitir && b.desde === 'descubrir'
+          ? await db.rpc('ah_emitir_descubrir', {
+              actor: usuario,
+              oferta: id.parse(b.promo),
+              secreto: hash(token),
+              corto: hash(pin),
+            })
+          : await db.rpc('ah_canje', {
+              actor: usuario,
+              tarifa_esperada: accion === 'confirmar' ? dinero.parse(b.comision) : null,
+              operacion: accion,
+              oferta: caja ? null : id.parse(b.promo),
+              secreto: hash(token.length === 64 ? token : ''),
+              corto: hash(pin),
+              importe: caja ? dinero.parse(b.compra) : null,
+              esperado: accion === 'confirmar' ? dinero.parse(b.ahorro) : null,
+              suc: b.sucursal ? id.parse(b.sucursal) : null,
+              unidades: z
+                .number()
+                .int()
+                .positive()
+                .max(100000)
+                .parse(b.unidades ?? 1),
+            });
       if (error) return fail(error.code === 'P0001' ? error.message : 'No pudimos validar el beneficio', 409);
       if (accion === 'cotizar') return json({ ...data, cotizacion: firma(data.ahorro, data.comision) });
       const origen = import.meta.env.PUBLIC_SITE_URL || new URL(request.url).origin;
@@ -407,8 +415,23 @@ async function gestionar(db: any, actor: string, accion: string, b: any) {
       const tipo = origen
         ? 'cantidad'
         : z.enum(['porcentaje', 'pesos', 'cantidad']).parse(b.tipo ?? 'porcentaje');
+      const imagen = b.imagen ? z.string().url().startsWith('https://').max(1200).parse(b.imagen) : null;
+      const valor = tipo === 'cantidad' ? 0 : dinero.parse(b.valor);
+      const antes = b.antes ? dinero.parse(Number(b.antes)) : 0;
+      if (antes && !imagen) return fail('Para publicar un producto con precio, agregá también una foto.');
+      const precio = calcular(
+        antes,
+        tipo === 'pesos' ? 'ahorro' : 'porcentaje',
+        tipo === 'cantidad' ? 50 : valor,
+      ).precio;
+      if (antes && (precio < 0 || precio >= antes)) return fail('Revisá el precio habitual y el descuento.');
       const reglas = campania.parse({
         ...inicial,
+        modo: antes ? 'producto' : 'general',
+        productos: antes
+          ? [{ nombre: b.nombre, foto: imagen, antes, precio, descripcion: b.condiciones, disponible: true }]
+          : [],
+        video: b.video || undefined,
         fuente: z.string().url().startsWith('https://').parse(b.fuente),
         condiciones: z.string().trim().min(1).max(1000).parse(b.condiciones),
         inicio: z.string().date().parse(b.inicio),
@@ -417,7 +440,7 @@ async function gestionar(db: any, actor: string, accion: string, b: any) {
         canjeable: !!origen,
         origen,
         tipo,
-        valor: tipo === 'cantidad' ? 0 : dinero.parse(b.valor),
+        valor,
       });
       if (validar(reglas) || (tipo !== 'cantidad' && !reglas.valor) || (origen && b.acuerdo !== true))
         return fail('Revisá el descuento y el acuerdo');
@@ -429,7 +452,7 @@ async function gestionar(db: any, actor: string, accion: string, b: any) {
         etiqueta:
           tipo === 'cantidad' ? '2×1' : tipo === 'pesos' ? '$' + reglas.valor + ' OFF' : reglas.valor + '%',
         reglas,
-        imagen: b.imagen ? z.string().url().startsWith('https://').max(1200).parse(b.imagen) : null,
+        imagen,
       });
       return error
         ? fail(error.code === 'P0001' ? error.message : 'No se pudo publicar', 409)

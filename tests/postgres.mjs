@@ -58,9 +58,10 @@ create function promosapp_promo_cumple_filtro(text[],text,float8,timestamptz,tim
   );
   await c.query(sql);
   await c.query(
-    'create table usuario(id uuid primary key,tipo text);create table favorito(id_promo uuid);alter table promo_publicacion add column destacar_fechas date[],add column instagram_fechas date[], add column precio_base numeric, add column precio_adicionales numeric, add column precio_total numeric;',
+    'create table usuario(id uuid primary key,tipo text);create table favorito(id_promo uuid,id_usuario uuid);alter table promo_publicacion add column destacar_fechas date[],add column instagram_fechas date[], add column precio_base numeric, add column precio_adicionales numeric, add column precio_total numeric;',
   );
   await c.query(readFileSync('supabase/migrations/20261222120000_canjes_tandil.sql', 'utf8'));
+  await c.query(readFileSync('supabase/migrations/20261222235000_descubrir.sql', 'utf8'));
   const [a, b, s, p, m, f] = Array.from({ length: 6 }, () => randomUUID());
   const query = async (sql, params = [], client = c) => (await client.query(sql, params)).rows[0]?.v;
   await c.query(`insert into auth.users values ('${a}'),('${b}'),('${s}');
@@ -117,6 +118,8 @@ insert into ah_factura(id,usuario,monto,proveedor) values('${f}','${a}',5000,'we
     2000,
   );
   await testAPI(c, a, s, b, p);
+  // Aislar las métricas del siguiente escenario de la visita de prueba en Edge.
+  await c.query('delete from ah_evento where promo=$1 and descubrir', [p]);
   await c.query("update promo set nombre='Cambio'");
   assert.equal(await query('select aprobada v from promo'), false);
   assert.equal(await query("select count(*) v from buscar_promos(null,'atún')"), '0');
@@ -175,7 +178,29 @@ insert into ah_factura(id,usuario,monto,proveedor) values('${f}','${a}',5000,'we
   const venta = (suc, fee = 300, key = 'actual', actor = b) =>
     query("select ah_canje($1,'confirmar',null,$2,null,4000,2000,$3,2,$4) v", [actor, key, suc, fee]);
   await emitir('viejo');
-  await emitir('actual');
+  const visita = randomUUID();
+  const senal = (tipo, ms = 1000) =>
+    query('select ah_senal($1,$2,$3,$4,$5) v', [a, exclusiva, tipo, visita, ms]);
+  await senal('vista');
+  await senal('vista');
+  await senal('duracion', 8300);
+  await senal('gusta');
+  await senal('gusta');
+  await senal('compartir');
+  await senal('ruta');
+  await senal('comercio');
+  const feed = (cursor = null, modo = 'vos', focus = null) =>
+    query("select ah_descubrir($1,'Tandil',$2,null,null,$3,$4,2) v", [a, modo, focus, cursor]);
+  assert.equal((await feed(null, 'cerca')).items.length, 0);
+  const visible = await feed(null, 'vos', exclusiva);
+  assert.ok(visible.items[0].gustada);
+  assert.equal(visible.items[0].id, exclusiva);
+  assert.equal(visible.items[0].sucursal?.length > 0, true);
+  assert.equal(await query('select count(*) v from favorito'), '0');
+  await c.query('insert into favorito values($1,$2,true)', [exclusiva, a]);
+  const prev = await query('select count(*) v from ah_comision');
+  await query("select ah_emitir_descubrir($1,$2,'actual','actualpin') v", [a, exclusiva]);
+  assert.equal(await query('select count(*) v from ah_comision'), prev);
   await assert.rejects(venta(local, 300, 'viejo'), /inválido/);
   await assert.rejects(venta(otro), /autorizada/);
   await assert.rejects(venta(null), /autorizada/);
@@ -201,6 +226,24 @@ insert into ah_factura(id,usuario,monto,proveedor) values('${f}','${a}',5000,'we
   assert.equal(await query("select count(*) v from ah_audit where accion='canje'"), String(inicial + 1));
   const stats = await query('select ah_metricas($1) v', [m]);
   assert.equal(stats.total.Interesados, 1);
+  for (const k of [
+    'Vistas',
+    'Cuentas únicas',
+    'Me gusta',
+    'Guardados',
+    'Compartidas',
+    'Cómo llegar',
+    'Visitas al comercio',
+    'Cupones generados',
+    'Canjes',
+  ])
+    assert.equal(stats.descubrir[k], 1, k);
+  assert.equal(stats.descubrir['Segundos por vista'], 8.3);
+  assert.equal(stats.descubrir.Comisiones, 450);
+  assert.equal(stats.descubrir['Conversión'], '100.00%');
+  await senal('quitar');
+  assert.equal(await query('select count(*) v from favorito'), '1');
+  assert.equal((await feed(null, 'hoy', exclusiva)).items[0].gustada, false);
   assert.equal(stats.total.Canjes, inicial + 1);
   assert.equal(stats.promos.find((x) => x.id === exclusiva).metricas['Consumo neto'], 2000);
   assert.equal(await query('select cobrado v from ah_saldo_global'), '450.00');
@@ -232,8 +275,14 @@ insert into ah_factura(id,usuario,monto,proveedor) values('${f}','${a}',5000,'we
   await programar(s);
   await assert.rejects(programar(s));
   assert.equal(await query('select precio_total v from promo_publicacion where id_promo=$1', [draft]), '0');
+  const page1 = await feed();
+  assert.ok(page1.cursor);
+  const page2 = await feed(page1.cursor);
+  assert.ok(page2.items.length && !page2.items.some((x) => page1.items.find((y) => x.id === y.id)));
   await c.query('set role authenticated');
-  for (const table of ['ah_comision', 'ah_reporte', 'ah_empleado', 'ah_saldos', 'ah_codigo'])
+  await assert.rejects(feed(), /permission|permiso/i);
+  await assert.rejects(senal('gusta'), /permission|permiso/i);
+  for (const table of ['ah_gusto', 'ah_comision', 'ah_reporte', 'ah_empleado', 'ah_saldos', 'ah_codigo'])
     await assert.rejects(c.query('select * from ' + table), /permission|permiso/i);
   await assert.rejects(operar(admin, 'tarifa', null, { monto: 1 }), /permission|permiso/i);
   await assert.rejects(rpc(b, 'emitir', 'x'), /permission|permiso/i);

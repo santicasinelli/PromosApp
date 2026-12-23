@@ -28,7 +28,7 @@ const {
   showCityGate = true,
 } = Astro.props;
 
-const initialCity = null;
+const initialCity = Astro.url.pathname==='/descubrir' && Astro.url.searchParams.has('id')?'Tandil':null;
 const shop=Astro.url.pathname.startsWith('/seller/')||Astro.url.pathname==='/metricas';
 ---
 <!doctype html>

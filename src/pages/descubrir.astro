@@ -1,0 +1,9 @@
+---
+import Layout from '../layouts/Layout.astro'
+import Descubrir from '../components/Descubrir'
+import '../styles/descubrir.css'
+Astro.response.headers.set('Cache-Control','private, no-store')
+---
+<Layout title="Descubrir · Promos" description="¿Qué me conviene hoy? Explorá ofertas cerca tuyo, guardá tus favoritas y aprovechá cupones exclusivos." hideFooter>
+  <Descubrir client:load auth={!!Astro.locals.user} enlace={Astro.url.searchParams.get('id')}/>
+</Layout>

@@ -28,8 +28,53 @@ export async function testAPI(pg, usuario, comerciante, otro, promo) {
       let raw = '';
       for await (const buf of req) raw += buf;
       const args = JSON.parse(raw || '{}');
+      if (req.url === '/rest/v1/rpc/ah_descubrir') {
+        const fields = [
+          'actor',
+          'ciudad_elegida',
+          'modo',
+          'latitud',
+          'longitud',
+          'foco',
+          'despues',
+          'cantidad',
+        ];
+        return reply(
+          (
+            await pg.query(
+              'select ah_descubrir($1,$2,$3,$4,$5,$6,$7,$8) v',
+              fields.map((k) => args[k]),
+            )
+          ).rows[0].v,
+        );
+      }
       if (req.url === '/rest/v1/rpc/ah_limitar')
         return reply((await pg.query('select ah_limitar($1) as v', [args.actor_id])).rows[0].v);
+      if (req.url === '/rest/v1/rpc/ah_emitir_descubrir') {
+        return reply(
+          (
+            await pg.query('select ah_emitir_descubrir($1,$2,$3,$4) v', [
+              args.actor,
+              args.oferta,
+              args.secreto,
+              args.corto,
+            ])
+          ).rows[0].v,
+        );
+      }
+      if (req.url === '/rest/v1/rpc/ah_senal') {
+        return reply(
+          (
+            await pg.query('select ah_senal($1,$2,$3,$4,$5) v', [
+              args.actor,
+              args.oferta,
+              args.accion,
+              args.clave,
+              args.tiempo,
+            ])
+          ).rows[0].v,
+        );
+      }
       if (req.url === '/rest/v1/rpc/ah_canje') {
         const fields = [
           'actor',
@@ -110,6 +155,9 @@ export async function testAPI(pg, usuario, comerciante, otro, promo) {
       assert.equal(r.status, status, action + ' ' + text.slice(0, 200));
       return JSON.parse(text);
     };
+    await send('../descubrir', 'invalido', { tipo: 'gusta', promo }, 401);
+    await send('../descubrir', cliente, { modo: 'cerca', ciudad: 'Tandil' }, 400);
+    await send('../descubrir', cliente, { tipo: 'cupon', promo }, 400);
     await send('emitir', 'invalido', { promo }, 401);
     for (const path of ['webhook', 'create-preference'])
       assert.equal((await fetch(new URL('/api/checkout/' + path, url), { method: 'POST' })).status, 410);

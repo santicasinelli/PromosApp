@@ -54,6 +54,17 @@ export default function CampaniaForm({ r, cambiar }: { r: Campania; cambiar: (r:
   return (
     <fieldset disabled={error === 'Subiendo…'} className="panel">
       <h2>¿Qué vas a ofrecer?</h2>
+      <label>
+        Video vertical opcional para Descubrir
+        <input
+          type="url"
+          placeholder="https://…/video.mp4"
+          pattern="https://.+"
+          maxLength={1200}
+          value={r.video || ''}
+          onChange={(e) => update({ video: e.target.value.trim() || undefined })}
+        />
+      </label>
       <div className="columnas">
         <label>
           Modalidad
@@ -87,7 +98,10 @@ export default function CampaniaForm({ r, cambiar }: { r: Campania; cambiar: (r:
         </label>
         <label>
           Acceso
-          <select value={String(r.canjeable)} onChange={(e) => update({ canjeable: e.target.value === 'true' })}>
+          <select
+            value={String(r.canjeable)}
+            onChange={(e) => update({ canjeable: e.target.value === 'true' })}
+          >
             <option value="false">Pública · sin QR</option>
             <option value="true">Exclusiva con QR</option>
           </select>

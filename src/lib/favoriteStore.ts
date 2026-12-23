@@ -11,7 +11,7 @@ type Listener = (state: FavoriteState) => void;
 
 let state: FavoriteState = { loading: true, authenticated: false, ids: new Set(), favorites: [] };
 let loaded = false;
-export const demo = import.meta.env.PUBLIC_PROMOS_DEMO === '1';
+export const demo = import.meta.env.DEV && import.meta.env.PUBLIC_PROMOS_DEMO === '1';
 const demoKey = 'promos-demo-favoritos';
 const listeners = new Set<Listener>();
 
@@ -52,7 +52,7 @@ export function subscribeFavorites(cb: Listener): () => void {
 
 /** Agrega o quita una promo de favoritas (requiere sesión). Devuelve false si
  * el usuario no está logueado o el request falló. */
-export async function toggleFavorite(promo: PromoCardData): Promise<boolean> {
+export async function toggleFavorite(promo: PromoCardData, descubrir = false): Promise<boolean> {
   if (!demo && !state.authenticated) return false;
   const isFav = state.ids.has(promo.id);
   try {
@@ -65,7 +65,7 @@ export async function toggleFavorite(promo: PromoCardData): Promise<boolean> {
     const res = await fetch('/api/favorites', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ promo_id: promo.id, action: isFav ? 'remove' : 'add' }),
+      body: JSON.stringify({ promo_id: promo.id, descubrir, action: isFav ? 'remove' : 'add' }),
     });
     if (!res.ok) return false;
   } catch {

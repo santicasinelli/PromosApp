@@ -12,6 +12,7 @@
   "scripts": {
     "check": "tsc --noEmit",
     "test": "node --test tests/ahorro.test.mjs && node tests/postgres.mjs",
+    "test:descubrir": "node tests/descubrir.mjs",
     "test:diseno": "node tests/diseno.mjs",
     "test:web": "node tests/web.mjs",
     "revision": "node --env-file=.env scripts/revision.mjs",

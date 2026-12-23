@@ -57,15 +57,9 @@ export default function Preloader() {
       }`}
     >
       <div
-        className={`relative transition-transform duration-500 ease-out ${
-          hidden ? 'scale-90' : 'scale-100'
-        }`}
+        className={`relative transition-transform duration-500 ease-out ${hidden ? 'scale-90' : 'scale-100'}`}
       >
-        <img
-          src="/promos/logo.png"
-          alt="PromosApp"
-          className="relative z-10 h-20 w-20 object-contain"
-        />
+        <img src="/promos/mascot.webp" alt="PromosApp" className="relative z-10 h-20 w-20 object-contain" />
         <span className="absolute inset-0 -m-4 rounded-full border-[3px] border-brand/40 motion-safe:animate-ping">
           <span className="sr-only">Cargando</span>
         </span>

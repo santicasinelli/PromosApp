@@ -47,10 +47,12 @@ export default function Oferta({
   promo,
   auth,
   deep = false,
+  descubrir = false,
 }: {
   promo: string;
   auth: boolean;
   deep?: boolean;
+  descubrir?: boolean;
 }) {
   const [data, set] = useState<any>(),
     [error, msg] = useState(''),
@@ -68,12 +70,21 @@ export default function Oferta({
       wait(false);
     }
   };
-  const registrar = (tipo: string) => api('evento', { promo, tipo }).catch(() => {});
+  const registrar = (tipo: string) =>
+    (descubrir
+      ? fetch('/api/descubrir', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ promo, tipo }),
+          keepalive: true,
+        })
+      : api('evento', { promo, tipo })
+    ).catch(() => {});
   useEffect(() => {
     void run(async () => {
       const x = await api('detalle', { promo });
       set(x);
-      registrar('vista');
+      if (!descubrir) registrar('vista');
       if (x.card.seller.campania?.canjeable && auth) setSaldo(await api('consultar', { promo }));
     });
   }, [promo]);
@@ -97,7 +108,7 @@ export default function Oferta({
     s = card.seller,
     r: Campania = s.campania;
   const seg = Math.ceil((Date.parse(saldo?.vence) - ahora) / 1000);
-  const url = location.origin + '/oferta?id=' + promo;
+  const url = location.origin + (descubrir ? '/descubrir?id=' : '/oferta?id=') + promo;
   const route = (dest: string, label: string) => (
     <a
       key={dest}
@@ -161,7 +172,11 @@ export default function Oferta({
           {data.interesado ? '✓ Interés registrado' : 'Me interesa'}
         </button>
       ) : (
-        <a href={'/login?redirect=' + encodeURIComponent('/oferta?id=' + promo)}>
+        <a
+          href={
+            '/login?redirect=' + encodeURIComponent((descubrir ? '/descubrir' : '/oferta') + '?id=' + promo)
+          }
+        >
           Ingresá para marcar tu interés
         </a>
       )}{' '}
@@ -225,17 +240,24 @@ export default function Oferta({
                       onClick={() =>
                         run(async () => {
                           tick(Date.now());
-                          setSaldo(await api('emitir', { promo }));
+                          setSaldo(
+                            await api('emitir', { promo, desde: descubrir ? 'descubrir' : undefined }),
+                          );
                         })
                       }
                     >
-                      Usar promoción
+                      {descubrir ? 'Generar QR de 2 minutos' : 'Usar promoción'}
                     </button>
                   )}
                 </>
               ) : (
                 !auth && (
-                  <a href={'/login?redirect=' + encodeURIComponent('/oferta?id=' + promo)}>
+                  <a
+                    href={
+                      '/login?redirect=' +
+                      encodeURIComponent((descubrir ? '/descubrir' : '/oferta') + '?id=' + promo)
+                    }
+                  >
                     Ingresá para canjear
                   </a>
                 )
@@ -298,7 +320,13 @@ export default function Oferta({
             </button>
           </>
         ) : (
-          <a href={'/login?redirect=' + encodeURIComponent('/oferta?id=' + promo)}>Ingresar</a>
+          <a
+            href={
+              '/login?redirect=' + encodeURIComponent((descubrir ? '/descubrir' : '/oferta') + '?id=' + promo)
+            }
+          >
+            Ingresar
+          </a>
         )}
       </div>
       <p role="status">{error}</p>

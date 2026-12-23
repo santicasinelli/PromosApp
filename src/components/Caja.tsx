@@ -121,6 +121,7 @@ export default function Caja({ auth }: { auth: boolean }) {
   if (q?.recibo)
     return (
       <section className="panel">
+        <img className="mx-auto h-28 motion-safe:animate-pulse" src="/promos/mascot.webp" alt="" />
         <h2>Canje confirmado</h2>
         {q.recibo}
         <p>
