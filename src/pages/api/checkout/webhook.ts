@@ -3,20 +3,21 @@ import { getSupabaseServiceClient } from '../../../lib/supabaseServer';
 import { loadPublicationPlanIds } from '../../../lib/priceCatalog';
 import { ventanaPublicacion } from '../../../lib/promos';
 import { countActivePromos, getSellerComercioIds, ESTADOS_PROMO_ACTIVA } from '../../../lib/sellerAuth';
-import { activePromosLimitMessage, maxActivePromos } from '../../../lib/pricing';
+import {limiteComercial} from '../../../lib/controlVenta'
+import { activePromosLimitMessage } from '../../../lib/pricing';
 import { findCupoConflict, cupoLimitMessage, findComercioConflict, comercioConflictMessage, type CupoSolicitud } from '../../../lib/cupos';
 
 export const POST = async ({ request, url }: any) => {
   const body = await request.json().catch(() => ({}));
   const paymentId = body?.data?.id ?? url.searchParams.get('data.id') ?? url.searchParams.get('id');
-  if (!paymentId) return new Response('ok', { status: 200 });
+  if (!/^\d{1,24}$/.test(String(paymentId))) return new Response('ok', { status: 200 });
 
   const supabase = getSupabaseServiceClient();
 
   try {
     const payment = await getPaymentClient().get({ id: paymentId });
     const orderId = payment.external_reference;
-    if (!orderId) return new Response('ok', { status: 200 });
+    if (!orderId||!/^[-0-9a-f]{36}$/i.test(orderId)) return new Response('ok', { status: 200 });
 
     const { data: order } = await supabase.from('orden').select('*').eq('id', orderId).maybeSingle();
     if (!order) return new Response('ok', { status: 200 });
@@ -33,7 +34,7 @@ export const POST = async ({ request, url }: any) => {
       // coincide, la publicación no se confirma.
       const charged = Number(payment.transaction_amount ?? 0);
       const expected = Number(order.total);
-      if (!Number.isFinite(charged) || Math.abs(charged - expected) >= 0.01) {
+      if (payment.currency_id !== 'ARS' || !Number.isFinite(charged) || Math.abs(charged - expected) >= 0.01) {
         console.error(`Monto pagado (${charged}) distinto del total de la orden ${orderId} (${expected})`);
         return new Response('ok', { status: 200 });
       }
@@ -102,7 +103,7 @@ export const POST = async ({ request, url }: any) => {
       // en este mismo webhook: para el límite ya cuenta como Pro.
       const compraPro = (items ?? []).some((i: any) => i.descripcion === 'pro_subscription');
       const subVigente = !!activeSub && (!activeSub.fin || new Date(activeSub.fin) > now);
-      const limit = maxActivePromos(compraPro || subVigente);
+      const limit = await limiteComercial(compraPro || subVigente);
       const comercioIds = await getSellerComercioIds(supabase, order.id_vendedor);
       const activeCount = await countActivePromos(supabase, comercioIds);
 
@@ -147,8 +148,14 @@ export const POST = async ({ request, url }: any) => {
       // llenado entre el checkout y el pago, así que se re-chequea acá.
       const { data: promosCarrito } = await supabase
         .from('promo')
-        .select('id, id_comercio')
+        .select('id, id_comercio, bloqueada, aprobada, campania')
+        .in('id_comercio',comercioIds)
         .in('id', [...byPromo.keys()]);
+      if(byPromo.size && (promosCarrito?.length!==byPromo.size||promosCarrito.some(p=>p.bloqueada||p.campania?.pro&&!p.aprobada))){
+        await supabase.from('pago').insert({...pagoRow,estado:'APPROVED'})
+        await supabase.from('orden').update({estado:'CANCELLED'}).eq('id',orderId)
+        return new Response('ok')
+      }
       const comercioDePromo = new Map((promosCarrito ?? []).map((p: any) => [p.id, p.id_comercio]));
 
       const comercioConflict = await findComercioConflict(
@@ -259,7 +266,7 @@ export const POST = async ({ request, url }: any) => {
           .single();
 
         if (proPlan) {
-          const periodEnd = new Date(now.getTime() + 30 * DAY_MS);
+          const periodEnd = new Date(now.getTime() + (order.dias_plan_comercial??30) * DAY_MS);
           await supabase.from('suscripcion').insert({
             id_vendedor: order.id_vendedor,
             id_plan: proPlan.id,

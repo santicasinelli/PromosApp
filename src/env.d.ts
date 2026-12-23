@@ -5,14 +5,12 @@ type SupabaseClientType = import('@supabase/supabase-js').SupabaseClient;
 type SessionType = import('@supabase/supabase-js').Session;
 type UserType = import('@supabase/supabase-js').User;
 
-declare module 'astro' {
-  interface App {
-    locals: {
+declare namespace App {
+    interface Locals {
       supabase: SupabaseClientType;
       session: SessionType | null;
       user: UserType | null;
-    };
-  }
+    }
 }
 
 interface ImportMetaEnv {

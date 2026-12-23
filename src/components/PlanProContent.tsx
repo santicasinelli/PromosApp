@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 interface Props {
   isPro: boolean;
+  precio:number;dias:number;beneficios:string;
 }
 
 /**
@@ -20,7 +21,7 @@ const CHECK_ICON = (
   </svg>
 );
 
-export default function PlanProContent({ isPro }: Props) {
+export default function PlanProContent({ isPro,precio,dias,beneficios }: Props) {
   const [loading, setLoading] = useState(false);
 
   const handleUpgrade = async () => {
@@ -29,7 +30,7 @@ export default function PlanProContent({ isPro }: Props) {
       const response = await fetch('/api/checkout/create-preference', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type: 'subscription' }),
+        body: JSON.stringify({ type: 'subscription',precio,dias }),
       });
       const data = await response.json();
       if (data.init_point) {
@@ -119,7 +120,7 @@ export default function PlanProContent({ isPro }: Props) {
               </div>
               <h2 className="mb-1.5 text-xl font-bold text-gray-900">Plan Pro</h2>
               <div className="gradiente-pro-texto mb-6 text-3xl font-bold">
-                $24.999<span className="text-base font-normal text-gray-600">/mes</span>
+                ${precio.toLocaleString('es-AR')}<span className="text-base font-normal text-gray-600"> / {dias} días</span><span className="block text-sm">{beneficios}</span>
               </div>
             <ul className="mb-8 flex-1 space-y-4">
                 <li className="flex items-start">

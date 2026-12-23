@@ -5,6 +5,13 @@ Thumbs.db
 # Environment
 .env
 .env.local
+.env.*
+!.env.example
+.expo/
+*.jks
+*.p8
+*.p12
+*.mobileprovision
 
 # Dependencies
 node_modules/

@@ -110,6 +110,7 @@ export interface PromoCardData {
     business_name: string;
     city: string;
     address?: string;
+    campania?:import('./ahorro').Campania;
     /** El comercio es solo online (no tiene local físico ni dirección). No debe
      * mostrar distancia ni links al mapa. Viene de `comercio.online` (ver
      * `promosapp_card_base` y `mapEmbeddedPromo`). */
@@ -122,6 +123,8 @@ export interface PromoCardData {
      * chiquito a la izquierda del nombre del comercio. */
     logo_url?: string | null;
   };
+  inicio?: string | null;
+  vence?: string | null;
   distance_m?: number;
 }
 
@@ -252,7 +255,7 @@ export interface EmbeddedPromoRow {
     direccion?: { ciudad?: { nombre: string } | null } | null;
   };
   promo_imagen?: { path: string; orden: number }[] | null;
-  promo_publicacion?: { destacar: boolean; publicar_instagram: boolean }[] | null;
+  promo_publicacion?: { inicio?:string; fin?:string; estado?:string; destacar: boolean; publicar_instagram: boolean }[] | null;
   dias_modo?: string | null;
   dias_semana?: number[] | null;
   dias_fechas?: string[] | null;
@@ -260,11 +263,14 @@ export interface EmbeddedPromoRow {
 
 export function mapEmbeddedPromo(row: EmbeddedPromoRow, supabase: SupabaseClient): PromoCardData {
   const images = [...(row.promo_imagen ?? [])].sort((a, b) => a.orden - b.orden);
-  const publicacion = row.promo_publicacion?.[0];
+  const publicacion = row.promo_publicacion?.filter(x=>!x.estado || ['ACTIVE','CONFIRMED'].includes(x.estado))
+    .sort((a,b)=>(b.fin||'').localeCompare(a.fin||''))[0];
   const offerLabel = row.oferta_personalizada?.trim() || row.oferta?.nombre?.trim() || null;
 
   return {
     id: row.id,
+    inicio: publicacion?.inicio,
+    vence: publicacion?.fin,
     title: row.nombre,
     image_url: images[0]?.path ?? null,
     original_price: row.precio_anterior,

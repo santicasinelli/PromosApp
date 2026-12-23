@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 // Tiempo mínimo que el preloader queda visible, contado desde el inicio de la
 // navegación (no desde la hidratación), para que no parpadee en cargas rápidas.
-const MIN_VISIBLE_MS = 1000;
+const MIN_VISIBLE_MS = 120;
 
 // El Layout envuelve el contenido de la página en un contenedor `relative`
 // que arranca debajo del header y termina antes del footer; el preloader lo
@@ -62,9 +62,9 @@ export default function Preloader() {
         }`}
       >
         <img
-          src="/logoIcono.webp"
+          src="/promos/logo.png"
           alt="PromosApp"
-          className="relative z-10 h-32 w-32 object-contain"
+          className="relative z-10 h-20 w-20 object-contain"
         />
         <span className="absolute inset-0 -m-4 rounded-full border-[3px] border-brand/40 motion-safe:animate-ping">
           <span className="sr-only">Cargando</span>

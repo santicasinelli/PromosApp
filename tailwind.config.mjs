@@ -4,17 +4,16 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Paleta PromosApp: rojo de marca (header obligatorio), tinta casi-negra,
-        // fondo cálido neutro, mostaza como acento de "oferta" y verde para estados
-        // de vendedor/verificado. Nada de terracota #D97757 ni negro puro.
+        cloud: '#f7f7f8', blush: '#ffe5e1', action: '#bf231f', muted: '#565e6e',
+        promos: '#e53935', coral: '#ff6b5e', success: '#137248', warning: '#875000', error: '#a51e26',
         brand: {
-          DEFAULT: '#D6293B', // rojo header
-          dark: '#A81F2E',
-          light: '#F3D6D9',
+          DEFAULT: '#bf231f',
+          dark: '#a51e26',
+          light: '#ffe5e1',
         },
         ink: {
-          DEFAULT: '#231F1A',
-          soft: '#5B564E',
+          DEFAULT: '#1b2333',
+          soft: '#565e6e',
         },
         sand: {
           50: 'rgba(35, 31, 26, 0.03)',
@@ -38,11 +37,11 @@ export default {
         },
       },
       fontFamily: {
-        display: ['"Google Sans Flex"', 'sans-serif'],
-        body: ['"Google Sans Flex"', 'sans-serif'],
+        display: ['"Plus Jakarta Sans Variable"', 'sans-serif'],
+        body: ['"Plus Jakarta Sans Variable"', 'sans-serif'],
       },
       borderRadius: {
-        card: '14px',
+        card: '24px',
       },
       keyframes: {
         // El gradiente del título de Plan Pro: el fondo se desplaza de celeste a

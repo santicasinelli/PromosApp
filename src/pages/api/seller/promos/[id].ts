@@ -1,3 +1,5 @@
+import {campania,validar,dinero} from '../../../../lib/ahorro'
+import {getOwnSeller} from '../../../../lib/sellerAuth'
 import type { APIRoute } from 'astro';
 import { NO_CACHE_HEADERS } from '../../../../lib/cache';
 import { soloFiltrosManuales, normalizarCanal } from '../../../../lib/promos';
@@ -18,7 +20,7 @@ const json = (body: unknown, status = 200) =>
 // doble anidado (`promo_filtro ( filtros ( slug ) )` -> PGRST100). El embed de
 // un solo nivel los tolera, pero más vale no mezclar estilos.
 const SELLER_PROMO_FIELDS = `
-  id, nombre, descripcion, precio, precio_anterior, estado,
+  id, nombre, descripcion, precio, precio_anterior, estado, campania, aprobada,
   id_categoria, id_oferta, oferta_personalizada, exclusiva, canal,
   dias_modo, dias_semana, dias_fechas,
   comercio(online),
@@ -112,7 +114,7 @@ async function syncFiltrosManuales(
     .eq('id_promo', promoId))
     .data?.map((r: any) => r.id_filtro) ?? [];
 
-  const aBorrar = actuales.filter((id) =>
+  const aBorrar = actuales.filter((id:string) =>
     (filtros ?? []).some(
       (f: any) => f.id === id && ['enefectivo', 'contarjeta'].includes(f.slug) && !objetivo.has(id)
     )
@@ -149,8 +151,30 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
   if (!locals.user) return json({ error: 'No autenticado' }, 401);
   if (!params.id) return json({ error: 'Falta id' }, 400);
 
+  const seller=await getOwnSeller(locals.supabase,locals.user.id)
+  if(!seller)return json({error:'Sin permiso'},403)
+  const db=getSupabaseServiceClient()
+  const {data:old}=await db.from('promo').select('estado,campania').eq('id',params.id).eq('id_comercio',seller.id).maybeSingle()
+  if(!old)return json({error:'Sin permiso'},403)
   const body = await request.json();
-  const updates: Record<string, unknown> = {};
+  if(body.campania || old.campania){
+    const parsed=campania.safeParse(body.campania??old.campania)
+    if(!parsed.success)return json({error:'Datos inválidos'},400)
+    const r=parsed.data
+    if(old.estado!=='DRAFT' && validar(r))return json({error:validar(r)},400)
+    if(r.sucursales.length){
+      const {data}=await db.from('ah_sucursal').select('id').in('id',r.sucursales).eq('activa',true).eq('comercio',seller.id)
+      if(data?.length!==r.sucursales.length)return json({error:'Sucursal no autorizada'},403)
+    }
+    if(r.pro)body.exclusiva=true
+    if(r.productos.length){
+      body.precio=r.productos[0].precio
+      body.precio_anterior=r.productos[0].antes
+    }
+    body.campania=r
+  }
+  if([body.precio,body.precio_anterior].some(p=>p!=null&&!dinero.safeParse(p).success))return json({error:'Precio inválido'},400)
+  const updates: Record<string, unknown> = body.campania?{campania:body.campania}:{};
   for (const field of EDITABLE_FIELDS) {
     if (field in body) updates[field] = body[field];
   }
@@ -165,11 +189,8 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
   }
   updates.updated_at = new Date().toISOString();
 
-  // RLS (policy de "solo el dueño edita") ya garantiza que solo el vendedor
-  // dueño del comercio puede tocar esta fila; no hace falta re-validar acá.
-  const { data, error } = await locals.supabase
-    .from('promo')
-    .update(updates)
+  // Se verifica el dueño también en la escritura privilegiada.
+  const { data, error } = await db.from('promo').update(updates).eq('id_comercio',seller.id)
     .eq('id', params.id)
     .select(SELLER_PROMO_FIELDS)
     .maybeSingle();
@@ -188,12 +209,13 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
   // `promo_imagen_id_promo_orden_key` creado en la migración de alineación.
   if ('image_url' in body) {
     if (body.image_url) {
-      await locals.supabase
+      const {error:imageError}=await locals.supabase
         .from('promo_imagen')
         .upsert(
           { id_promo: params.id, path: body.image_url, orden: 0 },
           { onConflict: 'id_promo,orden' },
         );
+      if(imageError)return json({error:'No se pudo guardar la imagen'},400)
     } else {
       await locals.supabase.from('promo_imagen').delete().eq('id_promo', params.id).eq('orden', 0);
     }
@@ -245,7 +267,7 @@ export const DELETE: APIRoute = async ({ params, locals }) => {
   if (!deleted) return json({ error: 'Promo no encontrada o no autorizada' }, 404);
 
   if (images && images.length > 0) {
-    const admin = getSupabaseServiceClient();
+    const admin = locals.supabase;
     const paths = images.map((i) => storagePathFromUrl(i.path, 'promo-images'));
     try {
       await admin.storage.from('promo-images').remove(paths);

@@ -1,0 +1,10 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Collection from '../components/Collection';
+---
+<Layout title="Mis cupones — Promos" noindex>
+  <main class="page-shell flex flex-col gap-5">
+    <div><h1 class="page-title">Mis cupones</h1><p class="mt-1 text-muted sm:text-base">Tus promociones guardadas con fecha de vigencia y tus canjes confirmados.</p></div>
+    <Collection client:load section="cupones"/>
+  </main>
+</Layout>

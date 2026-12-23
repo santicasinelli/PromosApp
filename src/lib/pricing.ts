@@ -54,8 +54,7 @@ export function planTotal(catalog: PriceCatalog, duration: Duration): number {
   return catalog.plan_daily[duration] * DURATION_DAYS[duration];
 }
 
-export const PRO_PLAN_PRICE = 24900;
-export const PRO_PLAN_DAYS = 30;
+// Precio y duración del Plan Pro comercial se leen de ah_config al contratar.
 
 /**
  * Máximo de promos **activas al mismo tiempo** por plan. Cuenta las filas de

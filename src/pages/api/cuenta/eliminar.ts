@@ -66,7 +66,8 @@ export const POST: APIRoute = async ({ cookies }) => {
   }
 
   // Eliminamos el auth user: ya no hay forma de iniciar sesión.
-  await admin.auth.admin.deleteUser(user.id).catch(() => {});
+  const {error:authError}=await admin.auth.admin.deleteUser(user.id)
+  if(authError)return respond(500,{error:'No se pudo completar la baja de la cuenta.'})
 
   // Limpiamos la sesión del navegador.
   await supabase.auth.signOut().catch(() => {});

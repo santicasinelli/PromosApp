@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { NO_CACHE_HEADERS } from '../../../lib/cache';
 import { getOwnSeller, ESTADOS_PROMO_ACTIVA } from '../../../lib/sellerAuth';
 import { normalizarCanal } from '../../../lib/promos';
-import { maxActivePromos } from '../../../lib/pricing';
+import { limiteComercial } from '../../../lib/controlVenta';
 import { loadPriceCatalog, loadPublicationPlanIds } from '../../../lib/priceCatalog';
 
 const json = (body: unknown, status = 200) =>
@@ -62,7 +62,7 @@ export const GET: APIRoute = async ({ locals }) => {
 
   // Cupo de promos activas del plan, para que el frontend pueda avisar antes de
   // llegar al checkout (la validación real vive en los endpoints de checkout).
-  const maxActivas = maxActivePromos(seller.is_pro);
+  const maxActivas = await limiteComercial(seller.is_pro);
 
   return json({
     seller,

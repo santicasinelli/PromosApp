@@ -1,0 +1,10 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Collection from '../components/Collection';
+---
+<Layout title="Favoritos — Promos" noindex>
+  <main class="page-shell flex flex-col gap-5">
+    <div><h1 class="page-title">Favoritos</h1><p class="mt-1 text-muted sm:text-base">Todo lo que te gusta, en un solo lugar.</p></div>
+    <Collection client:load section="favoritos"/>
+  </main>
+</Layout>

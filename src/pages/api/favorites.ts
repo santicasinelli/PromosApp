@@ -10,7 +10,7 @@ const FAVORITE_FIELDS = `
     oferta:oferta ( nombre ),
     comercio:comercio ( id, nombre, online, logo_path, direccion:direccion ( ciudad:ciudad ( nombre ) ) ),
     promo_imagen ( path, orden ),
-    promo_publicacion ( destacar, publicar_instagram )
+    promo_publicacion ( destacar, publicar_instagram, inicio, fin, estado )
   )
 `;
 
@@ -28,7 +28,7 @@ export const GET: APIRoute = async ({ locals }) => {
     .from('favorito')
     .select(FAVORITE_FIELDS)
     .eq('id_usuario', user.id)
-    .limit(12);
+    .order('created_at', {ascending:false});
 
   if (error) {
     return new Response(JSON.stringify({ error: error.message }), {
@@ -56,12 +56,14 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const { promo_id, action } = await request.json();
 
   if (action === 'remove') {
-    await supabase.from('favorito').delete().eq('id_usuario', user.id).eq('id_promo', promo_id);
+    const {error}=await supabase.from('favorito').delete().eq('id_usuario', user.id).eq('id_promo', promo_id);
+    if(error)return Response.json({error:'Error al quitar'},{status:400})
   } else {
-    await supabase.from('favorito').upsert(
+    const {error}=await supabase.from('favorito').upsert(
       { id_usuario: user.id, id_promo: promo_id, created_at: new Date().toISOString() },
       { onConflict: 'id_usuario,id_promo' },
     );
+    if(error)return Response.json({error:'Error al guardar'},{status:400})
   }
 
   return new Response(JSON.stringify({ ok: true }), {

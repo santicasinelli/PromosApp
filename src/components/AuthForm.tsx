@@ -144,9 +144,9 @@ export default function AuthForm({ mode, redirectTo = '/' }: Props) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-md">
-      <h1 className="font-display text-2xl font-bold">
-        {mode === 'login' ? 'Ingresá a tu cuenta' : 'Creá tu cuenta'}
+    <div className="card mx-auto w-full max-w-md p-5 sm:p-7">
+      <h1 className="page-title">
+        {mode === 'login' ? 'Ingresá a Promos' : 'Creá tu cuenta'}
       </h1>
 
       <button type="button" onClick={handleGoogle} className="btn-secondary mt-6 w-full">

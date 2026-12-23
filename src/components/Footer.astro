@@ -1,24 +1,14 @@
-<footer class="mt-auto bg-brand text-white pb-[env(safe-area-inset-bottom)]">
-  <div class="mx-auto flex max-w-6xl flex-col items-center gap-2 px-6 py-4 text-sm sm:flex-row sm:justify-center">
-    <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-      <a
-        href="https://instagram.com/promosapp.ar"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-flex items-center gap-1 hover:text-white/75"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0">
-          <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
-        </svg>
-        @promosapp.ar
-      </a>
-      <a href="mailto:promosappcontact@gmail.com" class="inline-flex items-center gap-1 hover:text-white/75">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0">
-          <rect x="2" y="4" width="20" height="16" rx="2"/>
-          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
-        </svg>
-        promosappcontact@gmail.com
-      </a>
-    </div>
+---
+const merchant=Astro.url.pathname.startsWith('/seller/')||['/metricas','/caja'].includes(Astro.url.pathname);
+---
+<footer class="page-shell mt-auto text-muted">
+  <div class="mt-6 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t border-[#e5e2e8] py-5">
+    <span>Tus mejores ofertas, siempre a la mano.</span>
+    <a href={merchant?'/':'/seller/dashboard'} class="py-3 font-bold text-action">{merchant?'Volver a la app':'Panel de comercios'} →</a>
+  </div>
+  <div class="flex flex-wrap gap-x-5 gap-y-3 pb-4 text-xs">
+    <a href="/ayuda">Ayuda</a><a href="/pro">Promos Pro</a><a href="/bancos">Bancos y billeteras</a><a href="/ahorro">Mi ahorro</a>
+    <a href="https://instagram.com/promosapp.ar" target="_blank" rel="noopener noreferrer">@promosapp.ar</a>
+    <a href="mailto:promosappcontact@gmail.com">promosappcontact@gmail.com</a>
   </div>
 </footer>

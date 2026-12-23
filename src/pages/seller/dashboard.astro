@@ -15,6 +15,7 @@ const onboarding = await getOnboardingStatus(supabase, seller.id);
 ---
 <Layout title="Mis promociones — PromosApp">
   <main class="flex-1">
+    <div class="mx-auto flex max-w-6xl flex-wrap gap-2 px-4 pt-5"><a class="btn-primary" href="/caja">Escanear o validar código</a><a class="btn-secondary" href="/metricas">Rendimiento y sucursales</a></div>
     <SellerDashboard
       client:load
       isPro={seller.is_pro}

@@ -1,0 +1,23 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Icon from '../components/Icon';
+if(Astro.locals.user)return Astro.redirect('/cuenta/perfil');
+Astro.response.headers.set('Cache-Control','private, no-store');
+const sections=[['Alertas','bell','/alertas'],['Favoritos','heart','/favoritos'],['Mis cupones','ticket','/cupones'],['Mi ahorro','chart','/ahorro'],['Promos Pro','spark','/pro'],['Ayuda','user','/ayuda'],['Panel de comercios','store','/seller/dashboard']];
+---
+<Layout title="Mi perfil — Promos">
+  <main class="page-shell max-w-3xl space-y-5">
+    <h1 class="page-title">Mi perfil</h1>
+    <section class="relative isolate min-h-44 overflow-hidden rounded-3xl bg-blush p-5 sm:p-7">
+      <img src="/promos/mascot.webp" alt="" class="absolute bottom-0 right-4 -z-10 h-[92%] w-[36%] object-contain"/>
+      <div class="max-w-[60%]">
+        <div class="mb-2 grid size-11 place-items-center rounded-full bg-white text-action"><Icon name="user"/></div>
+        <h2 class="text-[22px] font-extrabold">¡Hola, visitante!</h2>
+        {import.meta.env.PUBLIC_PROMOS_DEMO==='1'?<p class="text-muted">Estás en una sesión de demostración.</p>:<a href="/login?redirect=/perfil" class="btn-primary mt-3">Ingresar</a>}
+      </div>
+    </section>
+    <div class="card p-5">
+      {sections.map(([title,icon,href])=><a href={href} class="flex min-h-12 items-center gap-3 rounded-xl px-2 font-bold hover:bg-cloud"><span class="text-action"><Icon name={icon} size={19}/></span>{title}<span class="ml-auto"><Icon name="arrow" size={16}/></span></a>)}
+    </div>
+  </main>
+</Layout>

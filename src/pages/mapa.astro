@@ -1,6 +1,8 @@
 ---
 import Layout from '../layouts/Layout.astro';
-import MapView from '../components/MapView.tsx';
+import SearchResults from '../components/SearchResults';
+import FilterBar from '../components/FilterBar.astro';
+import CategoryPills from '../components/CategoryPills.astro';
 import { getCategories } from '../lib/promos';
 import { publicCacheHeaders } from '../lib/cache';
 
@@ -10,10 +12,10 @@ const focusSellerId = Astro.url.searchParams.get('seller') ?? undefined;
 const categories = await getCategories(Astro.locals.supabase);
 Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control']);
 ---
-<Layout title="Mapa de promociones — PromosApp" showSearch hideFooter>
-  <main class="relative flex-1">
-    <div class="absolute inset-0 isolate">
-      <MapView client:only="react" focusSellerId={focusSellerId} categories={categories} />
-    </div>
+<Layout title="Mapa de promociones — Promos" hideFooter>
+  <main class="page-shell flex flex-col gap-5">
+    <FilterBar categories={categories} title="Promos cerca de vos"/>
+    <CategoryPills categories={categories}/>
+    <SearchResults client:load mapCategories={categories} focusSellerId={focusSellerId}/>
   </main>
 </Layout>

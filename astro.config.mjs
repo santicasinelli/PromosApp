@@ -4,6 +4,7 @@ import vercel from '@astrojs/vercel';
 
 export default defineConfig({
   output: 'server',
+  devToolbar: { enabled: process.env.PUBLIC_PROMOS_DEMO !== '1' },
   adapter: vercel({
     webAnalytics: { enabled: true },
   }),

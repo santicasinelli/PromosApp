@@ -6,6 +6,7 @@ import {
 import { priceCart, activePromosLimitMessage, maxActivePromos, type CartItemInput } from '../../../lib/pricing';
 import { getSupabaseServiceClient } from '../../../lib/supabaseServer';
 import { loadPriceCatalog } from '../../../lib/priceCatalog';
+import {validarCarrito,limiteComercial,calendarioValido} from '../../../lib/controlVenta'
 import { findCupoConflict, cupoLimitMessage, findComercioConflict, comercioConflictMessage } from '../../../lib/cupos';
 import { ventanaPublicacion } from '../../../lib/promos';
 
@@ -22,7 +23,7 @@ export const POST = async ({ request, locals }: any) => {
   }
 
   const items: CartItemInput[] = (await request.json())?.items ?? [];
-  if (items.length === 0) return json({ error: 'El carrito está vacío' }, 400);
+  if (!calendarioValido(items))return json({error:'Revisá las fechas y la duración del carrito'},400)
 
   for (const item of items) {
     const allDates = item.blocks.flatMap((b) => b.dates);
@@ -45,9 +46,11 @@ export const POST = async ({ request, locals }: any) => {
   // (map_promos hace INNER JOIN con categoria). Se valida acá, antes de publicar.
   const { data: cartPromos } = await locals.supabase
     .from('promo')
-    .select('id, id_categoria, id_comercio, promo_imagen ( path )')
+    .select('id, campania,aprobada,bloqueada,precio,precio_anterior,id_categoria, id_comercio, promo_imagen ( path )')
     .in('id_comercio', comercioIds)
     .in('id', items.map((i) => i.promo_id));
+    const fallo=validarCarrito(cartPromos,items)
+    if(fallo)return json({error:fallo},400)
   if ((cartPromos ?? []).some((p: any) => !p.id_categoria)) {
     return json({ error: 'Elegí una categoría antes de publicar la promo.' }, 400);
   }
@@ -56,9 +59,9 @@ export const POST = async ({ request, locals }: any) => {
   if ((cartPromos ?? []).some((p: any) => !(p.promo_imagen ?? []).length)) {
     return json({ error: 'Subí una imagen antes de publicar la promo.' }, 400);
   }
-  const comercioDePromo = new Map((cartPromos ?? []).map((p: any) => [p.id, p.id_comercio]));
+  const comercioDePromo = new Map<string,string>((cartPromos ?? []).map((p: any) => [p.id, p.id_comercio]));
 
-  const limit = maxActivePromos(true);
+  const limit = await limiteComercial(seller.is_pro);
   const activeCount = await countActivePromos(locals.supabase, comercioIds);
   if (activeCount + items.length > limit) {
     return json(

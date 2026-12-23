@@ -71,7 +71,7 @@ export default function CityGate({ initialCity }: Props) {
     document.cookie = `promosapp_city=${encodeURIComponent(city)}; path=/; max-age=${60 * 60 * 24 * 180}`;
     if (coords) {
       localStorage.setItem('promosapp_coords', JSON.stringify(coords));
-    }
+    } else localStorage.removeItem('promosapp_coords');
     window.dispatchEvent(new CustomEvent('promosapp:city-changed', { detail: { city } }));
     setOpen(false);
     setStatus('idle');
@@ -93,9 +93,7 @@ export default function CityGate({ initialCity }: Props) {
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         try {
-          const res = await fetch(
-            `/api/geocode?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`,
-          );
+          const res = await fetch(`/api/geocode?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}`);
           const data = await res.json();
           if (data.city) {
             persistCity(data.city, { lat: pos.coords.latitude, lon: pos.coords.longitude });
@@ -130,25 +128,34 @@ export default function CityGate({ initialCity }: Props) {
       aria-modal="true"
       aria-labelledby="city-gate-title"
     >
-      <div className="card w-full max-w-sm p-6">
-        <h2 id="city-gate-title" className="text-xl font-semibold">
-          ¿Dónde estás?
+      <div className="card relative max-h-[92dvh] w-full max-w-md overflow-auto p-6 text-center">
+        <img src="/promos/mascot.webp" className="mx-auto mb-4 h-40 object-contain" alt="" />
+        {localStorage.getItem('promosapp_city') && (
+          <button
+            className="icon-btn absolute right-3 top-3 text-2xl"
+            aria-label="Cerrar"
+            onClick={() => setOpen(false)}
+          >
+            ×
+          </button>
+        )}
+        <h2 id="city-gate-title" className="text-[26px] leading-tight font-extrabold tracking-tight">
+          ¡Bienvenido a Promos!
         </h2>
-        <p className="mt-1 text-sm text-ink-soft">
-          Usamos tu ciudad para mostrarte promociones cerca tuyo.
+        <p className="mt-2 text-sm text-ink-soft">
+          Elegí tu ciudad para encontrar las mejores promos cerca de vos.
         </p>
 
         {status !== 'manual' ? (
           <div className="mt-5 flex flex-col gap-2">
-            <button
-              onClick={detectLocation}
-              disabled={status === 'resolving'}
-              className="btn-primary w-full"
-            >
+            <button onClick={detectLocation} disabled={status === 'resolving'} className="btn-primary w-full">
               {status === 'resolving' ? 'Buscando tu ubicación…' : 'Usar mi ubicación actual'}
             </button>
+            <button onClick={() => persistCity('Tandil')} className="btn-secondary w-full">
+              Explorar Tandil sin GPS
+            </button>
             <button onClick={() => setStatus('manual')} className="btn-secondary w-full">
-              Escribir mi ciudad
+              Elegir otra ciudad
             </button>
           </div>
         ) : (

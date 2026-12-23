@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import CampaniaForm from './Campania'
+import {inicial,validar,type Campania} from '../lib/ahorro'
 import PromoCardReact from './PromoCardReact';
 import ImageCropper from './ImageCropper';
 import { getSupabaseBrowserClient } from '../lib/supabaseBrowser';
@@ -6,8 +8,8 @@ import { CANALES, MEDIOS_PAGO, normalizarCanal, diasValidosDesdeColumnas } from 
 import type { PromoCanal, FiltroManual } from '../lib/promos';
 import DiasValidosPicker, { type DiasModo, type DiasState } from './DiasValidosPicker';
 
-// La portada de la tarjeta y el fondo del drawer son verticales (3:4).
-const PROMO_IMAGE_ASPECT = 3 / 4;
+// Mismo encuadre que la tarjeta de Destacadas.
+const PROMO_IMAGE_ASPECT = 1.62;
 
 const supabase = getSupabaseBrowserClient();
 
@@ -22,6 +24,7 @@ interface Oferta {
 }
 
 interface PromoForm {
+  campania:Campania;
   nombre: string;
   descripcion: string;
   image_url: string;
@@ -42,6 +45,7 @@ interface PromoForm {
 }
 
 const EMPTY_FORM: PromoForm = {
+  campania:inicial,
   nombre: '',
   descripcion: '',
   image_url: '',
@@ -83,6 +87,8 @@ export default function PromoEditor({
   const [published, setPublished] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dirtyRef = useRef(false);
+  const pendientes=useRef(Promise.resolve())
+  const version=useRef(0)
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const fieldRefs = useRef<(HTMLElement | null)[]>([]);
   const sectionRefs = useRef<(HTMLElement | null)[]>([]);
@@ -175,6 +181,7 @@ export default function PromoEditor({
             data.promo.dias_fechas,
           );
           setForm({
+            campania:data.promo.campania??inicial,
             nombre: data.promo.nombre ?? '',
             descripcion: data.promo.descripcion ?? '',
             image_url: data.promo.image_url ?? '',
@@ -218,17 +225,21 @@ export default function PromoEditor({
   // Autoguardado con debounce cada vez que cambia el form.
   useEffect(() => {
     if (!ready || !promoId) return;
+    const actual=++version.current
     dirtyRef.current = true;
     setSaveState('idle');
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(async () => {
+    debounceRef.current = setTimeout(() => {
+      pendientes.current=pendientes.current.then(async()=>{
+      if(actual!==version.current)return
       setSaveState('saving');
       try {
         const res = await fetch(`/api/seller/promos/${promoId}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            campania:form.campania,
             nombre: form.nombre,
             descripcion: form.descripcion,
             image_url: form.image_url || null,
@@ -253,12 +264,14 @@ export default function PromoEditor({
           }),
         });
         if (!res.ok) throw new Error();
+        if(actual!==version.current)return
         dirtyRef.current = false;
         setSaveState('saved');
       } catch {
-        setSaveState('error');
+        if(actual===version.current)setSaveState('error');
       }
-    }, 900);
+      })
+    }, 650);
 
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -294,7 +307,7 @@ export default function PromoEditor({
   const [cropFile, setCropFile] = useState<File | null>(null);
 
   // El archivo elegido no se sube directo: primero pasa por la vista de
-  // recorte, para que la foto entre en la portada (3:4) sin deformarse.
+  // recorte, para que la foto entre en la portada sin deformarse.
   function handleImageSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -360,11 +373,11 @@ export default function PromoEditor({
     description: form.descripcion.trim() || null,
     // Se recalcula en vivo mientras el vendedor elige los días en el paso 4.
     dias_validos: diasValidosDesdeColumnas(form.dias_modo, form.dias_semana, form.dias_fechas),
-    seller: { id: 'preview', business_name: businessName, city: '', logo_url: logoUrl ?? null },
+    seller: { campania:form.campania,id: 'preview', business_name: businessName, city: '', logo_url: logoUrl ?? null },
   };
 
   return (
-    <div className="relative mx-auto grid max-w-6xl gap-6 px-4 py-8 lg:grid-cols-2">
+    <div className="relative mx-auto grid max-w-6xl gap-6 pt-1 xl:grid-cols-2">
       {/* Izquierda: formulario de carga */}
       <div>
         <div className="relative mb-4 flex items-center justify-center">
@@ -374,10 +387,16 @@ export default function PromoEditor({
             </svg>
             volver
           </a>
-          <h1 className="font-display text-xl font-bold">Crear publicación</h1>
+          <h1 className="page-title">{initialId?'Editar promoción':'Crear promoción'}</h1>
         </div>
 
-        <div className="flex flex-col rounded-card border border-sand-300 bg-white p-5 shadow-card">
+        {ready&&<CampaniaForm r={form.campania} cambiar={campania=>setForm(f=>{
+ const p=campania.productos[0]
+ return {...f,campania,...(p?{precio:String(p.precio),precio_anterior:String(p.antes),image_url:p.foto||f.image_url}:{}),exclusiva:campania.pro}
+ })}/>}
+ <p aria-live="polite" className="mb-2 text-sm">{saveState==='saved'?'Cambios guardados':saveState==='error'?'No pudimos guardar. Revisá los valores y volvé a intentar.':'Guardando…'}</p>
+ <div className="card flex flex-col p-5">
+          <p className="mb-4 font-bold text-action">Paso {step+1} de {STEP_COUNT}</p>
           <div
             style={stepsHeight ? { height: `${stepsHeight}px` } : undefined}
             className="relative min-h-[290px] transition-[height] duration-200 ease-out"
@@ -533,7 +552,7 @@ export default function PromoEditor({
                 Precio
               </label>
               <input
-                id="precio"
+                id="precio" disabled={!!form.campania.productos.length}
                 ref={setFieldRef(5)}
                 type="number"
                 min={0}
@@ -542,13 +561,13 @@ export default function PromoEditor({
                 className="input-field"
                 placeholder="Ej: 14900"
               />
-              <p className="text-xs text-ink-soft">Si no lo cargás, la promo se muestra sin precio.</p>
+              <p className="text-xs text-ink-soft">{form.campania.productos.length?'El primer producto define los precios de portada.':'Si no lo cargás, la promo se muestra sin precio.'}</p>
 
               <label htmlFor="precio_anterior" className="mb-1 mt-4 block text-center text-sm font-semibold text-ink-soft">
                 Precio anterior <span className="font-normal">(opcional)</span>
               </label>
               <input
-                id="precio_anterior"
+                id="precio_anterior" disabled={!!form.campania.productos.length}
                 type="number"
                 min={0}
                 value={form.precio_anterior}
@@ -600,14 +619,14 @@ export default function PromoEditor({
               <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-card border border-sand-300 bg-sand-100 p-3">
                 <input
                   type="checkbox"
-                  checked={form.exclusiva}
+                  disabled={form.campania.pro} checked={form.exclusiva}
                   onChange={(e) => update('exclusiva', e.target.checked)}
                   className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
                 />
                 <span>
-                  <span className="block text-sm font-semibold text-ink">Es exclusiva</span>
+                  <span className="block text-sm font-semibold text-ink">{form.campania.pro?'Exclusiva Promos Pro':'Solo publicada en Promos'}</span>
                   <span className="block text-xs text-ink-soft">
-                    Solo se muestra en PromosApp, no la encuentra en otro lado.
+                    {form.campania.pro?'Canje con código o QR.':'Distintivo de la plataforma. La promo sigue siendo pública.'}
                   </span>
                 </span>
               </label>
@@ -712,7 +731,7 @@ export default function PromoEditor({
               </button>
             ) : promoId ? (
               form.id_categoria && form.image_url ? (
-                <a href={`/checkout?promo=${promoId}`} className="btn-primary shrink-0">
+                saveState!=='saved'||validar(form.campania)?<button disabled className="btn-secondary">Revisá el guardado</button>:<a href={`/checkout?promo=${promoId}`} className="btn-primary shrink-0">
                   {published ? 'Aplicar cambios' : 'Continuar a publicar →'}
                 </a>
               ) : (
@@ -744,14 +763,14 @@ export default function PromoEditor({
           <h2 className="font-display text-xl font-bold">Vista previa</h2>
         </div>
         <div className="sticky top-24 flex flex-1 flex-col items-center justify-center rounded-card border border-sand-300 bg-white p-5 shadow-card">
-          <div className="w-64">
+          <div className="w-full max-w-xs">
             <PromoCardReact promo={previewPromo as any} />
           </div>
         </div>
       </div>
 
       {/* Divisor vertical: gris suave transparente, del header al footer */}
-      <div className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-px -translate-x-1/2 bg-ink-soft/20 lg:block" />
+      <div className="pointer-events-none absolute inset-y-0 left-1/2 hidden w-px -translate-x-1/2 bg-ink-soft/20 xl:block" />
 
       {cropFile && (
         <ImageCropper

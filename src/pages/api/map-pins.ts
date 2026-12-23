@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import {getSupabaseServiceClient} from '../../lib/supabaseServer'
 import { publicCacheHeaders } from '../../lib/cache';
 import { logoUrl, type PromoCardData } from '../../lib/promos';
 
@@ -37,6 +38,15 @@ export const GET: APIRoute = async ({ url, locals }) => {
     promo: cardById.get(pin.id) ?? null,
   }));
 
+  if(import.meta.env.SUPABASE_SERVICE_ROLE_KEY){
+    const {data:branches}=await getSupabaseServiceClient().from('ah_sucursal').select('id,lat,lon,comercio,direccion,ciudad!inner(nombre)').eq('activa',true).eq('ciudad.nombre',city)
+    const result=enriched.flatMap((pin:any)=>{
+      const ids=pin.promo?.seller?.campania?.sucursales
+      if(!ids?.length)return [pin]
+      return (branches??[]).filter(s=>s.comercio===pin.seller_id&&ids.includes(s.id)).map(s=>({...pin,lat:s.lat,lon:s.lon,business_name:pin.business_name+' · '+s.direccion}))
+    })
+    enriched.splice(0,enriched.length,...result)
+  }
   return new Response(JSON.stringify(enriched), {
     status: 200,
     headers: { 'Content-Type': 'application/json', ...publicCacheHeaders() },

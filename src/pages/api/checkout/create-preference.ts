@@ -8,11 +8,12 @@ import {
   priceCart,
   activePromosLimitMessage,
   maxActivePromos,
-  PRO_PLAN_PRICE,
   type CartItemInput,
 } from '../../../lib/pricing';
+import {getSupabaseServiceClient} from '../../../lib/supabaseServer'
 import { getPreferenceClient, isTestMode } from '../../../lib/mercadopago';
 import { loadAdditionalIds, loadPriceCatalog } from '../../../lib/priceCatalog';
+import {validarCarrito,limiteComercial,calendarioValido} from '../../../lib/controlVenta'
 import { findCupoConflict, cupoLimitMessage, findComercioConflict, comercioConflictMessage } from '../../../lib/cupos';
 
 function json(body: unknown, status = 200) {
@@ -29,7 +30,8 @@ function json(body: unknown, status = 200) {
  */
 function getCheckoutUrl(preference: { init_point?: string; sandbox_init_point?: string }) {
   if (!isTestMode()) return preference.init_point;
-  return preference.sandbox_init_point ?? preference.init_point;
+  if(!preference.sandbox_init_point)throw Error('Sandbox no disponible')
+  return preference.sandbox_init_point;
 }
 
 interface OrderItemPayload {
@@ -114,6 +116,11 @@ export const POST = async ({ request, locals }: any) => {
   const seller = await getOwnSeller(locals.supabase, locals.user.id);
   if (!seller) return json({ error: 'No tenés un comercio registrado' }, 404);
 
+  if(!isTestMode()&&import.meta.env.PROMOS_HABILITAR_COBROS!=='si')return json({error:'Cobros deshabilitados'},503)
+  const siteUrl=import.meta.env.PUBLIC_SITE_URL?.replace(/\/$/,'')
+  if(!siteUrl||!siteUrl.startsWith('https://')||(isTestMode()&&['promosapp.ar','www.promosapp.ar'].includes(new URL(siteUrl).hostname)))return json({error:'Configurá una URL HTTPS del entorno de pago'},503)
+  const service=getSupabaseServiceClient()
+  let diasPlan:number|null=null
   const body = await request.json();
   const type: 'promos' | 'subscription' = body.type;
 
@@ -135,7 +142,10 @@ export const POST = async ({ request, locals }: any) => {
       .single();
     if (!proPlan) return json({ error: 'Plan Pro no disponible' }, 500);
 
-    total = PRO_PLAN_PRICE;
+    const {data:config}=await service.from('ah_config').select('*').single()
+    if(!config||Number(config.precio_comercial)!==body.precio||config.dias_comerciales!==body.dias)return json({error:'Actualizamos el plan. Recargá antes de pagar.'},409)
+    total = Number(config.precio_comercial);
+    diasPlan=config.dias_comerciales
     subtotal = total;
     orderItemsPayload = [
       {
@@ -153,7 +163,7 @@ export const POST = async ({ request, locals }: any) => {
     mpTitle = 'PromosApp — Plan Pro (mensual)';
   } else {
     const items: CartItemInput[] = body.items ?? [];
-    if (items.length === 0) return json({ error: 'El carrito está vacío' }, 400);
+    if (!calendarioValido(items))return json({error:'Revisá las fechas y la duración del carrito'},400)
 
     for (const item of items) {
       const allDates = item.blocks.flatMap((b) => b.dates);
@@ -166,11 +176,13 @@ export const POST = async ({ request, locals }: any) => {
 
     const { data: ownPromos } = await locals.supabase
       .from('promo')
-      .select('id, estado, id_categoria, id_comercio, promo_imagen ( path )')
+      .select('id, estado, campania,aprobada,bloqueada,precio,precio_anterior,id_categoria, id_comercio, promo_imagen ( path )')
       .in('id_comercio', comercioIds)
       .in('id', items.map((i) => i.promo_id));
+    const fallo=validarCarrito(ownPromos,items)
+    if(fallo)return json({error:fallo},400)
 
-    const comercioDePromo = new Map((ownPromos ?? []).map((p: any) => [p.id, p.id_comercio]));
+    const comercioDePromo = new Map<string,string>((ownPromos ?? []).map((p: any) => [p.id, p.id_comercio]));
 
     const ownIds = new Set((ownPromos ?? []).map((p: any) => p.id));
     if (items.some((i) => !ownIds.has(i.promo_id))) {
@@ -193,7 +205,7 @@ export const POST = async ({ request, locals }: any) => {
     // vendedor ya avisado puede finalizar o borrar una promo y reintentar.
     // Re-publicar una promo que ya está activa no consume cupo nuevo, así que
     // solo cuentan las del carrito que hoy no están activas.
-    const limit = maxActivePromos(seller.is_pro);
+    const limit = await limiteComercial(seller.is_pro);
     const activeCount = await countActivePromos(locals.supabase, comercioIds);
     const aPublicar = (ownPromos ?? []).filter(
       (p: any) => !ESTADOS_PROMO_ACTIVA.includes(p.estado),
@@ -256,11 +268,11 @@ export const POST = async ({ request, locals }: any) => {
     );
   }
 
-  const { data: order, error: orderError } = await locals.supabase
+  const { data: order, error: orderError } = await service
     .from('orden')
     .insert({
       id_vendedor: seller.owner_id,
-      estado: 'PENDING',
+      estado: 'PENDING', dias_plan_comercial:diasPlan,
       subtotal,
       descuento,
       total,
@@ -269,7 +281,7 @@ export const POST = async ({ request, locals }: any) => {
     .single();
   if (orderError) return json({ error: orderError.message }, 500);
 
-  const { error: itemsError } = await locals.supabase.from('orden_item').insert(
+  const { error: itemsError } = await service.from('orden_item').insert(
     orderItemsPayload.map((it) => ({
       id_orden: order.id,
       cantidad: it.cantidad,
@@ -285,11 +297,11 @@ export const POST = async ({ request, locals }: any) => {
   );
   if (itemsError) {
     // La orden sin sus ítems no es pagable: se da de baja para no dejar basura.
-    await locals.supabase.from('orden').delete().eq('id', order.id);
+    await service.from('orden').delete().eq('id', order.id);
     return json({ error: itemsError.message }, 500);
   }
 
-  const siteUrl = 'https://promosapp.ar';
+
   const isProduction = import.meta.env.PROD;
 
   const back_urls = {

@@ -1,44 +1,21 @@
 ---
-import type { CategoryData } from '../lib/promos';
-
-interface Props {
-  categories: CategoryData[];
+import Icon from './Icon';
+import type {CategoryData} from '../lib/promos';
+interface Props {categories:CategoryData[]}
+const {categories}=Astro.props;
+const params = new URLSearchParams(Astro.url.pathname==='/'?'':Astro.url.search);
+const icons: [RegExp,string][] = [[/moda|indument|ropa|calzado/i,'shirt'],[/s[uú]per|almac/i,'cart'],[/rest|comida|gastr|caf/i,'food'],[/tecn|elect/i,'tech'],[/belle|perf/i,'beauty'],[/hogar/i,'home']];
+function link(id:string){
+  const next=new URLSearchParams(params);
+  if(id)next.set('categoria',id);else next.delete('categoria');
+  return (Astro.url.pathname==='/mapa'?'/mapa':'/buscar')+(next.size?'?'+next:'');
 }
-const { categories } = Astro.props;
 ---
-<section aria-label="Categorías" class="bg-white rounded-t-[2rem] pb-0">
-  {/* Div aparte para bajar las tarjetas de categorías sin mover los bordes
-      redondeados: la curva vive en el borde superior de esta hoja, así que
-      el aire de arriba va en un div propio (y no en un padding de la
-      sección) y se puede ajustar sin tocar el redondeo. */}
-  <div class="h-12" aria-hidden="true"></div>
-  <div class="overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-  <div class="mx-auto flex w-max items-center gap-3 px-4 pb-2">
-    {categories.map((c) => (
-      <a
-        href={`/buscar?categoria=${c.id}`}
-        title={c.nombre}
-        class="group flex h-36 w-24 shrink-0 flex-col overflow-hidden rounded-card bg-white text-center transition-colors"
-      >
-        {c.image_url ? (
-          <img
-            src={c.image_url}
-            alt={c.nombre}
-            width={96}
-            height={96}
-            loading="lazy"
-            class="h-24 w-full shrink-0 object-cover"
-          />
-        ) : (
-          <div class="flex h-24 w-full shrink-0 items-center justify-center bg-sand-200 text-2xl font-medium text-ink-soft">
-            {c.nombre.charAt(0)}
-          </div>
-        )}
-        <span class="flex flex-1 items-center justify-center px-1 text-xs font-medium leading-snug text-ink transition-colors line-clamp-2 group-hover:text-brand">
-          {c.nombre}
-        </span>
-      </a>
-    ))}
-  </div>
-  </div>
-</section>
+<nav class:list={["gap-2 sm:flex sm:flex-wrap lg:gap-3",categories.length===5?"grid grid-cols-3 min-[375px]:grid-cols-[1fr_1fr_1fr_1.2fr_1.5fr_1.1fr]":"flex overflow-x-auto"]} aria-label="Categorías">
+  {[{id:'',nombre:'Todos'},...categories].map(({id,nombre})=>{
+    const active=(params.get('categoria')||'')===id;
+    return <a href={link(id)} aria-current={active?'true':undefined} class:list={['flex min-h-11 min-w-0 shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border px-1 py-2 text-[11px] font-bold sm:flex-row sm:gap-2 sm:rounded-full sm:px-2 lg:px-4 sm:py-2.5 sm:text-sm',active?'border-action bg-action text-white':'border-[#ece9ee] bg-white text-ink hover:bg-blush']}>
+      <Icon name={icons.find(([pattern])=>pattern.test(nombre))?.[1]||'tag'} size={19}/>{nombre}
+    </a>
+  })}
+</nav>

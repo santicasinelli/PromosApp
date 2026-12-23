@@ -19,13 +19,13 @@ export function getSupabaseServerClient(cookies: AstroCookies) {
     import.meta.env.PUBLIC_SUPABASE_ANON_KEY,
     {
       cookies: {
-        get(key) {
+        get(key:string) {
           return cookies.get(key)?.value;
         },
-        set(key, value, options) {
+        set(key:string, value:string, options:CookieOptionsWithName) {
           cookies.set(key, value, { ...COOKIE_OPTIONS, ...options });
         },
-        remove(key, options) {
+        remove(key:string, options:CookieOptionsWithName) {
           cookies.delete(key, { ...COOKIE_OPTIONS, ...options });
         },
       },

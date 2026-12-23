@@ -72,7 +72,11 @@ export const GET: APIRoute = async ({ url, locals }) => {
   // El RPC `buscar_promos` solo devuelve `seller.logo_path`; la URL pública la
   // resuelve el front con la key del proyecto (ver withSellerLogo). Sin esto la
   // card de búsqueda/categoría no puede mostrar el logo del comercio.
-  const rows = withSellerLogo(locals.supabase, (data ?? []) as PromoCardData[]);
+  const normalize=(s:string)=>s.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'')
+  const rows = withSellerLogo(locals.supabase, (data ?? []) as PromoCardData[]).map(card=>{
+    const producto=q&&card.seller.campania?.productos.find(p=>p.disponible&&normalize(p.nombre).includes(normalize(q)))
+    return producto?{...card,title:producto.nombre,image_url:producto.foto,original_price:producto.antes,promo_price:producto.precio,offer_label:Math.round(100*(producto.antes-producto.precio)/producto.antes)+'% OFF'}:card
+  });
 
   // Con coordenadas la respuesta deja de ser contenido público: depende de
   // dónde está el usuario. Cachearla en el CDN compartido dejaría la lat/lon

@@ -1,0 +1,23 @@
+---
+import {MapPinned, WalletCards, ArrowUpRight, Sparkles, ChartNoAxesCombined} from 'lucide-react';
+---
+<section class="sierras">
+  <svg viewBox="0 0 540 205" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+    <defs><pattern id="surcos" width="11" height="11" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M1 0V11" stroke="#fff" opacity=".23"/></pattern></defs>
+    <circle cx="393" cy="112" r="88" fill="#fe3d48"/>
+    <path d="M0 198Q105 110 162 143T300 111Q360 82 440 131L540 93V205H0" fill="#572234"/>
+    <path d="M35 205L226 148L310 167L540 108V205" fill="url(#surcos)"/>
+    <path d="M125 205L256 174L305 153L351 148L403 119L420 125L455 112L495 129L540 121V205" fill="#140f19"/>
+    <path d="M347 70Q336 63 349 58L408 42Q423 39 430 52L447 85Q451 94 440 99L405 119Z" fill="#140f19"/>
+    <path d="M351 65L404 113L409 82L430 53L413 44Z" fill="#762138"/>
+    <path d="M351 65L414 44L400 61L409 82Z" fill="#ff9b91"/>
+    <g stroke="#ef5362" fill="none" opacity=".75">{Array.from({length:9},(_,i)=><path transform={`translate(0 ${i*6})`} d="M220 204Q360 175 401 152T553 138"/>)}</g>
+  </svg>
+  <h1>Todas las ofertas cerca tuyo,<br/> en un solo lugar.</h1>
+  <a href="/mapa"><MapPinned size={18}/>Explorar mapa <ArrowUpRight size={16}/></a>
+</section>
+<nav class="atajos" aria-label="Ahorro">
+  <a href="/bancos"><WalletCards/>Bancos y billeteras</a>
+  <a href="/pro"><Sparkles/>Promos Pro</a>
+  <a href="/ahorro"><ChartNoAxesCombined/>Mi ahorro</a>
+</nav>

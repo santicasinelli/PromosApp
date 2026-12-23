@@ -2,60 +2,16 @@
 import Layout from '../layouts/Layout.astro';
 import FilterBar from '../components/FilterBar.astro';
 import CategoryPills from '../components/CategoryPills.astro';
-import BannerSlider from '../components/BannerSlider.astro';
-import HomeSections from '../components/HomeSections.tsx';
-import FavoritesSection from '../components/FavoritesSection.tsx';
-import { getCategories } from '../lib/promos';
-import { publicCacheHeaders } from '../lib/cache';
-
-// Esta página NO lee cookies de usuario ni de ciudad: es un shell público
-// (categorías + layout), 100% seguro de cachear igual para cualquier
-// visitante. Los datos que sí varían por ciudad (HomeSections) o por sesión
-// (FavoritesSection) se piden desde el cliente a sus propios endpoints,
-// cada uno con su propia política de caché (ver src/pages/api/*.ts).
+import HomeSections from '../components/HomeSections';
+import {getCategories} from '../lib/promos';
+import {publicCacheHeaders} from '../lib/cache';
 const categories = await getCategories(Astro.locals.supabase);
-Astro.response.headers.set('Cache-Control', publicCacheHeaders(3600, 86400)['Cache-Control']);
-
-// Solo para mostrar un valor inicial sin parpadeo en el botón de ciudad; el
-// dato real y actualizado siempre lo maneja el cliente (localStorage/cookie).
-const cityHint = Astro.cookies.get('promosapp_city')?.value ?? null;
+Astro.response.headers.set('Cache-Control', publicCacheHeaders(3600,86400)['Cache-Control']);
 ---
-<Layout title="PromosApp — Promociones cerca tuyo" showSearch>
-  <FilterBar />
-
-  {/* El `bg-white` es lo que hace que el contenido tape la banda de filtros
-      al scrollear: la banda va con `z-[-1]` y queda por debajo de todo lo
-      que está en este `main`. Sin fondo opaco se transparentaría y los
-      filtros se verían a través de los huecos. */}
-  <main class="flex-1 bg-white">
-    {/* Bloque rojo que da paso a la tira de categorías: la hoja blanca de
-        categorías entra con las esquinas superiores redondeadas, apenas
-        debajo de la banda de filtros, y por esas curvas se ve el rojo de
-        este bloque (el fondo del padre, que queda por detrás de la hoja).
-        Sin padding arriba: la franja roja entre los filtros y las categorías
-        sobraba y quedaba como un margen raro. */}
-    <div class="bg-brand">
-      <CategoryPills categories={categories} />
-    </div>
-    <div class="pt-2">
-      <BannerSlider />
-    </div>
-    <FavoritesSection client:load />
-    <HomeSections client:load />
+<Layout title="Promos — Promociones cerca tuyo">
+  <main class="page-shell flex flex-col gap-6 sm:gap-7">
+    <FilterBar categories={categories} title="¡Hola!" subtitle="Encontrá las mejores promos de hoy."/>
+    <CategoryPills categories={categories}/>
+    <HomeSections client:load/>
   </main>
-
-  <!-- Botón flotante de mapa: abre el mapa con todos los pines de las promos
-       activas en sus direcciones (flujo 5 del brief). Sin borde ni fondo: el
-       ícono 3D flota solo sobre el contenido (y también se le quita la
-       sombra, que con el fondo transparente se vería como un disco gris
-       detrás del ícono). La caja sigue siendo del tamaño del ícono para no
-       achicar el área clickeable. -->
-  <a
-    href="/mapa"
-    aria-label="Ver mapa de promociones"
-    title="Ver mapa de promociones"
-    class="fixed bottom-6 right-6 z-30 grid h-16 w-16 place-items-center rounded-full bg-transparent transition-transform duration-200 hover:scale-105 active:scale-95 md:h-20 md:w-20"
-  >
-    <img src="/map.webp" alt="Ver mapa de promociones" class="h-11 w-11 object-contain md:h-14 md:w-14" />
-  </a>
 </Layout>

@@ -3,31 +3,54 @@
   "type": "module",
   "version": "0.1.0",
   "private": true,
+  "overrides": {
+    "@vercel/routing-utils": {
+      "path-to-regexp": "6.3.0"
+    },
+    "tar": "8.1.10"
+  },
   "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test tests/ahorro.test.mjs && node tests/postgres.mjs",
+    "test:diseno": "node tests/diseno.mjs",
+    "test:web": "node tests/web.mjs",
+    "revision": "node --env-file=.env scripts/revision.mjs",
     "dev": "astro dev",
+    "demo": "node scripts/demo.cjs",
     "start": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro"
   },
   "dependencies": {
-    "@astrojs/react": "^4.0.0",
-    "@astrojs/vercel": "^8.0.0",
+    "@astrojs/react": "7.1.10",
+    "@astrojs/vercel": "12.0.2",
+    "@fontsource-variable/manrope": "5.3.2",
+    "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@supabase/ssr": "^0.5.1",
     "@supabase/supabase-js": "^2.45.4",
-    "astro": "^5.0.0",
+    "astro": "7.5.2",
+    "jsqr": "1.4.0",
     "leaflet": "^1.9.4",
+    "lucide-react": "1.94.0",
     "mercadopago": "^2.0.15",
+    "qrcode.react": "4.2.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@tailwindcss/forms": "^0.5.9",
     "@types/leaflet": "^1.9.12",
+    "@types/node": "22.20.8",
     "@types/react": "^18.3.11",
     "@types/react-dom": "^18.3.1",
     "autoprefixer": "^10.4.20",
+    "embedded-postgres": "18.3.0-beta.16",
+    "pg": "8.23.1",
     "postcss": "^8.4.47",
+    "prettier": "3.10.3",
     "tailwindcss": "^3.4.13",
     "typescript": "^5.6.3"
   }

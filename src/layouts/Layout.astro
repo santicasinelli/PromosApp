@@ -1,19 +1,18 @@
 ---
-import { ViewTransitions } from 'astro:transitions';
+import { ClientRouter } from 'astro:transitions';
 import '../styles/global.css';
+import SellerNav from '../components/SellerNav.astro';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import CityGate from '../components/CityGate.tsx';
 import PromoDrawer from '../components/PromoDrawer.tsx';
 import Preloader from '../components/Preloader.tsx';
-import { ViewTransitions } from 'astro:transitions';
 
 interface Props {
   title?: string;
   description?: string;
   hideFooter?: boolean;
   showHeader?: boolean;
-  showSearch?: boolean;
   /** Evita que buscadores indexen la página (ej. el panel /admin). */
   noindex?: boolean;
   /** Desactiva el modal obligatorio de ciudad (ej. en /admin, que no depende de ubicación). */
@@ -25,12 +24,12 @@ const {
   description = 'Encontrá las mejores promociones de comercios en tu ciudad, cerca tuyo.',
   hideFooter = false,
   showHeader = true,
-  showSearch = false,
   noindex = false,
   showCityGate = true,
 } = Astro.props;
 
-const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
+const initialCity = null;
+const shop=Astro.url.pathname.startsWith('/seller/')||['/metricas','/caja'].includes(Astro.url.pathname);
 ---
 <!doctype html>
 <html lang="es">
@@ -40,24 +39,20 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     <title>{title}</title>
-    <ViewTransitions />
-    <link rel="icon" href="/iconoweb.webp" type="image/webp" />
-    <link rel="shortcut icon" href="/iconoweb.webp" type="image/webp" />
-    <link rel="apple-touch-icon" href="/iconoweb.webp" />
+    <ClientRouter />
+    <link rel="icon" href="/promos/favicon.png" type="image/png" />
+    <link rel="shortcut icon" href="/promos/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/promos/favicon.png" />
   </head>
-  <body class="min-h-dvh flex flex-col">
-    {showHeader && <Header showSearch={showSearch} />}
-    {/* `isolate` cierra el stacking context de la página: la barra de filtros
-        va con `z-[-1]` para que el contenido de abajo (categorías, promos)
-        pase por encima de ella. Sin aislar, ese `z-[-1]` escaparía al
-        contexto raíz y la banda quedaría tapada por el fondo blanco de este
-        mismo contenedor. */}
-    <div class="relative isolate flex flex-1 flex-col bg-white">
+  <body class:list={['min-h-dvh flex flex-col',showHeader && !shop && 'max-md:pb-[calc(65px+env(safe-area-inset-bottom))]']}>
+    {showHeader && <Header />}
+    <div class:list={["relative isolate flex-1 bg-cloud",shop?"page-shell grid items-start gap-5 lg:grid-cols-[230px_minmax(0,1fr)]":"flex flex-col"]}>
+      {shop && <SellerNav/>}
       <slot />
       <Preloader client:load />
     </div>
     {!hideFooter && <Footer />}
-    {showCityGate && <CityGate client:load initialCity={initialCity} />}
+    {showCityGate && !shop && <CityGate client:load initialCity={initialCity} />}
     <PromoDrawer client:load />
 
     <script>
@@ -73,7 +68,7 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
         const setH = () => root.style.setProperty('--header-h', `${header?.offsetHeight ?? 0}px`);
         setH();
 
-        // Con ViewTransitions el header se reemplaza en cada navegación, así
+        // Con ClientRouter el header se reemplaza en cada navegación, así
         // que el observer anterior queda apuntando a un nodo viejo: se rehace
         // en cada medición.
         headerObserver?.disconnect();

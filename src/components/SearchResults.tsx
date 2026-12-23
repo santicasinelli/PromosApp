@@ -1,15 +1,27 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import PromoCardReact from './PromoCardReact';
-import type { PromoCardData } from '../lib/promos';
+import type { CategoryData, PromoCardData } from '../lib/promos';
 import { FILTROS_GEOLOCALIZADOS, RADIO_CERCA_TUYO_M } from '../lib/promos';
 
+import { discount, expiry } from '../lib/promoDisplay';
+import Icon from './Icon';
 interface SearchParams {
   q: string | null;
   categoria: string | null;
   filtros: string[];
 }
 
-export default function SearchResults() {
+const MapView = lazy(() => import('./MapView'));
+export default function SearchResults({
+  mapCategories,
+  focusSellerId,
+}: {
+  mapCategories?: CategoryData[];
+  focusSellerId?: string;
+}) {
+  const [order, setOrder] = useState('');
+  const [minimo, setMinimo] = useState(0);
+  const [radio, setRadio] = useState(0);
   const [city, setCity] = useState<string | null>(null);
   const [filtrosNombres, setFiltrosNombres] = useState<string[]>([]);
   const [results, setResults] = useState<PromoCardData[]>([]);
@@ -18,6 +30,9 @@ export default function SearchResults() {
 
   useEffect(() => {
     const url = new URL(window.location.href);
+    setMinimo(Number(url.searchParams.get('minimo')) || 0);
+    setRadio(Number(url.searchParams.get('radio')) || 0);
+    setOrder(url.searchParams.get('orden') || '');
     setParams({
       q: url.searchParams.get('q'),
       categoria: url.searchParams.get('categoria'),
@@ -46,8 +61,8 @@ export default function SearchResults() {
   }, []);
 
   const necesitaGeo = useMemo(
-    () => params.filtros.some((f) => FILTROS_GEOLOCALIZADOS.has(f)),
-    [params.filtros]
+    () => order === 'cerca' || !!radio || params.filtros.some((f) => FILTROS_GEOLOCALIZADOS.has(f)),
+    [params.filtros, radio, order],
   );
 
   const [geo, setGeo] = useState<{ lat: number; lon: number } | null>(null);
@@ -69,7 +84,7 @@ export default function SearchResults() {
         setGeoResuelto(true);
       },
       () => setGeoResuelto(true),
-      { timeout: 8000, maximumAge: 300_000 }
+      { timeout: 8000, maximumAge: 300_000 },
     );
   }, [necesitaGeo, geoResuelto]);
 
@@ -83,16 +98,30 @@ export default function SearchResults() {
     if (necesitaGeo && geo) {
       qs.set('lat', String(geo.lat));
       qs.set('lon', String(geo.lon));
-      qs.set('radio', String(RADIO_CERCA_TUYO_M));
+      qs.set('radio', String(radio || RADIO_CERCA_TUYO_M));
     }
 
+    let activo = true;
     setLoading(true);
     fetch(`/api/search?${qs.toString()}`)
       .then((r) => r.json())
-      .then((data) => setResults(Array.isArray(data) ? data : []))
-      .catch(() => setResults([]))
-      .finally(() => setLoading(false));
-  }, [city, params, geo, geoResuelto, necesitaGeo]);
+      .then(
+        (data) =>
+          activo &&
+          setResults(
+            Array.isArray(data)
+              ? data.filter(
+                  (p) => (!radio || (p.distance_m != null && p.distance_m <= radio)) && discount(p) >= minimo,
+                )
+              : [],
+          ),
+      )
+      .catch(() => activo && setResults([]))
+      .finally(() => activo && setLoading(false));
+    return () => {
+      activo = false;
+    };
+  }, [city, params, geo, geoResuelto, necesitaGeo, radio, minimo]);
 
   if (!city) {
     return (
@@ -110,29 +139,71 @@ export default function SearchResults() {
         ? 'Resultados por categoría'
         : 'Todas las promos';
 
+  const items = [...results];
+  if (order === 'descuento') items.sort((a, b) => discount(b) - discount(a));
+  if (order === 'cerca') items.sort((a, b) => (a.distance_m ?? Infinity) - (b.distance_m ?? Infinity));
+  if (order === 'fin') items.sort((a, b) => expiry(a) - expiry(b));
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
-      <h1 className="mb-4 text-lg font-semibold">{titulo}</h1>
-
-      {loading ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-52 animate-pulse rounded-card bg-sand-200" />
-          ))}
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-bold" aria-live="polite">
+          {loading ? 'Buscando…' : items.length + (items.length === 1 ? ' resultado' : ' resultados')} ·{' '}
+          {titulo}
+        </span>
+        <div className="flex flex-wrap gap-2">
+          <select
+            aria-label="Ordenar promociones"
+            className="min-h-11 rounded-xl border-[#dddde4] text-sm"
+            value={order}
+            onChange={(e) => setOrder(e.target.value)}
+          >
+            <option value="">Más recientes</option>
+            <option value="descuento">Mayor descuento</option>
+            <option value="cerca">Más cerca</option>
+            <option value="fin">Termina pronto</option>
+          </select>
+          <a href={(mapCategories ? '/buscar' : '/mapa') + window.location.search} className="btn-secondary">
+            <Icon name={mapCategories ? 'search' : 'map'} size={19} />
+            {mapCategories ? 'Lista' : 'Mapa'}
+          </a>
         </div>
-      ) : results.length > 0 ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {results.map((p) => (
-            <PromoCardReact key={p.id} promo={p} />
+      </div>
+      {necesitaGeo && geoResuelto && !geo && (
+        <p>Activá la ubicación para medir distancias o elegí toda la ciudad.</p>
+      )}
+      {mapCategories && !loading && (
+        <div className="relative isolate h-[clamp(288px,45vh,560px)] overflow-hidden rounded-3xl border border-[#e3e6df] bg-[#edf0e8]">
+          <Suspense fallback={<p className="p-6">Cargando mapa…</p>}>
+            <MapView
+              focusSellerId={focusSellerId}
+              categories={mapCategories}
+              visibleIds={
+                params.q || params.categoria || params.filtros.length || minimo || radio
+                  ? items.map((p) => p.id)
+                  : undefined
+              }
+            />
+          </Suspense>
+        </div>
+      )}
+      {loading ? (
+        <div className="h-40 animate-pulse rounded-card bg-sand-200" />
+      ) : items.length ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          {items.map((p) => (
+            <PromoCardReact key={p.id} promo={p} horizontal />
           ))}
         </div>
       ) : (
-        <p className="text-sm text-ink-soft">
-          {necesitaGeo
-            ? 'No encontramos promociones cerca tuyo.'
-            : 'No encontramos promociones que coincidan con tu búsqueda.'}
-        </p>
+        <div className="empty-box">
+          <img src="/promos/mascot.webp" className="h-32" alt="" />
+          <h2>No encontramos promos</h2>
+          <p>Probá con otra búsqueda o cambiá los filtros.</p>
+          <a className="btn-primary" href="/buscar">
+            Limpiar filtros
+          </a>
+        </div>
       )}
-    </div>
+    </section>
   );
 }

@@ -33,6 +33,7 @@ interface Props {
 
 export default function SellerDashboard({ isPro, comercioId, onboardingComplete }: Props) {
   const [tab, setTab] = useState<Estado | 'ACTIVE_PUBLISHED'>('DRAFT');
+  const [maxActivas,setMax]=useState(maxActivePromos(isPro))
   const [promos, setPromos] = useState<SellerPromo[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -40,7 +41,7 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
     setLoading(true);
     fetch('/api/seller/promos')
       .then((r) => r.json())
-      .then((data) => setPromos(data.promos ?? []))
+      .then((data) => {setPromos(data.promos ?? []);if(data.limites)setMax(data.limites.max_activas)})
       .finally(() => setLoading(false));
   }
 
@@ -67,30 +68,15 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
     ? promos.filter((p) => p.estado === 'PUBLISHED' || p.estado === 'ACTIVE')
     : promos.filter((p) => p.estado === tab);
   const activeCount = promos.filter((p) => p.estado === 'PUBLISHED' || p.estado === 'ACTIVE').length;
-  const maxActivas = maxActivePromos(isPro);
+
   const sinCupo = activeCount >= maxActivas;
   const hasNoPromos = promos.length === 0;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8">
-      {!isPro && (
-        <a
-          href="/seller/plan-pro"
-          className="group mb-6 block overflow-hidden"
-          aria-label="Plan Pro: conocé más"
-        >
-          <img
-            src="/banners/banner_pro.webp"
-            alt="Plan Pro"
-            className="mx-auto h-auto w-full max-w-lg rounded-card transition-transform duration-300 group-hover:scale-[1.02]"
-            loading="lazy"
-          />
-        </a>
-      )}
-
+    <div className="mx-auto max-w-5xl">
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="font-display text-2xl font-bold">Mis promociones</h1>
+          <h1 className="page-title">Mis promociones</h1>
           <p className={`text-sm ${sinCupo && !isPro ? 'text-red-600' : 'text-moss'}`}>
             {isPro ? 'Plan Pro activo · ' : 'Plan Inicial · '}
             {activeCount}/{maxActivas} promos activas simultáneas
@@ -106,17 +92,17 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
           )}
         </div>
         <a href={`/seller/promo/nuevo?comercio=${comercioId}`} className="btn-primary">
-          + Crear Publicación
+          + Crear promoción
         </a>
       </div>
 
-      <div className="mb-5 flex gap-1 border-b border-sand-300">
+      <div className="mb-5 inline-flex flex-wrap gap-1 rounded-3xl bg-[#eeedf0] p-1">
         {TABS.map((t) => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
-              tab === t.key ? 'border-brand text-brand' : 'border-transparent text-ink-soft hover:text-ink'
+            className={`min-h-11 rounded-full px-4 py-2 text-sm font-bold transition-colors ${
+              tab === t.key ? 'bg-action text-white' : 'text-muted hover:text-ink'
             }`}
           >
             {t.label} {t.key === 'ACTIVE_PUBLISHED' ? `(${activeCount})` : ''}
@@ -125,7 +111,7 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
       </div>
 
       {loading ? (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3">
           {[0, 1].map((i) => (
             <div key={i} className="h-24 animate-pulse rounded-card bg-sand-200" />
           ))}
@@ -136,7 +122,7 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
             href={`/seller/promo/nuevo?comercio=${comercioId}`}
             className="mx-auto block max-w-md overflow-hidden rounded-card shadow-card transition-transform hover:scale-[1.02]"
           >
-            <img src="/banners/primerapromocion.webp" alt="Creá tu primera promoción" className="w-full" />
+            <div className="empty-box"><img src="/promos/mascot.webp" alt="" className="h-40"/><h2>Creá tu primera promoción</h2><span className="btn-primary">Crear promoción</span></div>
           </a>
         ) : (
           <p className="text-sm text-ink-soft">
@@ -146,18 +132,18 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
           </p>
         )
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3">
           {visible.map((p) => (
-            <div key={p.id} className="flex gap-3 rounded-card border border-sand-300 bg-white p-3 shadow-card">
-              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-card bg-sand-200">
+            <div key={p.id} className="card flex flex-wrap items-center gap-3 p-3">
+              <div className="size-16 shrink-0 overflow-hidden rounded-xl bg-blush">
                 {p.image_url && <img src={p.image_url} alt="" className="h-full w-full object-cover" />}
               </div>
               <div className="min-w-0 flex-1">
-                <h3 className="truncate font-medium">{p.nombre}</h3>
+                <h3 className="truncate font-extrabold">{p.nombre}</h3>
                 {p.precio != null && <p className="font-display font-bold text-brand">{fmt(p.precio)}</p>}
                 {p.estado === 'PUBLISHED' && (
                   <>
-                    <span className="gradiente-pro inline-block mt-0.5 rounded-full px-2 py-0.5 text-xs font-medium text-white">
+                    <span className="bg-green-50 inline-block mt-0.5 rounded-full px-2 py-0.5 text-xs font-bold text-success">
                       Publicada
                     </span>
                     {p.fechas && p.fechas.length > 0 && (
@@ -170,7 +156,7 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
                     )}
                   </>
                 )}
-                <div className="mt-1 flex items-center gap-3 text-sm">
+                <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
                   {p.estado === 'DRAFT' && (
                     <>
                       <a href={`/seller/promo/${p.id}`} className="font-medium text-brand hover:underline">
@@ -178,7 +164,7 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
                       </a>
                       <a
                         href={`/checkout?promo=${p.id}`}
-                        className="gradiente-pro inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                        className="bg-action inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                       >
                         Publicar
                       </a>
@@ -201,7 +187,7 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
                     <>
                       <a
                         href={`/checkout?promo=${p.id}`}
-                        className="gradiente-pro inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                        className="bg-action inline-flex items-center rounded-full px-3 py-1 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                       >
                         Volver a publicar
                       </a>

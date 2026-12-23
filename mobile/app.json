@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "Promos",
+    "slug": "promos-ahorro",
+    "scheme": "promos",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "ios": {
+      "bundleIdentifier": "ar.promosapp.mobile",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Para descubrir promociones cercanas.",
+        "NSCameraUsageDescription": "Para escanear canjes.",
+        "NSPhotoLibraryUsageDescription": "Para subir fotos de tus productos."
+      }
+    },
+    "android": {
+      "package": "ar.promosapp.mobile",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      "expo-notifications",
+      [
+        "expo-camera",
+        {
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "microphonePermission": false
+        }
+      ],
+      "expo-location"
+    ]
+  }
+}

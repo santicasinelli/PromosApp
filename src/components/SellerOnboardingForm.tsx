@@ -232,7 +232,7 @@ export default function SellerOnboardingForm() {
                 <path d="M20 6 9 17l-5-5" />
               </svg>
             </span>
-            <h1 className="font-display text-2xl font-bold text-ink">
+            <h1 className="page-title text-ink">
               ¡Tu comercio quedó registrado!
             </h1>
             <p className="max-w-sm text-sm text-ink-soft">
@@ -280,7 +280,7 @@ export default function SellerOnboardingForm() {
       onSubmit={handleSubmit}
       className="mx-auto flex w-full max-w-md flex-col gap-3"
     >
-      <h1 className="mb-6 text-center font-display text-2xl font-bold">
+      <h1 className="mb-6 text-center page-title">
         Registrá tu comercio
       </h1>
       {needsProfile && (

@@ -1,5 +1,7 @@
 # PromosApp
 
+**Desarrollo de la plataforma de ahorro** · Ver [ENTREGA.md](./ENTREGA.md) para la configuración de esta rama, la migración, Expo y el estado de pruebas. Las fases y notas de pago de abajo describen la versión anterior. En esta rama los cobros reales están deshabilitados por defecto y el checkout de ensayo exige una URL de prueba propia.
+
 Marketplace hiperlocal de promociones. Astro (SSR) + Supabase (PostGIS) + Tailwind + Vercel + Mercado Pago.
 
 

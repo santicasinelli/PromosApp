@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import PromoCard from '../../components/PromoCard.astro';
+import PromoCard from '../../components/PromoCardReact';
+import StoreBenefits from '../../components/StoreBenefits';
 import SmartContact from '../../components/SmartContact.tsx';
 import ContactLogos from '../../components/ContactLogos.astro';
 import { mapEmbeddedPromo, type EmbeddedPromoRow } from '../../lib/promos';
@@ -77,7 +78,7 @@ const { data: promoRows } = await supabase
     oferta:oferta ( nombre ),
     comercio:comercio ( id, nombre, online, logo_path, direccion:direccion ( ciudad:ciudad ( nombre ) ) ),
     promo_imagen ( path, orden ),
-    promo_publicacion!inner ( destacar, publicar_instagram, estado )
+    promo_publicacion!inner ( destacar, publicar_instagram, estado, inicio, fin )
   `)
   .eq('id_comercio', id)
   .in('estado', ['PUBLISHED', 'ACTIVE'])
@@ -99,15 +100,17 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
   <main id="contenido" class="flex-1 pb-16 pt-6">
 
     <!-- Hero banner -->
-    <div class="mx-auto max-w-4xl px-4 sm:px-6">
-      <div class="mt-6 flex flex-col items-center gap-5 sm:flex-row sm:items-start sm:gap-6">
+    <div class="mx-auto max-w-[1280px] px-4 sm:px-8">
+      <div class="card overflow-hidden">
+      {promos[0]?.image_url && <img src={promos[0].image_url} class="h-52 w-full bg-blush object-cover" alt=""/>}
+      <div class="flex items-center gap-4 p-5 sm:p-7">
         <!-- Logo -->
         <div class="relative z-10 shrink-0">
-          <div class="h-28 w-28 overflow-hidden rounded-2xl border-4 border-white bg-white shadow-lg sm:h-32 sm:w-32">
+          <div class="size-14 overflow-hidden rounded-xl bg-blush">
             {comercio.logo_path ? (
               <img src={getLogoUrl(comercio.logo_path)} alt={comercio.nombre} class="h-full w-full object-cover" />
             ) : (
-              <div class="grid h-full w-full place-items-center font-display text-4xl font-bold text-ink-soft/30">
+              <div class="grid h-full w-full place-items-center font-display text-2xl font-bold text-action">
                 {comercio.nombre?.charAt(0) ?? '?'}
               </div>
             )}
@@ -122,8 +125,8 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
         </div>
 
         <!-- Info -->
-        <div class="flex-1 text-center sm:text-left">
-          <h1 class="font-display text-3xl font-bold leading-tight text-ink sm:text-4xl">{comercio.nombre ?? 'Sin nombre'}</h1>
+        <div class="min-w-0 flex-1 break-words">
+          <h1 class="page-title">{comercio.nombre ?? 'Sin nombre'}</h1>
 
           <div class="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
             {isOnline && websiteLabel ? (
@@ -163,10 +166,12 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
           )}
         </div>
       </div>
+      </div>
+      <StoreBenefits client:load id={comercio.id} name={comercio.nombre} promos={promos.map(p=>p.id)} online={isOnline}/>
     </div>
 
     <!-- Content -->
-    <div class="mx-auto mt-6 max-w-4xl px-4 sm:px-6">
+    <div class="mx-auto mt-6 max-w-[1280px] px-4 sm:px-8">
 
       <!-- Smart Contact -->
       {Object.keys(groupedHours).length > 0 ? (
@@ -178,14 +183,14 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
 
       <section class="mt-8" aria-labelledby="promos-activas">
         <div class="mb-3 flex items-center justify-between gap-3">
-          <h2 id="promos-activas" class="font-display text-lg font-bold text-ink">
+          <h2 id="promos-activas" class="text-[22px] font-extrabold tracking-tight">
             Promos activas
           </h2>
         </div>
 
         {promos.length > 0 ? (
-          <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {promos.map((p) => <PromoCard promo={p} />)}
+          <div class="grid gap-4 lg:grid-cols-2">
+            {promos.map((p) => <PromoCard horizontal client:load promo={p} />)}
           </div>
         ) : (
           <p class="text-sm text-ink-soft">Este comercio no tiene promociones activas en este momento.</p>

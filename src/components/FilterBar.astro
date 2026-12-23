@@ -1,138 +1,49 @@
 ---
-import type { FilterData } from '../lib/promos';
-import { getFilters, filterIconUrl } from '../lib/promos';
-
-const supabase = Astro.locals.supabase;
-let filtros: FilterData[] = [];
-try {
-  filtros = await getFilters(supabase);
-} catch {
-  // El catálogo es crítico para la navegación, pero no vale la pena tumbar la
-  // home si la consulta falla: las promos siguen viniendo de los RPCs.
-  filtros = [];
-}
-
-// "Todas" y "Hoy" no salen del catálogo `filtros`: "Todas" es el chip base y
-// "Hoy" depende del día en que se mira la app, no de la promo (ver
-// promosapp_dias_validos_incluyen). Son chips fijos con su propio ícono, al
-// principio de la tira.
-const fijos = [
-  { slug: '', nombre: 'Todas', iconUrl: '/filtros/todas.webp', iconClass: 'h-8 w-auto sm:h-10' },
-  { slug: 'hoy', nombre: 'Hoy', iconUrl: '/filtros/hoy.webp', iconClass: 'h-8 w-auto sm:h-10' },
-];
-
-// Tamaño del ícono dentro del círculo blanco. Cada archivo viene con un
-// padding distinto, así que el mismo tamaño de caja se ve más o menos grande:
-// "Nuevas", "Vence pronto", "En local" y "En efectivo" tienen mucho aire
-// (el dibujo útil ocupa ~60-75% de la caja) y quedaban más chicos que el
-// resto, así que se les agranda la caja para emparejar el tamaño visible.
-// El máximo se mantiene por debajo del círculo (44px en mobile, 56px desde
-// sm) para que el ícono nunca toque el borde.
-const iconClass = (slug: string) => {
-  if (slug === 'enlocal') return 'h-10 w-10 sm:h-11 sm:w-11';
-  if (slug === 'nuevas' || slug === 'vencepronto') return 'h-9 w-9 sm:h-10 sm:w-10';
-  if (slug === 'enefectivo') return 'h-8 w-8 sm:h-9 sm:w-9';
-  return 'h-7 w-7 sm:h-8 sm:w-8';
-};
-
-const chips = [
-  ...fijos,
-  ...filtros.map((f) => ({
-    slug: f.slug,
-    nombre: f.nombre,
-    iconUrl: filterIconUrl(supabase, f.icono),
-    iconClass: iconClass(f.slug),
-  })),
-];
-
-// Los filtros son combinables: en la URL viajan repetidos (`?filtro=a&filtro=b`)
-// y un chip se enciende/apaga sin tocar el resto.
-const activos = Astro.url.searchParams.getAll('filtro');
-// El texto y la categoría sobreviven al cambio de filtro: buscar "mc" y
-// luego acotar a "Nuevas" tiene que ser un refinamiento, no empezar de cero.
-const otros = ['q', 'categoria'].filter((k) => Astro.url.searchParams.get(k));
-
-// El chip "Todas" (slug vacio) esta activo cuando no hay ningun filtro en la
-// URL: antes nunca se encendia porque `activos` nunca contiene "".
-const chipActivo = (slug: string) => (slug === '' ? activos.length === 0 : activos.includes(slug));
-
-// Cada filtro es un ícono dentro de un círculo blanco, con el nombre debajo
-// en blanco sobre la banda roja de marca. El chip activo se marca con un aro
-// mostaza (`offer`) alrededor del círculo: se lee sobre el rojo de fondo sin
-// tapar el ícono. En mobile el tamaño va bien como está; desde `sm` (tablet
-// y PC) la tira crece para que los filtros no queden chicos en pantallas
-// anchas, donde además entra entera sin scroll.
-// El chip tiene ancho FIJO (ver `w-[78px] sm:w-[90px]`): si el ancho lo
-// marcara el texto, los íconos quedarían a distancias distintas según lo
-// largo del nombre (y hasta se solaparían con los nombres vecinos). El ancho
-// fijo es el del nombre más largo ("Vence pronto"), así los nombres nunca se
-// tocan y todos los círculos quedan separados por el mismo hueco.
-const circleClass = (slug: string) =>
-  [
-    'flex h-11 w-11 items-center justify-center rounded-full bg-white transition-shadow hover:shadow-lg sm:h-14 sm:w-14',
-    chipActivo(slug) ? 'ring-2 ring-offer' : '',
-  ].join(' ');
-
-const nameClass = (slug: string) =>
-  [
-    'whitespace-nowrap text-xs font-medium leading-none text-white sm:text-sm',
-    chipActivo(slug) ? 'font-semibold' : '',
-  ].join(' ');
-
-// Los filtros viajan por la URL, no en estado de React: así el resultado es
-// compartible y el botón atrás del browser funciona.
-const href = (slug: string) => {
-  const p = new URLSearchParams();
-  for (const k of otros) p.set(k, Astro.url.searchParams.get(k) as string);
-  if (slug) {
-    // Mantiene el resto de los filtros activos y apaga/enciende el que se tocó.
-    for (const a of Astro.url.searchParams.getAll('filtro')) {
-      if (a !== slug) p.append('filtro', a);
-    }
-    if (!activos.includes(slug)) p.append('filtro', slug);
-  }
-  const qs = p.toString();
-  return qs ? `/buscar?${qs}` : '/buscar';
-};
+import Icon from './Icon';
+import {getFilters, type CategoryData} from '../lib/promos';
+interface Props {categories:CategoryData[],title:string,subtitle?:string}
+const {categories,title,subtitle}=Astro.props;
+const filters = await getFilters(Astro.locals.supabase).catch(()=>[]);
+const params=new URLSearchParams(Astro.url.pathname==='/'?'':Astro.url.search);
+const selected=params.getAll('filtro');
+const count=selected.length+['radio','minimo'].filter(k=>Number(params.get(k))>0).length;
 ---
-{chips.length > 0 && (
-  /* Barra de filtros fija: se queda pegada bajo el header (`--header-h`, que
-     mide el alto real del header) mientras el resto de la página scrollea.
-     El `z-[-1]` la deja en el fondo de la pila: el contenido de abajo
-     (categorías, promos) pasa por ENCIMA de la banda y se la come, en vez de
-     esconderse detrás. Para que el `z-[-1]` no escape al contexto raíz (donde
-     lo taparía el fondo blanco del contenedor), el contenedor de la página
-     aísla su stacking context (ver Layout.astro). */
-  <div class="sticky top-[var(--header-h,0px)] z-[-1] bg-brand">
-    <nav
-      aria-label="Filtros de promociones"
-      class="w-full overflow-x-auto px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:py-4"
-    >
-      <div class="flex w-max min-w-full items-start justify-center">
-      {chips.map((c) => (
-        <a
-          href={href(c.slug)}
-          aria-current={chipActivo(c.slug) ? 'page' : undefined}
-          class="flex w-[78px] shrink-0 flex-col items-center gap-1.5 sm:w-[90px] sm:gap-2"
-        >
-          <span class={circleClass(c.slug)}>
-            {c.iconUrl ? (
-              <img
-                src={c.iconUrl}
-                alt=""
-                loading="lazy"
-                class={`${c.iconClass} shrink-0 object-contain`}
-              />
-            ) : (
-              // Sin archivo de ícono se cae a la inicial del nombre, para que
-              // el círculo nunca quede vacío.
-              <span class="text-lg font-semibold text-ink-soft sm:text-xl">{c.nombre.charAt(0)}</span>
-            )}
-          </span>
-          <span class={nameClass(c.slug)}>{c.nombre}</span>
-        </a>
-      ))}
+<div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div><h1 class="page-title">{title}</h1><p class="mt-1 text-muted sm:text-base" data-subtitle={subtitle?'fixed':'city'}>{subtitle}</p></div>
+  <form action={Astro.url.pathname==='/mapa'?'/mapa':'/buscar'} method="get" role="search" class="flex w-full gap-2 sm:max-w-[390px] lg:max-w-[460px]">
+    <div class="flex min-w-0 flex-1 items-center gap-1 rounded-full border border-[#e6e4eb] bg-white px-2 sm:gap-2 sm:px-3 shadow-[0_2px_6px_#1b233305]">
+      <button type="submit" aria-label="Buscar" class="grid size-11 shrink-0 place-items-center rounded-full hover:bg-blush"><Icon name="search" size={20}/></button>
+      <input type="search" name="q" value={params.get('q')} aria-label="Buscar marcas, productos o promos" class="min-h-12 min-w-0 flex-1 border-0 bg-transparent px-0 text-[12px] sm:text-sm placeholder:text-muted focus:ring-0" placeholder="Buscar marcas, productos o promos"/>
+    </div>
+    <button type="button" id="open-filters" aria-label="Filtros" aria-haspopup="dialog" class="relative grid size-12 place-items-center rounded-full bg-action text-white hover:bg-error"><Icon name="filter"/>
+      {count>0 && <span class="absolute -right-1 -top-1 rounded-full bg-ink px-1.5 text-xs font-bold">{count}</span>}
+    </button>
+    <dialog id="filters" aria-labelledby="filters-title" class="m-auto w-[min(92%,460px)] rounded-3xl bg-white p-6 text-ink backdrop:bg-ink/40">
+      <div class="mb-4 flex items-center justify-between"><h2 class="text-2xl font-extrabold" id="filters-title">Filtros</h2>
+        <button type="button" class="icon-btn" aria-label="Cerrar" data-dismiss><Icon name="close"/></button></div>
+      <div class="grid gap-4 font-semibold">
+        <label>Categoría<select class="input-field mt-2" name="categoria"><option value="">Todos</option>
+          {categories.map(c=><option value={c.id} selected={params.get('categoria')===c.id}>{c.nombre}</option>)}</select></label>
+        <label>Distancia<select class="input-field mt-2" name="radio">{[0,1,3,5,10,20].map(k=><option value={k*1000} selected={Number(params.get('radio'))===k*1000}>{k?k+' km':'Toda la ciudad'}</option>)}</select></label>
+        <label>Descuento mínimo<select class="input-field mt-2" name="minimo">{[0,10,20,30,50].map(k=><option value={k} selected={Number(params.get('minimo'))===k}>{k?k+'% o más':'Todos'}</option>)}</select></label>
+        <div class="grid grid-cols-2 gap-3">
+          {[{slug:'hoy',nombre:'Hoy'},...filters].map(f=><label class="flex items-center gap-2"><input type="checkbox" name="filtro" value={f.slug} checked={selected.includes(f.slug)} class="rounded text-action focus:ring-action"/>{f.nombre}</label>)}
+        </div>
+        <div class="flex flex-wrap justify-between gap-2"><a class="btn-secondary" href="/buscar">Limpiar filtros</a><button type="submit" class="btn-primary">Aplicar filtros</button></div>
       </div>
-    </nav>
-  </div>
-)}
+    </dialog>
+  </form>
+</div>
+<script>
+  document.addEventListener('astro:page-load',()=>{
+    const city=document.querySelector('[data-subtitle="city"]');
+    if(city) city.textContent=localStorage.getItem('promosapp_city');
+    const input=document.querySelector<HTMLInputElement>('form[role="search"] input[type="search"]');
+    if(input&&window.innerWidth<375)input.placeholder='Buscar promos';
+    const dialog=document.querySelector<HTMLDialogElement>('#filters');
+    if(!dialog)return;
+    document.querySelector('#open-filters')?.addEventListener('click',()=>dialog.showModal());
+    dialog.querySelector('[data-dismiss]')?.addEventListener('click',()=>dialog.close());
+    dialog.addEventListener('close',()=>dialog.closest('form')?.reset());
+  });
+</script>

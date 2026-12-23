@@ -79,13 +79,12 @@ function norm(s: string): string {
  * la cantidad cuando hay más de una, así varias promos del mismo local no
  * quedan apiladas en el mismo punto.
  */
-export default function MapView({ focusSellerId, categories = [] }: { focusSellerId?: string; categories?: CategoryData[] }) {
+export default function MapView({ focusSellerId, categories = [], visibleIds }: { visibleIds?: string[]; focusSellerId?: string; categories?: CategoryData[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const userMarkerRef = useRef<any>(null);
   const [pins, setPins] = useState<Pin[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedCat, setSelectedCat] = useState<string | null>(null);
   const [userLoc, setUserLoc] = useState<{ lat: number; lon: number } | null>(null);
   const [mapError, setMapError] = useState(false);
   // Estado del botón "mi ubicación": `locating` mientras pide el GPS y
@@ -97,20 +96,18 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
   // o geolocalización). El `focusSellerId` sigue pudiendo centrar en un pin.
   const initialCenteredRef = useRef(false);
 
-  // Filtrar por categoría (una por vez). `null` = mostrar todas.
   const effectivePins = useMemo(() => {
-    if (!selectedCat) return pins;
-    const catName = categories.find((c) => c.id === selectedCat)?.nombre ?? '';
-    const normCat = norm(catName);
-    return pins.filter((p) => (p.categoria ?? '') === normCat);
-  }, [pins, selectedCat, categories]);
+    if (!visibleIds) return pins;
+    const ids=new Set(visibleIds);
+    return pins.filter(p=>ids.has(p.id));
+  },[pins,visibleIds]);
 
   // Un comercio = un pin. Se agrupa lo que quedó después del filtro de
   // categoría, así el globito con la cantidad refleja lo que se está viendo.
   const grupos = useMemo(() => {
     const porComercio = new Map<string, Grupo>();
     for (const pin of effectivePins) {
-      let grupo = porComercio.get(pin.seller_id);
+      let grupo = porComercio.get(pin.seller_id+'@'+pin.lat+','+pin.lon);
       if (!grupo) {
         grupo = {
           sellerId: pin.seller_id,
@@ -120,17 +117,12 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
           categoria: pin.categoria ?? null,
           promos: [],
         };
-        porComercio.set(pin.seller_id, grupo);
+        porComercio.set(pin.seller_id+'@'+pin.lat+','+pin.lon, grupo);
       }
       grupo.promos.push(pin);
     }
     return [...porComercio.values()];
   }, [effectivePins]);
-
-  const chipCls = (id: string | null) =>
-    `flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
-      selectedCat === id ? 'bg-brand text-white shadow-sm' : 'bg-white text-ink-soft hover:bg-sand-200'
-    }`;
 
   // 1) Cargar pines de la ciudad actual
   useEffect(() => {
@@ -143,6 +135,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
     fetch(`/api/map-pins?ciudad=${encodeURIComponent(city)}`)
       .then((r) => r.json())
       .then((data: Pin[]) => setPins(Array.isArray(data) ? data : []))
+      .catch(()=>setMapError(true))
       .finally(() => setLoading(false));
   }, []);
 
@@ -260,7 +253,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         const imgSize = Math.round(size * 0.76);
         const inner = img
           ? `<img src="${esc(img)}" alt="" style="width:${imgSize}px;height:${imgSize}px;object-fit:contain;display:block;" />`
-          : `<span style="font-size:${Math.round(size * 0.4)}px;font-weight:700;line-height:1;color:#D6293B;">${esc((categoria ?? '?').charAt(0).toUpperCase())}</span>`;
+          : `<span style="font-size:${Math.round(size * 0.4)}px;font-weight:700;line-height:1;color:#bf231f;">${esc((categoria ?? '?').charAt(0).toUpperCase())}</span>`;
 
         // Cola del pin: triángulo con el mismo contorno blanco que el globo,
         // para que el pin se lea como una sola pieza (antes era un triángulo
@@ -273,11 +266,11 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         // del marker (iconAnchor) cae exactamente donde apunta el pin.
         const total = tailTop + tailH;
         // `stroke-linejoin: round` redondea la punta y las esquinas.
-        const tailSvg = `<svg width="${tailW}" height="${tailH}" viewBox="0 0 ${tailW} ${tailH}" style="position:absolute;left:50%;top:${tailTop}px;transform:translateX(-50%);display:block;overflow:visible;" aria-hidden="true"><path d="M0 0 L${tailW} 0 L${tailW / 2} ${tailH} Z" fill="#D6293B" stroke="#fff" stroke-width="${ring}" stroke-linejoin="round" /></svg>`;
+        const tailSvg = `<svg width="${tailW}" height="${tailH}" viewBox="0 0 ${tailW} ${tailH}" style="position:absolute;left:50%;top:${tailTop}px;transform:translateX(-50%);display:block;overflow:visible;" aria-hidden="true"><path d="M0 0 L${tailW} 0 L${tailW / 2} ${tailH} Z" fill="#bf231f" stroke="#fff" stroke-width="${ring}" stroke-linejoin="round" /></svg>`;
 
         const b = Math.max(18, Math.round(size * 0.5));
         const badge = promos > 1
-          ? `<span style="position:absolute;top:${-Math.round(b * 0.26)}px;right:${-Math.round(b * 0.3)}px;box-sizing:border-box;display:grid;place-items:center;min-width:${b}px;height:${b}px;padding:0 ${Math.round(b * 0.2)}px;border-radius:999px;background:#D6293B;border:2px solid #fff;box-shadow:0 2px 5px rgba(35,31,26,0.35);color:#fff;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:${Math.round(b * 0.5)}px;font-weight:700;line-height:1;">${promos}</span>`
+          ? `<span style="position:absolute;top:${-Math.round(b * 0.26)}px;right:${-Math.round(b * 0.3)}px;box-sizing:border-box;display:grid;place-items:center;min-width:${b}px;height:${b}px;padding:0 ${Math.round(b * 0.2)}px;border-radius:999px;background:#bf231f;border:2px solid #fff;box-shadow:0 2px 5px rgba(35,31,26,0.35);color:#fff;font-family:'Plus Jakarta Sans Variable',system-ui,sans-serif;font-size:${Math.round(b * 0.5)}px;font-weight:700;line-height:1;">${promos}</span>`
           : '';
 
         // El globo: blanco con un degradé muy suave (para que no se vea plano)
@@ -549,13 +542,6 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
   if (loading) {
     return (
       <>
-        {categories.length > 0 && (
-          <div className="pointer-events-none absolute inset-x-0 top-3 z-[1000] flex justify-center px-3">
-            <div className="pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full bg-white/95 p-1.5 shadow-card backdrop-blur-sm">
-              <span className="px-2 text-xs font-semibold text-ink-soft">Categorías</span>
-            </div>
-          </div>
-        )}
         <div className="grid h-full place-items-center text-ink-soft">Cargando mapa…</div>
       </>
     );
@@ -619,7 +605,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
           margin: 0;
           width: min(19rem, 80vw);
           line-height: normal;
-          font-family: 'Google Sans Flex', system-ui, sans-serif;
+          font-family: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
         }
         .app-popup .leaflet-popup-tip {
           box-shadow: none;
@@ -643,28 +629,6 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
           color: #231F1A;
         }
       `}</style>
-      {/* Filtro por categoría, flotando sobre el mapa */}
-      {categories.length > 0 && (
-        <div className="pointer-events-none absolute inset-x-0 top-3 z-[1000] flex justify-center px-3">
-          <div className="pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full bg-white/95 p-1.5 shadow-card backdrop-blur-sm [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <button type="button" onClick={() => setSelectedCat(null)} className={chipCls(null)}>
-              {/* El ícono ya está recortado a su tinta, así que `object-contain`
-                  (y no `cover`) para no cortarlo: es vertical. */}
-              <img src="/filtros/todas.webp" alt="" className="h-5 w-auto shrink-0 object-contain" loading="lazy" />
-              <span>Todas</span>
-            </button>
-            {categories.map((c) => (
-              <button key={c.id} type="button" onClick={() => setSelectedCat(c.id)} className={chipCls(c.id)}>
-                {c.image_url && (
-                  <img src={c.image_url} alt="" className="h-5 w-5 shrink-0 rounded-full object-cover" loading="lazy" />
-                )}
-                <span>{c.nombre}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-
       {mapError && (
         <div className="pointer-events-none absolute inset-x-0 top-24 z-[1000] flex justify-center px-3">
           <p className="pointer-events-auto rounded-full bg-ink px-4 py-2 text-sm font-medium text-white shadow-card">
@@ -681,10 +645,10 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       )}
 
       {loading ? null : effectivePins.length === 0 ? (
-        selectedCat ? (
+        visibleIds ? (
           <div className="pointer-events-none absolute inset-x-0 top-24 z-[1000] flex justify-center px-3">
             <p className="rounded-full bg-ink/80 px-4 py-1.5 text-sm font-medium text-white">
-              No hay promos de esa categoría en tu ciudad.
+              No hay ubicaciones para estos resultados.
             </p>
           </div>
         ) : null
