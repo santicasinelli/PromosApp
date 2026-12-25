@@ -1,10 +1,18 @@
 ---
+import BannerReels from './BannerReels.astro';
+
 // Carrusel de banners de la home. Agregá un nuevo banner agregándolo a la
-// lista de abajo (el archivo va en public/banners/).
-const BANNERS: { src: string; alt: string; href?: string }[] = [
-  { src: '/banners/inicio1.webp', alt: 'Promociones de tu ciudad' },
-  { src: '/banners/inicio2.webp', alt: 'Promociones de tu ciudad' },
-  { src: '/banners/inicio3.webp', alt: 'Promociones de tu ciudad' },
+// lista de abajo: los de imagen van en public/banners/ y los armados en código
+// son componentes como BannerReels.
+type BannerSlide =
+  | { type: 'image'; src: string; alt: string; href?: string }
+  | { type: 'reels'; alt: string };
+
+const BANNERS: BannerSlide[] = [
+  { type: 'image', src: '/banners/inicio1.webp', alt: 'Promociones de tu ciudad' },
+  { type: 'image', src: '/banners/inicio2.webp', alt: 'Promociones de tu ciudad' },
+  { type: 'image', src: '/banners/inicio3.webp', alt: 'Promociones de tu ciudad' },
+  { type: 'reels', alt: 'Descubrí las promos en Reels de tu ciudad' },
 ];
 ---
 
@@ -16,7 +24,9 @@ const BANNERS: { src: string; alt: string; href?: string }[] = [
     >
       {BANNERS.map((b, i) => (
         <div class="banner-slider__slide w-full shrink-0">
-          {b.href ? (
+          {b.type === 'reels' ? (
+            <BannerReels />
+          ) : b.href ? (
             <a href={b.href} class="block">
               <img src={b.src} alt={b.alt} loading="lazy" class="block h-auto w-full" />
             </a>
@@ -42,6 +52,15 @@ const BANNERS: { src: string; alt: string; href?: string }[] = [
     </div>
   )}
 </div>
+
+<style>
+  /* El punto activo tiene que seguir rojo aunque el mouse quede encima después
+     de hacer clic (el `hover:bg-sand-200` le ganaba por especificidad). */
+  .banner-slider__dot.bg-brand,
+  .banner-slider__dot.bg-brand:hover {
+    background-color: #D6293B;
+  }
+</style>
 
 <script>
   document.addEventListener('astro:page-load', () => {

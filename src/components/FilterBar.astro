@@ -15,7 +15,7 @@ try {
 // "Todas" y "Hoy" no salen del catálogo `filtros`: "Todas" es el chip base y
 // "Hoy" depende del día en que se mira la app, no de la promo (ver
 // promosapp_dias_validos_incluyen). Son chips fijos con su propio ícono, al
-// principio de la tira.
+// principio de la grilla.
 const fijos = [
   { slug: '', nombre: 'Todas', iconUrl: '/filtros/todas.webp', iconClass: 'h-8 w-auto sm:h-10' },
   { slug: 'hoy', nombre: 'Hoy', iconUrl: '/filtros/hoy.webp', iconClass: 'h-8 w-auto sm:h-10' },
@@ -26,8 +26,6 @@ const fijos = [
 // "Nuevas", "Vence pronto", "En local" y "En efectivo" tienen mucho aire
 // (el dibujo útil ocupa ~60-75% de la caja) y quedaban más chicos que el
 // resto, así que se les agranda la caja para emparejar el tamaño visible.
-// El máximo se mantiene por debajo del círculo (44px en mobile, 56px desde
-// sm) para que el ícono nunca toque el borde.
 const iconClass = (slug: string) => {
   if (slug === 'enlocal') return 'h-10 w-10 sm:h-11 sm:w-11';
   if (slug === 'nuevas' || slug === 'vencepronto') return 'h-9 w-9 sm:h-10 sm:w-10';
@@ -52,32 +50,9 @@ const activos = Astro.url.searchParams.getAll('filtro');
 // luego acotar a "Nuevas" tiene que ser un refinamiento, no empezar de cero.
 const otros = ['q', 'categoria'].filter((k) => Astro.url.searchParams.get(k));
 
-// El chip "Todas" (slug vacio) esta activo cuando no hay ningun filtro en la
-// URL: antes nunca se encendia porque `activos` nunca contiene "".
+// El chip "Todas" (slug vacío) está activo cuando no hay ningún filtro en la
+// URL: antes nunca se encendía porque `activos` nunca contiene "".
 const chipActivo = (slug: string) => (slug === '' ? activos.length === 0 : activos.includes(slug));
-
-// Cada filtro es un ícono dentro de un círculo blanco, con el nombre debajo
-// en blanco sobre la banda roja de marca. El chip activo se marca con un aro
-// mostaza (`offer`) alrededor del círculo: se lee sobre el rojo de fondo sin
-// tapar el ícono. En mobile el tamaño va bien como está; desde `sm` (tablet
-// y PC) la tira crece para que los filtros no queden chicos en pantallas
-// anchas, donde además entra entera sin scroll.
-// El chip tiene ancho FIJO (ver `w-[78px] sm:w-[90px]`): si el ancho lo
-// marcara el texto, los íconos quedarían a distancias distintas según lo
-// largo del nombre (y hasta se solaparían con los nombres vecinos). El ancho
-// fijo es el del nombre más largo ("Vence pronto"), así los nombres nunca se
-// tocan y todos los círculos quedan separados por el mismo hueco.
-const circleClass = (slug: string) =>
-  [
-    'flex h-11 w-11 items-center justify-center rounded-full bg-white transition-shadow hover:shadow-lg sm:h-14 sm:w-14',
-    chipActivo(slug) ? 'ring-2 ring-offer' : '',
-  ].join(' ');
-
-const nameClass = (slug: string) =>
-  [
-    'whitespace-nowrap text-xs font-medium leading-none text-white sm:text-sm',
-    chipActivo(slug) ? 'font-semibold' : '',
-  ].join(' ');
 
 // Los filtros viajan por la URL, no en estado de React: así el resultado es
 // compartible y el botón atrás del browser funciona.
@@ -94,45 +69,160 @@ const href = (slug: string) => {
   const qs = p.toString();
   return qs ? `/buscar?${qs}` : '/buscar';
 };
+
+// Cada filtro es una tarjeta con su ícono dentro de un círculo blanco y el
+// nombre debajo. El activo se marca con borde/aro rojo de marca y texto en
+// rojo; el resto queda neutro para que se lea como una opción más del panel.
+const chipClass = (slug: string) =>
+  [
+    'group flex flex-col items-center gap-2 rounded-card border p-2.5 text-center transition-colors sm:p-3',
+    chipActivo(slug)
+      ? 'border-brand bg-brand/5'
+      : 'border-sand-200 bg-white hover:border-brand/40 hover:bg-sand-50',
+  ].join(' ');
+
+const circleClass = (slug: string) =>
+  [
+    'flex h-12 w-12 items-center justify-center rounded-full bg-white transition-shadow sm:h-14 sm:w-14',
+    chipActivo(slug) ? 'shadow-sm ring-2 ring-brand' : 'ring-1 ring-sand-200 group-hover:shadow-md',
+  ].join(' ');
+
+const nameClass = (slug: string) =>
+  [
+    'text-xs font-medium leading-tight sm:text-sm',
+    chipActivo(slug) ? 'font-semibold text-brand' : 'text-ink',
+  ].join(' ');
 ---
-{chips.length > 0 && (
-  /* Barra de filtros fija: se queda pegada bajo el header (`--header-h`, que
-     mide el alto real del header) mientras el resto de la página scrollea.
-     El `z-[-1]` la deja en el fondo de la pila: el contenido de abajo
-     (categorías, promos) pasa por ENCIMA de la banda y se la come, en vez de
-     esconderse detrás. Para que el `z-[-1]` no escape al contexto raíz (donde
-     lo taparía el fondo blanco del contenedor), el contenedor de la página
-     aísla su stacking context (ver Layout.astro). */
-  <div class="sticky top-[var(--header-h,0px)] z-[-1] bg-brand">
-    <nav
-      aria-label="Filtros de promociones"
-      class="w-full overflow-x-auto px-4 py-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:py-4"
-    >
-      <div class="flex w-max min-w-full items-start justify-center">
-      {chips.map((c) => (
-        <a
-          href={href(c.slug)}
-          aria-current={chipActivo(c.slug) ? 'page' : undefined}
-          class="flex w-[78px] shrink-0 flex-col items-center gap-1.5 sm:w-[90px] sm:gap-2"
-        >
-          <span class={circleClass(c.slug)}>
-            {c.iconUrl ? (
-              <img
-                src={c.iconUrl}
-                alt=""
-                loading="lazy"
-                class={`${c.iconClass} shrink-0 object-contain`}
-              />
-            ) : (
-              // Sin archivo de ícono se cae a la inicial del nombre, para que
-              // el círculo nunca quede vacío.
-              <span class="text-lg font-semibold text-ink-soft sm:text-xl">{c.nombre.charAt(0)}</span>
-            )}
-          </span>
-          <span class={nameClass(c.slug)}>{c.nombre}</span>
-        </a>
-      ))}
+
+<dialog
+  id="filter-panel"
+  aria-labelledby="filter-panel-title"
+  class="m-auto w-[calc(100%-2rem)] max-w-lg rounded-2xl bg-white p-0 text-ink shadow-2xl backdrop:bg-ink/50 backdrop:backdrop-blur-sm"
+>
+  <div class="flex max-h-[85dvh] flex-col">
+    <div class="flex items-center justify-between gap-3 border-b border-sand-200 px-5 py-4">
+      <div>
+        <h2 id="filter-panel-title" class="font-display text-lg font-semibold">Filtros</h2>
+        <p class="mt-0.5 text-xs text-ink-soft">Podés combinar varios filtros.</p>
+      </div>
+      <button
+        type="button"
+        data-filter-close
+        aria-label="Cerrar filtros"
+        class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-sand-200 hover:text-ink"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="h-5 w-5" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    </div>
+
+    <nav aria-label="Filtros de promociones" class="overflow-y-auto px-4 py-4 sm:px-5">
+      <div class="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+        {chips.map((c) => (
+          <a
+            href={href(c.slug)}
+            aria-current={chipActivo(c.slug) ? 'page' : undefined}
+            class={chipClass(c.slug)}
+          >
+            <span class={circleClass(c.slug)}>
+              {c.iconUrl ? (
+                <img
+                  src={c.iconUrl}
+                  alt=""
+                  class={`${c.iconClass} shrink-0 object-contain`}
+                />
+              ) : (
+                // Sin archivo de ícono se cae a la inicial del nombre, para que
+                // el círculo nunca quede vacío.
+                <span class="text-lg font-semibold text-ink-soft">{c.nombre.charAt(0)}</span>
+              )}
+            </span>
+            <span class={nameClass(c.slug)}>{c.nombre}</span>
+          </a>
+        ))}
       </div>
     </nav>
   </div>
-)}
+</dialog>
+
+<script>
+  const setExpanded = (expanded: boolean) => {
+    document.querySelectorAll('[data-filter-open]').forEach((btn) => {
+      btn.setAttribute('aria-expanded', String(expanded));
+    });
+  };
+
+  const closeFilterPanel = (dialog: HTMLDialogElement) => {
+    if (dialog.open) dialog.close();
+    document.documentElement.classList.remove('overflow-hidden');
+    setExpanded(false);
+  };
+
+  const openFilterPanel = (dialog: HTMLDialogElement) => {
+    if (!dialog.open) {
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    }
+    document.documentElement.classList.add('overflow-hidden');
+    setExpanded(true);
+  };
+
+  const initialized = new WeakSet<HTMLDialogElement>();
+
+  // Con el router de cliente (ViewTransitions) el header y el panel se
+  // re-renderizan en cada navegación, así que los listeners se enlazan en
+  // `astro:page-load` (después de cada transición). También se inicializa al
+  // ejecutar el módulo: en la carga inicial el evento puede dispararse antes
+  // de que este script termine de registrarse.
+  const initFilterPanel = () => {
+    const dialog = document.getElementById('filter-panel') as HTMLDialogElement | null;
+    if (!dialog) {
+      document.documentElement.classList.remove('overflow-hidden');
+      setExpanded(false);
+      return;
+    }
+    if (initialized.has(dialog)) return;
+    initialized.add(dialog);
+
+    // Si el panel venía abierto de la página anterior, se cierra al navegar.
+    if (dialog.open) dialog.close();
+    document.documentElement.classList.remove('overflow-hidden');
+    setExpanded(false);
+
+    document.querySelectorAll<HTMLButtonElement>('[data-filter-open]').forEach((btn) => {
+      btn.addEventListener('click', () => openFilterPanel(dialog));
+    });
+
+    dialog.querySelectorAll<HTMLElement>('[data-filter-close]').forEach((el) => {
+      el.addEventListener('click', () => closeFilterPanel(dialog));
+    });
+
+    // Clic en el fondo oscuro (fuera de la tarjeta) cierra el panel.
+    dialog.addEventListener('click', (e) => {
+      if (e.target === dialog) closeFilterPanel(dialog);
+    });
+
+    // Escape: el navegador cierra el <dialog>, acá solo limpiamos el estado.
+    dialog.addEventListener('cancel', () => {
+      document.documentElement.classList.remove('overflow-hidden');
+      setExpanded(false);
+    });
+    dialog.addEventListener('close', () => {
+      document.documentElement.classList.remove('overflow-hidden');
+      setExpanded(false);
+    });
+
+    // Al tocar un filtro se navega a /buscar: desbloquea el scroll antes de
+    // que el router de cliente haga el cambio de página.
+    dialog.querySelectorAll('a').forEach((a) => {
+      a.addEventListener('click', () => {
+        document.documentElement.classList.remove('overflow-hidden');
+        setExpanded(false);
+      });
+    });
+  };
+
+  initFilterPanel();
+  document.addEventListener('astro:page-load', initFilterPanel);
+</script>

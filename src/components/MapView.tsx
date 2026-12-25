@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
 import type { CategoryData, PromoCardData } from '../lib/promos';
+import { categoryIconSvg } from '../lib/categoryIcons';
 
 interface Pin {
   id: string;
@@ -242,10 +243,11 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
     import('leaflet').then((L) => {
       if (cancelled || !containerRef.current) return;
 
-      // Pin de la app con el ícono real de la categoría (mismo webp que usa la
-      // Home), sin los íconos default de Leaflet. El tamaño escala con el zoom:
-      // más chico al alejar, más grande al acercar. Si el comercio tiene más de
-      // una promo activa, el pin lleva un globito rojo con la cantidad.
+      // Pin de la app rojo con borde blanco y el mismo ícono de línea que usa
+      // la Home para cada categoría, sin los íconos default de Leaflet. El
+      // tamaño escala con el zoom: más chico al alejar, más grande al acercar.
+      // Si el comercio tiene más de una promo activa, el pin lleva un globito
+      // blanco con la cantidad en rojo.
       const pinSize = (zoom: number) => {
         const factor = Math.min(1.6, Math.max(0.6, Math.pow(1.13, zoom - 13)));
         return Math.round(34 * factor);
@@ -253,43 +255,48 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
 
       const buildPin = (categoria: string | null | undefined, size: number, promos: number) => {
         const cat = categories.find((c) => norm(c.nombre) === (categoria ?? ''));
-        const img = cat?.image_url ?? null;
         // El aro blanco escala con el pin: a tamaños chicos un borde fijo se
         // come el ícono.
-        const ring = Math.max(2, Math.round(size * 0.055));
-        const imgSize = Math.round(size * 0.76);
-        const inner = img
-          ? `<img src="${esc(img)}" alt="" style="width:${imgSize}px;height:${imgSize}px;object-fit:contain;display:block;" />`
-          : `<span style="font-size:${Math.round(size * 0.4)}px;font-weight:700;line-height:1;color:#D6293B;">${esc((categoria ?? '?').charAt(0).toUpperCase())}</span>`;
+        const ring = Math.max(3, Math.round(size * 0.065));
+        const iconSize = Math.round(size * 0.6);
+        // Mismo ícono de línea que la Home (CategoryIcon), en blanco sobre el
+        // pin rojo; si no hay categoría conocida cae al ícono `tag`.
+        const inner = `<span style="position:absolute;left:0;top:0;width:${size}px;height:${size}px;display:grid;place-items:center;color:#fff;line-height:0;pointer-events:none;">${categoryIconSvg(cat?.nombre ?? categoria ?? '', { size: iconSize, strokeWidth: 2, color: '#fff' })}</span>`;
 
-        // Cola del pin: triángulo con el mismo contorno blanco que el globo,
-        // para que el pin se lea como una sola pieza (antes era un triángulo
-        // de bordes duros pegado abajo). Se solapa con el círculo para que no
-        // quede costura entre los dos.
-        const tailH = Math.round(size * 0.3);
-        const tailW = Math.round(size * 0.52);
-        const tailTop = size - Math.round(tailH * 0.4);
-        // El alto del pin termina justo en la punta de la cola: así el ancla
-        // del marker (iconAnchor) cae exactamente donde apunta el pin.
-        const total = tailTop + tailH;
-        // `stroke-linejoin: round` redondea la punta y las esquinas.
-        const tailSvg = `<svg width="${tailW}" height="${tailH}" viewBox="0 0 ${tailW} ${tailH}" style="position:absolute;left:50%;top:${tailTop}px;transform:translateX(-50%);display:block;overflow:visible;" aria-hidden="true"><path d="M0 0 L${tailW} 0 L${tailW / 2} ${tailH} Z" fill="#D6293B" stroke="#fff" stroke-width="${ring}" stroke-linejoin="round" /></svg>`;
+        // Silueta única de pin (globo + cola en un solo path): así el borde
+        // blanco recorre todo el contorno por fuera y no queda una línea
+        // blanca interna separando el globo de la cola. La cola es tangente al
+        // círculo en los puntos de unión, por lo que la transición es suave.
+        const center = size / 2;
+        const radius = size / 2 - ring / 2;
+        const phi = (48 * Math.PI) / 180;
+        const total = Math.round(center + radius / Math.cos(phi) + ring / 2);
+        const tipY = total - ring / 2;
+        const joinX = radius * Math.sin(phi);
+        const joinY = center + radius * Math.cos(phi);
+        const pinPath = `M ${(center + joinX).toFixed(2)} ${joinY.toFixed(2)} A ${radius.toFixed(2)} ${radius.toFixed(2)} 0 1 0 ${(center - joinX).toFixed(2)} ${joinY.toFixed(2)} L ${center.toFixed(2)} ${tipY.toFixed(2)} Z`;
 
         const b = Math.max(18, Math.round(size * 0.5));
         const badge = promos > 1
-          ? `<span style="position:absolute;top:${-Math.round(b * 0.26)}px;right:${-Math.round(b * 0.3)}px;box-sizing:border-box;display:grid;place-items:center;min-width:${b}px;height:${b}px;padding:0 ${Math.round(b * 0.2)}px;border-radius:999px;background:#D6293B;border:2px solid #fff;box-shadow:0 2px 5px rgba(35,31,26,0.35);color:#fff;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:${Math.round(b * 0.5)}px;font-weight:700;line-height:1;">${promos}</span>`
+          ? `<span style="position:absolute;top:${-Math.round(b * 0.26)}px;right:${-Math.round(b * 0.3)}px;box-sizing:border-box;display:grid;place-items:center;min-width:${b}px;height:${b}px;padding:0 ${Math.round(b * 0.2)}px;border-radius:999px;background:#fff;border:2px solid #fff;box-shadow:0 2px 5px rgba(35,31,26,0.35);color:#D6293B;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:${Math.round(b * 0.5)}px;font-weight:700;line-height:1;">${promos}</span>`
           : '';
 
-        // El globo: blanco con un degradé muy suave (para que no se vea plano)
-        // y el aro blanco grueso. La sombra va en el contenedor con
-        // `drop-shadow` para que siga la silueta del pin completo (globo +
-        // cola) y no solo la del círculo; así no hace falta un aro oscuro,
-        // que marcaba una costura justo donde arranca la cola.
+        // La sombra va en el contenedor con `drop-shadow` para que siga la
+        // silueta del pin completo. `stroke-linejoin: round` redondea la punta.
         return L.divIcon({
           className: 'app-pin',
           html: `<div class="app-pin-body" style="position:relative;width:${size}px;height:${total}px;">
-            ${tailSvg}
-            <div style="position:absolute;left:0;top:0;box-sizing:border-box;width:${size}px;height:${size}px;border-radius:50%;background:radial-gradient(circle at 32% 26%, #ffffff 0%, #ffffff 55%, #f2f0ed 100%);display:grid;place-items:center;border:${ring}px solid #fff;overflow:hidden;">${inner}</div>
+            <svg width="${size}" height="${total}" viewBox="0 0 ${size} ${total}" style="position:absolute;left:0;top:0;display:block;overflow:visible;" aria-hidden="true">
+              <defs>
+                <radialGradient id="app-pin-grad-${size}" cx="32%" cy="26%" r="78%">
+                  <stop offset="0%" stop-color="#E84557" />
+                  <stop offset="55%" stop-color="#D6293B" />
+                  <stop offset="100%" stop-color="#B01E30" />
+                </radialGradient>
+              </defs>
+              <path d="${pinPath}" fill="url(#app-pin-grad-${size})" stroke="#fff" stroke-width="${ring}" stroke-linejoin="round" />
+            </svg>
+            ${inner}
             ${badge}
           </div>`,
           iconSize: [size, total],
@@ -579,6 +586,12 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         /* Pin de comercio: crece apenas al pasar el mouse (anclado en la punta,
            así no se mueve del lugar) y se resalta el globo. */
         .app-pin { background: transparent; border: none; }
+        /* Leaflet le pone z-index: 200 a todo svg dentro del mapa; eso hacía que
+           el svg del pin tapara el globito con la cantidad de promos y el
+           ícono. El svg del pin queda debajo y los spans (ícono y globito)
+           encima, en orden del DOM. */
+        .app-pin .app-pin-body > svg { z-index: 0; }
+        .app-pin .app-pin-body > span { z-index: 1; }
         .app-pin .app-pin-body {
           /* La sombra va acá (y no inline) para que el hover pueda cambiarla:
              un estilo inline le gana a la regla :hover. */
@@ -605,6 +618,33 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         @keyframes app-user-pulse {
           0% { transform: scale(0.55); opacity: 0.9; }
           100% { transform: scale(1.4); opacity: 0; }
+        }
+        /* Botón GPS con el mismo diseño que el pin "Mi ubicación": círculo
+           azul con borde blanco y anillos que se expanden. */
+        .gps-btn { background: transparent; border: none; padding: 0; cursor: pointer; }
+        .gps-btn-dot {
+          position: relative; z-index: 2;
+          display: grid; place-items: center;
+          width: 100%; height: 100%; border-radius: 9999px;
+          background: radial-gradient(circle at 35% 30%, #60a5fa 0%, #2563eb 60%, #1d4ed8 100%);
+          border: 3px solid #fff;
+          box-shadow: 0 2px 8px rgba(35,31,26,0.35), 0 0 16px rgba(59,130,246,0.65);
+          transition: transform 0.15s ease;
+        }
+        .gps-btn:hover .gps-btn-dot { transform: scale(1.06); }
+        .gps-btn:active .gps-btn-dot { transform: scale(0.94); }
+        .gps-btn-ring {
+          position: absolute; inset: 0; z-index: 1; pointer-events: none;
+          border-radius: 9999px; border: 2px solid #3b82f6;
+          animation: gps-btn-ring 1.9s ease-out infinite;
+        }
+        .gps-btn-ring-2 { animation-delay: 0.95s; border-color: #60a5fa; }
+        @keyframes gps-btn-ring {
+          0% { transform: scale(0.9); opacity: 0.85; }
+          100% { transform: scale(1.45); opacity: 0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .gps-btn-ring { animation: none; }
         }
         /* Popup de comercio: tarjeta blanca con la lista de sus promos. El
            contenido lo arma el propio popup, así que se saca el padding y el
@@ -699,28 +739,16 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         onClick={centrarEnUbicacion}
         aria-label="Centrar en mi ubicación"
         title="Centrar en mi ubicación"
-        className="absolute bottom-6 right-6 z-[1000] grid h-14 w-14 place-items-center rounded-full border-2 border-brand bg-white text-brand shadow-card transition-transform hover:scale-105 active:scale-95 sm:h-16 sm:w-16"
+        className="gps-btn absolute bottom-6 right-6 z-[1000] grid h-14 w-14 place-items-center sm:h-16 sm:w-16"
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className={`h-7 w-7 sm:h-8 sm:w-8 ${locating ? 'animate-spin' : ''}`}
-          aria-hidden="true"
-        >
-          {locating ? (
-            // Mientras busca el GPS, un anillo girando en vez del crosshair.
-            <path d="M21 12a9 9 0 1 1-6.22-8.56" />
-          ) : (
-            <>
-              <circle cx="12" cy="12" r="3" />
-              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
-            </>
+        <span className="gps-btn-ring" aria-hidden="true" />
+        <span className="gps-btn-ring gps-btn-ring-2" aria-hidden="true" />
+        <span className="gps-btn-dot" aria-hidden="true">
+          {locating && (
+            // Mientras busca el GPS, un arco blanco girando dentro del punto.
+            <span className="absolute inset-2 animate-spin rounded-full border-2 border-white/35 border-t-white" />
           )}
-        </svg>
+        </span>
       </button>
 
       {locError && (

@@ -4,6 +4,9 @@ import vercel from '@astrojs/vercel';
 
 export default defineConfig({
   output: 'server',
+  // La toolbar de desarrollo de Astro se posiciona abajo al centro y tapaba
+  // el botón central de Reels de la barra de navegación.
+  devToolbar: { enabled: false },
   adapter: vercel({
     webAnalytics: { enabled: true },
   }),

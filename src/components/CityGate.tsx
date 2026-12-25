@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
-type Status = 'idle' | 'manual' | 'resolving';
+type Status = 'idle' | 'resolving';
 
 interface CityOption {
   id: string;
@@ -86,7 +86,8 @@ export default function CityGate({ initialCity }: Props) {
     setErrorMsg(null);
 
     if (!('geolocation' in navigator)) {
-      setStatus('manual');
+      setStatus('idle');
+      setErrorMsg('Tu navegador no permite usar la ubicación. Escribí tu ciudad manualmente.');
       return;
     }
 
@@ -101,15 +102,15 @@ export default function CityGate({ initialCity }: Props) {
             persistCity(data.city, { lat: pos.coords.latitude, lon: pos.coords.longitude });
           } else {
             setErrorMsg('No pudimos identificar tu ciudad automáticamente.');
-            setStatus('manual');
+            setStatus('idle');
           }
         } catch {
           setErrorMsg('Hubo un problema resolviendo tu ubicación.');
-          setStatus('manual');
+          setStatus('idle');
         }
       },
       () => {
-        setStatus('manual');
+        setStatus('idle');
       },
       { enableHighAccuracy: false, timeout: 8000 },
     );
@@ -129,6 +130,10 @@ export default function CityGate({ initialCity }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="city-gate-title"
+      onClick={(e) => {
+        // Click afuera de la tarjeta (sobre el fondo) cierra el modal.
+        if (e.target === e.currentTarget) setOpen(false);
+      }}
     >
       <div className="card w-full max-w-sm p-6">
         <h2 id="city-gate-title" className="text-xl font-semibold">
@@ -138,56 +143,50 @@ export default function CityGate({ initialCity }: Props) {
           Usamos tu ciudad para mostrarte promociones cerca tuyo.
         </p>
 
-        {status !== 'manual' ? (
-          <div className="mt-5 flex flex-col gap-2">
-            <button
-              onClick={detectLocation}
-              disabled={status === 'resolving'}
-              className="btn-primary w-full"
-            >
-              {status === 'resolving' ? 'Buscando tu ubicación…' : 'Usar mi ubicación actual'}
-            </button>
-            <button onClick={() => setStatus('manual')} className="btn-secondary w-full">
-              Escribir mi ciudad
-            </button>
+        <button
+          onClick={detectLocation}
+          disabled={status === 'resolving'}
+          className="btn-primary mt-5 w-full"
+        >
+          {status === 'resolving' ? 'Buscando tu ubicación…' : 'Usar mi ubicación actual'}
+        </button>
+
+        {/* La ciudad también se puede escribir directamente acá, sin pasar a
+            otra pantalla: el autocomplete filtra contra la base de ciudades. */}
+        <form onSubmit={submitManual} className="mt-4 flex flex-col gap-2">
+          {errorMsg && <p className="text-sm text-brand-dark">{errorMsg}</p>}
+          <label htmlFor="manual-city" className="text-sm font-medium text-ink">
+            O escribí tu ciudad
+          </label>
+          <div className="relative">
+            <input
+              id="manual-city"
+              value={cityQuery}
+              onChange={(e) => setCityQuery(e.target.value)}
+              placeholder="Ej: Tandil"
+              className="input-field"
+              autoComplete="off"
+            />
+            {cityOptions.length > 0 && !selectedCity && (
+              <ul className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-card border border-ink-soft/20 bg-white text-sm shadow-lg">
+                {cityOptions.map((opt) => (
+                  <li key={opt.id}>
+                    <button
+                      type="button"
+                      onClick={() => pickCity(opt)}
+                      className="w-full px-3 py-2 text-left hover:bg-ink-soft/10"
+                    >
+                      {opt.nombre}, {opt.provincia}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-        ) : (
-          <form onSubmit={submitManual} className="mt-5 flex flex-col gap-2">
-            {errorMsg && <p className="text-sm text-brand-dark">{errorMsg}</p>}
-            <label htmlFor="manual-city" className="sr-only">
-              Tu ciudad
-            </label>
-            <div className="relative">
-              <input
-                id="manual-city"
-                autoFocus
-                value={cityQuery}
-                onChange={(e) => setCityQuery(e.target.value)}
-                placeholder="Ej: Tandil"
-                className="input-field"
-                autoComplete="off"
-              />
-              {cityOptions.length > 0 && !selectedCity && (
-                <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-auto rounded-card border border-ink-soft/20 bg-white text-sm shadow-lg">
-                  {cityOptions.map((opt) => (
-                    <li key={opt.id}>
-                      <button
-                        type="button"
-                        onClick={() => pickCity(opt)}
-                        className="w-full px-3 py-2 text-left hover:bg-ink-soft/10"
-                      >
-                        {opt.nombre}, {opt.provincia}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <button type="submit" className="btn-primary w-full" disabled={!selectedCity}>
-              Confirmar ciudad
-            </button>
-          </form>
-        )}
+          <button type="submit" className="btn-secondary w-full" disabled={!selectedCity}>
+            Confirmar ciudad
+          </button>
+        </form>
       </div>
     </div>
   );

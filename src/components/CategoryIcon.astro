@@ -1,0 +1,29 @@
+---
+import { getCategoryIconPath } from '../lib/categoryIcons';
+
+interface Props {
+  /** Nombre de la categoría (se usa para elegir el ícono relacionado). */
+  name?: string;
+  size?: number;
+  strokeWidth?: number;
+}
+const { name = '', size = 24, strokeWidth = 1.75 } = Astro.props;
+
+// Los paths viven en `src/lib/categoryIcons.ts` para compartirlos con los
+// pines del mapa (MapView), que arman su SVG como string para Leaflet.
+const contenido = getCategoryIconPath(name);
+---
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width={strokeWidth}
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+  set:html={contenido}
+/>

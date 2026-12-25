@@ -1,0 +1,9 @@
+---
+import Layout from '../layouts/Layout.astro';
+import Reels from '../components/Reels.tsx';
+---
+<Layout title="Reels — PromosApp" description="Descubrí promociones en formato reels." hideFooter>
+  <main class="flex-1 bg-[#0b0a09]">
+    <Reels client:only="react" />
+  </main>
+</Layout>

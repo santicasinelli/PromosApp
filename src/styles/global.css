@@ -18,15 +18,13 @@
 
 @layer base {
   html {
-    /* El fondo del canvas (html) es lo que iOS pinta debajo del pie y en el
-       rubber-band del scroll. En rojo de marca para que el color del footer
-       "continúe" hacia abajo hasta el borde. El contenido va sobre `body`
-       (blanco), así que el rojo sólo se ve por debajo del pie / al rebotar. */
-    @apply bg-brand text-ink font-body scroll-smooth;
+    /* Fondo blanco para el canvas y el overscroll. El contenido de las
+       páginas usa un gris muy leve y las tarjetas siguen en blanco. */
+    @apply bg-white text-ink font-body scroll-smooth;
     scrollbar-width: none;
   }
   body {
-    @apply bg-brand;
+    @apply bg-white;
   }
   * {
     scrollbar-width: none;

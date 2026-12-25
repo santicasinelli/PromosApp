@@ -1,39 +1,30 @@
 ---
 import type { CategoryData } from '../lib/promos';
+import CategoryIcon from './CategoryIcon.astro';
+import SearchBar from './SearchBar.astro';
 
 interface Props {
   categories: CategoryData[];
 }
 const { categories } = Astro.props;
 ---
-<section aria-label="Categorías" class="bg-white rounded-t-[2rem] pb-0">
-  {/* Div aparte para bajar las tarjetas de categorías sin mover los bordes
-      redondeados: la curva vive en el borde superior de esta hoja, así que
-      el aire de arriba va en un div propio (y no en un padding de la
-      sección) y se puede ajustar sin tocar el redondeo. */}
-  <div class="h-12" aria-hidden="true"></div>
+<section aria-label="Categorías" class="pb-0">
+  {/* Barra de búsqueda: antes vivía en el header, ahora ocupa el aire de
+      arriba de las categorías. */}
+  <div class="mx-auto w-full max-w-6xl px-4 pb-2 pt-1">
+    <SearchBar showFilters />
+  </div>
   <div class="overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
   <div class="mx-auto flex w-max items-center gap-3 px-4 pb-2">
     {categories.map((c) => (
       <a
         href={`/buscar?categoria=${c.id}`}
         title={c.nombre}
-        class="group flex h-36 w-24 shrink-0 flex-col overflow-hidden rounded-card bg-white text-center transition-colors"
+        class="group flex h-36 w-24 shrink-0 flex-col overflow-hidden rounded-card border border-sand-200 bg-white text-center shadow-sm transition-colors"
       >
-        {c.image_url ? (
-          <img
-            src={c.image_url}
-            alt={c.nombre}
-            width={96}
-            height={96}
-            loading="lazy"
-            class="h-24 w-full shrink-0 object-cover"
-          />
-        ) : (
-          <div class="flex h-24 w-full shrink-0 items-center justify-center bg-sand-200 text-2xl font-medium text-ink-soft">
-            {c.nombre.charAt(0)}
-          </div>
-        )}
+        <div class="flex h-24 w-full shrink-0 items-center justify-center bg-white text-brand transition-colors group-hover:bg-brand/5">
+          <CategoryIcon name={c.nombre} size={36} />
+        </div>
         <span class="flex flex-1 items-center justify-center px-1 text-xs font-medium leading-snug text-ink transition-colors line-clamp-2 group-hover:text-brand">
           {c.nombre}
         </span>

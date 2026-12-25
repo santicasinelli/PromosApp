@@ -1,26 +1,9 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import SearchResults from '../components/SearchResults.tsx';
-import FilterBar from '../components/FilterBar.astro';
 ---
-<Layout title="Buscar promociones — PromosApp" showSearch>
-  <!-- El filtro viaja en la URL, así que el bar también va acá: si solo
-       estuviera en la home, al aterrizar en /buscar no habría forma de ver
-       cuál está activo ni de cambiarlo sin volver atrás. Va fuera del `main`
-       (como en la home) para que el `main` pueda taparlo al scrollear: la
-       banda va con `z-[-1]` y el contenido de los resultados pasa por
-       encima. -->
-  <FilterBar />
-  <main class="flex-1 bg-white">
-    {/* Igual que en la home: la hoja blanca de resultados entra con las
-        esquinas superiores redondeadas, apenas debajo de la banda de filtros,
-        y por esas curvas se ve el rojo del bloque de abajo (que queda por
-        detrás de la hoja). El bloque rojo no lleva padding: la separación con
-        la banda es 0 y el aire de arriba va dentro de la hoja. */}
-    <div class="bg-brand">
-      <section class="bg-white rounded-t-[2rem]">
-        <SearchResults client:load />
-      </section>
-    </div>
+<Layout title="Buscar promociones — PromosApp" showSearch showFilters>
+  <main class="flex-1 bg-[#F8F8F8]">
+    <SearchResults client:load />
   </main>
 </Layout>

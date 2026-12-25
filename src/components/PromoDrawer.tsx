@@ -221,7 +221,7 @@ export default function PromoDrawer() {
 
         {/* Badge de oferta: centrado y pegado al borde superior de la vista. */}
         {offerLabel && (
-          <span className="absolute left-1/2 top-0 z-20 inline-block max-w-[calc(100%-3rem)] -translate-x-1/2 truncate rounded-b-md rounded-t-none bg-offer px-2 py-1 text-xs font-extrabold uppercase italic leading-tight text-ink shadow-sm">
+          <span className="absolute left-1/2 top-0 z-20 inline-block max-w-[calc(100%-3rem)] -translate-x-1/2 truncate rounded-b-md rounded-t-none bg-brand px-2.5 py-1 text-[13px] font-extrabold uppercase italic leading-tight text-white shadow-sm">
             {offerLabel}
           </span>
         )}

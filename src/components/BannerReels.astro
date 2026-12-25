@@ -1,0 +1,272 @@
+---
+// Banner de la home armado en código (HTML/CSS/SVG) con el estilo de los
+// banners rojos de inicio: tarjeta roja, título liviano + negrita, palabra
+// amarilla, botón amarillo, mascota 3D a la izquierda y regalo a la derecha.
+// Todo escala con el ancho del banner usando container queries (cqw), así se
+// ve nítido en mobile y en desktop sin depender de una imagen.
+---
+
+<div class="cb" data-banner-reels>
+  <div class="cb-bg" aria-hidden="true"></div>
+  <div class="cb-card" aria-hidden="true"></div>
+
+  <div class="cb-content">
+    <p class="cb-line cb-line-1">
+      <span class="cb-light">Descubrí las</span>{' '}<span class="cb-bold">PROMOS</span>
+    </p>
+    <p class="cb-line cb-line-2">
+      <span class="cb-light">en</span>{' '}<span class="cb-bold">REELS</span>{' '}<span class="cb-light">de tu</span>{' '}<span class="cb-bold cb-yellow">CIUDAD</span>
+    </p>
+    <a class="cb-cta" href="/reels">Ver REELS</a>
+  </div>
+
+  <img
+    class="cb-mascot"
+    src="/elementos3d/mascota_apuntando_abajo.png"
+    alt=""
+    aria-hidden="true"
+    draggable="false"
+    loading="lazy"
+  />
+
+  <svg
+    class="cb-gift"
+    viewBox="0 0 190 230"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <defs>
+      <linearGradient id="cb-box-front" x1="34" y1="68" x2="152" y2="214" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#ffffff"></stop>
+        <stop offset="0.5" stop-color="#f1f3f5"></stop>
+        <stop offset="1" stop-color="#c9cfd7"></stop>
+      </linearGradient>
+      <linearGradient id="cb-box-side" x1="150" y1="82" x2="182" y2="212" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#e4e7eb"></stop>
+        <stop offset="1" stop-color="#a7afba"></stop>
+      </linearGradient>
+      <linearGradient id="cb-lid-front" x1="30" y1="60" x2="140" y2="104" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#ffffff"></stop>
+        <stop offset="1" stop-color="#dfe3e8"></stop>
+      </linearGradient>
+      <linearGradient id="cb-lid-side" x1="152" y1="66" x2="184" y2="100" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#eef0f2"></stop>
+        <stop offset="1" stop-color="#bcc3cc"></stop>
+      </linearGradient>
+      <linearGradient id="cb-ribbon" x1="80" y1="60" x2="112" y2="206" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#ff656c"></stop>
+        <stop offset="0.35" stop-color="#e5232b"></stop>
+        <stop offset="1" stop-color="#a31018"></stop>
+      </linearGradient>
+      <linearGradient id="cb-bow-left" x1="34" y1="30" x2="86" y2="70" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#ff5e65"></stop>
+        <stop offset="0.55" stop-color="#dd1c25"></stop>
+        <stop offset="1" stop-color="#a20e16"></stop>
+      </linearGradient>
+      <linearGradient id="cb-bow-right" x1="102" y1="28" x2="156" y2="72" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#ff6a70"></stop>
+        <stop offset="0.55" stop-color="#e02029"></stop>
+        <stop offset="1" stop-color="#a50f18"></stop>
+      </linearGradient>
+      <linearGradient id="cb-ribbon-side" x1="166" y1="100" x2="180" y2="206" gradientUnits="userSpaceOnUse">
+        <stop offset="0" stop-color="#c2151d"></stop>
+        <stop offset="1" stop-color="#860a11"></stop>
+      </linearGradient>
+    </defs>
+
+    <g transform="rotate(7 100 130)">
+      <!-- Caja: frente, lateral y tapa -->
+      <rect x="32" y="82" width="118" height="128" rx="12" fill="url(#cb-box-front)"></rect>
+      <path
+        d="M150 86 C156 86 160 90 161 96 L173 108 C178 112 181 118 181 124 L181 198 C181 204 177 208 171 209 L150 211 Z"
+        fill="url(#cb-box-side)"
+      ></path>
+      <rect x="24" y="64" width="132" height="38" rx="11" fill="url(#cb-lid-front)"></rect>
+      <path
+        d="M156 68 C162 68 166 72 168 78 L181 88 C185 91 187 96 187 101 L187 100 C187 104 184 107 180 107 L156 107 Z"
+        fill="url(#cb-lid-side)"
+      ></path>
+
+      <!-- Cinta vertical (frente y lateral) -->
+      <rect x="79" y="64" width="28" height="146" rx="3" fill="url(#cb-ribbon)"></rect>
+      <path d="M156 86 L172 101 L172 205 L156 210 Z" fill="url(#cb-ribbon-side)" opacity="0.9"></path>
+
+      <!-- Brillo de la caja -->
+      <rect x="40" y="92" width="10" height="96" rx="5" fill="#ffffff" opacity="0.65"></rect>
+      <rect x="36" y="72" width="76" height="7" rx="3.5" fill="#ffffff" opacity="0.8"></rect>
+
+      <!-- Moño -->
+      <path
+        d="M92 61 C72 26 34 18 30 42 C27 62 55 72 92 61 Z"
+        fill="url(#cb-bow-left)"
+      ></path>
+      <path
+        d="M84 56 C70 38 48 32 44 44 C42 53 58 58 84 56 Z"
+        fill="#8f0b12"
+        opacity="0.55"
+      ></path>
+      <path
+        d="M48 36 C56 31 66 34 76 41"
+        stroke="#ffb3b6"
+        stroke-width="3.5"
+        stroke-linecap="round"
+        opacity="0.75"
+      ></path>
+
+      <path
+        d="M98 61 C118 26 156 18 160 42 C163 62 135 72 98 61 Z"
+        fill="url(#cb-bow-right)"
+      ></path>
+      <path
+        d="M106 56 C120 38 142 32 146 44 C148 53 132 58 106 56 Z"
+        fill="#8f0b12"
+        opacity="0.5"
+      ></path>
+      <path
+        d="M142 36 C134 31 124 34 114 41"
+        stroke="#ffb3b6"
+        stroke-width="3.5"
+        stroke-linecap="round"
+        opacity="0.75"
+      ></path>
+
+      <path d="M90 63 C78 82 72 94 64 108 L78 104 C84 90 90 78 98 64 Z" fill="#b3121a"></path>
+      <path d="M100 63 C112 82 118 94 126 108 L112 104 C106 90 100 78 92 64 Z" fill="#c4161f"></path>
+
+      <ellipse cx="95" cy="61" rx="12" ry="11" fill="url(#cb-ribbon)"></ellipse>
+      <ellipse cx="92" cy="57" rx="4.5" ry="3" fill="#ffb5b8" opacity="0.65"></ellipse>
+    </g>
+  </svg>
+</div>
+
+<style>
+  .cb {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1366 / 357;
+    overflow: hidden;
+    container-type: inline-size;
+    font-family: 'Google Sans Flex', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .cb-bg {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(115% 150% at 96% 0%, #e61717 0%, #cf0e10 30%, #a80708 66%, #860202 100%),
+      linear-gradient(100deg, #850202 0%, #ab0708 55%, #db1011 100%);
+  }
+
+  .cb-card {
+    position: absolute;
+    left: 11.1cqw;
+    right: 11.2cqw;
+    top: 1.98cqw;
+    bottom: 2.34cqw;
+    border-radius: 2.1cqw;
+    background: linear-gradient(100deg, #e32626 0%, #e72c2c 44%, #f83d3d 100%);
+    box-shadow:
+      inset 0 0.15cqw 0 rgba(255, 255, 255, 0.22),
+      0 0.9cqw 2cqw rgba(74, 0, 0, 0.32);
+  }
+
+  .cb-content {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: 3.55cqw;
+    text-align: center;
+    color: #fff;
+  }
+
+  .cb-line {
+    margin: 0;
+    white-space: nowrap;
+    line-height: 1.06;
+    letter-spacing: -0.015em;
+    text-shadow: 0 0.15cqw 0.4cqw rgba(110, 0, 0, 0.22);
+  }
+
+  .cb-line-1 {
+    font-size: 5.35cqw;
+  }
+
+  .cb-line-2 {
+    font-size: 5.05cqw;
+  }
+
+  .cb-light {
+    font-weight: 300;
+  }
+
+  .cb-bold {
+    font-weight: 750;
+  }
+
+  .cb-yellow {
+    color: #f9ec57;
+  }
+
+  .cb-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40cqw;
+    height: 4.95cqw;
+    margin-top: 3.85cqw;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #fdf45f 0%, #f5e158 52%, #e8c84a 100%);
+    box-shadow:
+      0 0.3cqw 0.8cqw rgba(110, 0, 0, 0.35),
+      inset 0 0.14cqw 0.18cqw rgba(255, 255, 255, 0.65),
+      inset 0 -0.2cqw 0.3cqw rgba(185, 135, 0, 0.22);
+    color: #e32828;
+    font-size: 3.25cqw;
+    font-weight: 750;
+    letter-spacing: -0.01em;
+    line-height: 1;
+    text-decoration: none;
+    transition: transform 0.18s ease, filter 0.18s ease;
+  }
+
+  .cb-cta:hover {
+    transform: scale(1.035);
+    filter: brightness(1.04);
+  }
+
+  .cb-cta:active {
+    transform: scale(0.98);
+  }
+
+  .cb-mascot {
+    position: absolute;
+    z-index: 3;
+    left: -7.4cqw;
+    bottom: -1.4cqw;
+    width: 31.5cqw;
+    height: auto;
+    pointer-events: none;
+    user-select: none;
+    transform: scaleX(-1);
+    filter: drop-shadow(0 1cqw 1.1cqw rgba(70, 0, 0, 0.32));
+  }
+
+  .cb-gift {
+    position: absolute;
+    z-index: 3;
+    right: -1.2cqw;
+    bottom: -2cqw;
+    width: 19.5cqw;
+    height: auto;
+    pointer-events: none;
+    transform: rotate(2deg);
+    transform-origin: 60% 85%;
+    filter: drop-shadow(0 1cqw 1.2cqw rgba(74, 0, 0, 0.38));
+  }
+</style>

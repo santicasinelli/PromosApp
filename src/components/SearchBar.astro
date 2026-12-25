@@ -1,0 +1,80 @@
+---
+interface Props {
+  showFilters?: boolean;
+  class?: string;
+}
+const { showFilters = false, class: className = '' } = Astro.props;
+
+// El botón de filtros del buscador se pinta como activo si la URL ya trae
+// algún filtro (por ejemplo al aterrizar en /buscar?filtro=nuevas).
+const hasActiveFilters = showFilters && Astro.url.searchParams.getAll('filtro').length > 0;
+---
+<form
+  id="search-bar"
+  action="/buscar"
+  method="get"
+  role="search"
+  transition:name="search-bar"
+  class={`w-full ${className}`}
+>
+  <div class="relative">
+    {/* La lupa pasó al lado izquierdo del campo: sigue siendo el botón
+        de envío del formulario. */}
+    <button
+      type="submit"
+      aria-label="Buscar"
+      class="absolute left-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-brand transition-colors hover:bg-brand-light"
+    >
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" class="h-5 w-5" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"/>
+        <path d="m21 21-4.3-4.3"/>
+      </svg>
+    </button>
+    <input
+      type="search"
+      name="q"
+      placeholder="Buscar promociones…"
+      aria-label="Buscar promociones"
+      class={`w-full rounded-full border border-sand-300 bg-sand-50 py-2 pl-10 text-base text-ink placeholder:text-ink-soft/60 focus:border-brand-light focus:outline-none focus:ring-2 focus:ring-brand-light sm:text-sm ${
+        showFilters ? 'pr-11' : 'pr-4'
+      }`}
+    />
+    {/* El botón de filtros ocupa el lugar que antes tenía la lupa. */}
+    {showFilters && (
+      <button
+        type="button"
+        data-filter-open
+        aria-label="Abrir filtros"
+        aria-haspopup="dialog"
+        aria-expanded="false"
+        aria-controls="filter-panel"
+        class={`absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full transition-colors ${
+          hasActiveFilters
+            ? 'bg-brand text-white hover:bg-brand-dark'
+            : 'text-brand hover:bg-brand-light'
+        }`}
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
+          <path d="M3 5h18l-7 8v6l-4-2v-4L3 5Z"/>
+        </svg>
+      </button>
+    )}
+  </div>
+</form>
+
+<style>
+  /* Quita la decoración nativa de input[type=search] (botón ✕ azulado de WebKit) */
+  #search-bar input[type='search']::-webkit-search-cancel-button,
+  #search-bar input[type='search']::-webkit-search-decoration,
+  #search-bar input[type='search']::-webkit-search-results-button,
+  #search-bar input[type='search']::-webkit-search-results-decoration {
+    -webkit-appearance: none;
+    appearance: none;
+    display: none;
+  }
+
+  #search-bar input[type='search'] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+</style>

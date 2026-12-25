@@ -45,7 +45,7 @@ export default function PromoCardReact({ promo }: { promo: PromoCardData }) {
 
           {/* Oferta, sobre la imagen y pegada al borde izquierdo */}
           {offerLabel && (
-            <span className="absolute bottom-2.5 left-0 max-w-[calc(100%-0.625rem)] truncate rounded-r-md bg-offer px-1.5 py-0.5 text-[9px] font-extrabold uppercase italic leading-tight text-ink shadow-sm sm:px-2 sm:text-[10px]">
+            <span className="absolute bottom-2.5 left-0 max-w-[calc(100%-0.625rem)] truncate rounded-r-md bg-brand px-2 py-0.5 text-[10px] font-extrabold uppercase italic leading-tight text-white shadow-sm sm:px-2.5 sm:text-[11px]">
               {offerLabel}
             </span>
           )}
@@ -66,11 +66,6 @@ export default function PromoCardReact({ promo }: { promo: PromoCardData }) {
           <p className="min-w-0 flex-1 truncate font-display text-[13px] font-normal leading-tight tracking-wide text-ink sm:text-[15px]">
             {promo.seller.business_name}
           </p>
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-600 text-white transition-colors group-hover:bg-red-700 sm:h-7 sm:w-7">
-            <svg className="h-3.5 w-3.5 sm:h-4 sm:w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round">
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-          </span>
         </div>
       </button>
     </div>

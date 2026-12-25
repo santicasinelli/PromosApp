@@ -27,8 +27,8 @@ export default {
           DEFAULT: '#E8A93B',
           dark: '#C68824',
         },
-        // Amarillo del badge de oferta ("2x1", "20% OFF"): mucho más claro que
-        // `mustard`, que se reserva para descuentos y acentos de checkout.
+        // Amarillo de acento (enlaces sobre fondo oscuro). El badge de oferta
+        // usa el rojo de marca (`brand`) con texto blanco.
         offer: {
           DEFAULT: '#FFDE59',
         },

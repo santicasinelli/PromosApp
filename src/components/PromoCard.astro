@@ -50,14 +50,14 @@ const offerLabel = promo.offer_label?.trim();
 
       <!-- Oferta, sobre la imagen y pegada al borde izquierdo -->
       {offerLabel && (
-        <span class="absolute bottom-2.5 left-0 max-w-[calc(100%-0.625rem)] truncate rounded-r-md bg-offer px-1.5 py-0.5 text-[9px] font-extrabold uppercase italic leading-tight text-ink shadow-sm sm:px-2 sm:text-[10px]">
+        <span class="absolute bottom-2.5 left-0 max-w-[calc(100%-0.625rem)] truncate rounded-r-md bg-brand px-2 py-0.5 text-[10px] font-extrabold uppercase italic leading-tight text-white shadow-sm sm:px-2.5 sm:text-[11px]">
           {offerLabel}
         </span>
       )}
     </div>
 
     <!-- Footer: logo + nombre a la izquierda. Para el dueño el "Editar" (hermano
-         del botón, pegado a la derecha del footer) reemplaza el "+" -->
+         del botón, pegado a la derecha del footer) va en el extremo derecho -->
     <div class="flex min-h-10 items-center gap-2 p-2 sm:min-h-11 sm:p-2.5">
       {promo.seller.logo_url && (
         <img
@@ -74,13 +74,6 @@ const offerLabel = promo.offer_label?.trim();
       ]}>
         {promo.seller.business_name}
       </p>
-      {!editable && (
-        <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-red-600 text-white transition-colors group-hover:bg-red-700 sm:h-7 sm:w-7">
-          <svg class="h-3.5 w-3.5 sm:h-4 sm:w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </span>
-      )}
     </div>
   </button>
 
