@@ -7,6 +7,29 @@ interface Props {
   categories: CategoryData[];
 }
 const { categories } = Astro.props;
+
+// Si la URL trae una categoría seleccionada, esa pill se pinta activa; si no,
+// "Todos" es la opción activa (fondo rojo y contenido blanco).
+const selectedId = Astro.url.searchParams.get('categoria');
+
+const pills = [
+  { id: null as string | null, nombre: 'Todos', href: '/buscar' },
+  ...categories.map((c) => ({
+    id: c.id,
+    nombre: c.nombre,
+    href: `/buscar?categoria=${c.id}`,
+  })),
+];
+
+const isSelected = (id: string | null) => (id === null ? !selectedId : selectedId === id);
+
+const pillClass = (selected: boolean) =>
+  [
+    'inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition duration-200 active:scale-95 sm:h-12 sm:gap-2.5 sm:px-5 sm:text-[15px]',
+    selected
+      ? 'bg-[linear-gradient(135deg,#EF1619_0%,#C41214_100%)] text-white shadow-[0_6px_16px_-8px_rgba(239,22,25,0.7)]'
+      : 'border border-sand-200 bg-white text-brand shadow-[0_2px_8px_rgba(35,31,26,0.06)] hover:-translate-y-px hover:border-brand/30 hover:bg-brand/[0.04]',
+  ].join(' ');
 ---
 <section aria-label="Categorías" class="pb-0">
   {/* Saludo + barra de búsqueda: ocupan el aire de arriba de las categorías. */}
@@ -17,22 +40,27 @@ const { categories } = Astro.props;
       <SearchBar showFilters />
     </div>
   </div>
+
   <div class="overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-  <div class="mx-auto flex w-max items-center gap-3 px-4 pb-2">
-    {categories.map((c) => (
-      <a
-        href={`/buscar?categoria=${c.id}`}
-        title={c.nombre}
-        class="group flex h-36 w-24 shrink-0 flex-col overflow-hidden rounded-card border border-sand-200 bg-white text-center shadow-sm transition-colors"
-      >
-        <div class="flex h-24 w-full shrink-0 items-center justify-center bg-white text-brand transition-colors group-hover:bg-brand/5">
-          <CategoryIcon name={c.nombre} size={36} class="h-9 w-9 sm:h-10 sm:w-10" />
-        </div>
-        <span class="flex flex-1 items-center justify-center px-1 text-xs font-medium leading-snug text-ink transition-colors line-clamp-2 group-hover:text-brand">
-          {c.nombre}
-        </span>
-      </a>
-    ))}
-  </div>
+    <nav aria-label="Filtrar por categoría" class="mx-auto flex w-max items-center gap-2.5 px-4 pb-3 pt-1 sm:gap-3">
+      {pills.map((pill) => {
+        const selected = isSelected(pill.id);
+        return (
+          <a
+            href={pill.href}
+            title={pill.nombre}
+            aria-current={selected ? 'page' : undefined}
+            class={pillClass(selected)}
+          >
+            <CategoryIcon
+              name={pill.nombre}
+              strokeWidth={2}
+              class="h-[18px] w-[18px] shrink-0 sm:h-5 sm:w-5"
+            />
+            <span>{pill.nombre}</span>
+          </a>
+        );
+      })}
+    </nav>
   </div>
 </section>

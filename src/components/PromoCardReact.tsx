@@ -43,7 +43,7 @@ export default function PromoCardReact({ promo }: { promo: PromoCardData }) {
               className="pointer-events-none absolute left-1.5 top-1.5 z-10 block h-6 w-6 overflow-hidden sm:h-8 sm:w-8"
             >
               <img
-                src="/logoexclusiva.webp"
+                src="/logoapp.webp"
                 alt=""
                 className="h-full w-full object-cover"
                 loading="lazy"

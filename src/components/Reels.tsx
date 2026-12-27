@@ -469,29 +469,30 @@ export default function Reels() {
                 {/* Degradado inferior para que se lea la info sobre la foto */}
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-2/3 bg-gradient-to-t from-black/95 via-black/70 to-transparent" />
 
+                {/* Sello de exclusiva: arriba a la izquierda */}
+                {promo.exclusiva && (
+                  <img
+                    src="/exclusiva.webp"
+                    alt="Exclusiva"
+                    className="pointer-events-none absolute left-4 top-[calc(env(safe-area-inset-top,0px)+1rem)] z-20 h-8 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
+                  />
+                )}
+
                 {/* Información de la promo, abajo sobre la imagen */}
                 <div
                   className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pl-4 pr-[4.5rem] pt-10"
                   style={{ paddingBottom: '0.75rem' }}
                 >
                   <div className="pointer-events-auto">
-                    {(offerLabel || promo.exclusiva) && (
+                    {offerLabel && (
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {offerLabel && (
-                          <span className="inline-block max-w-full truncate rounded-md bg-brand px-2.5 py-0.5 text-xs font-extrabold uppercase italic leading-tight text-white shadow-sm">
-                            {offerLabel}
-                          </span>
-                        )}
-                        {promo.exclusiva && (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-white/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white ring-1 ring-white/30 backdrop-blur-sm">
-                            <img src="/logoexclusiva.webp" alt="" className="h-3.5 w-3.5 rounded-sm object-cover" />
-                            Exclusiva
-                          </span>
-                        )}
+                        <span className="inline-block max-w-full truncate rounded-md bg-brand px-2.5 py-0.5 text-xs font-extrabold uppercase italic leading-tight text-white shadow-sm">
+                          {offerLabel}
+                        </span>
                       </div>
                     )}
 
-                    <div className={`${offerLabel || promo.exclusiva ? 'mt-2' : ''} flex items-center gap-2`}>
+                    <div className={`${offerLabel ? 'mt-2' : ''} flex items-center gap-2`}>
                       {promo.seller.logo_url && (
                         <img
                           src={promo.seller.logo_url}

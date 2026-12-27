@@ -158,34 +158,58 @@ export default function CityGate({ initialCity }: Props) {
           <label htmlFor="manual-city" className="text-sm font-medium text-ink">
             O escribí tu ciudad
           </label>
-          <div className="relative">
-            <input
-              id="manual-city"
-              value={cityQuery}
-              onChange={(e) => setCityQuery(e.target.value)}
-              placeholder="Ej: Tandil"
-              className="input-field"
-              autoComplete="off"
-            />
-            {cityOptions.length > 0 && !selectedCity && (
-              <ul className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-card border border-ink-soft/20 bg-white text-sm shadow-lg">
-                {cityOptions.map((opt) => (
-                  <li key={opt.id}>
-                    <button
-                      type="button"
-                      onClick={() => pickCity(opt)}
-                      className="w-full px-3 py-2 text-left hover:bg-ink-soft/10"
-                    >
-                      {opt.nombre}, {opt.provincia}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+          <div className="flex items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <input
+                id="manual-city"
+                value={cityQuery}
+                onChange={(e) => setCityQuery(e.target.value)}
+                placeholder="Ej: Tandil"
+                className="input-field h-12"
+                autoComplete="off"
+              />
+              {cityOptions.length > 0 && !selectedCity && (
+                <ul className="absolute z-20 mt-1 max-h-48 w-full overflow-auto rounded-card border border-ink-soft/20 bg-white text-sm shadow-lg">
+                  {cityOptions.map((opt) => (
+                    <li key={opt.id}>
+                      <button
+                        type="button"
+                        onClick={() => pickCity(opt)}
+                        className="w-full px-3 py-2 text-left hover:bg-ink-soft/10"
+                      >
+                        {opt.nombre}, {opt.provincia}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <button
+              type="submit"
+              disabled={!selectedCity}
+              aria-label="Confirmar ciudad"
+              title={
+                selectedCity
+                  ? `Confirmar ${selectedCity.nombre}`
+                  : 'Elegí una ciudad de la lista para confirmar'
+              }
+              className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-brand text-white transition-colors hover:bg-brand-dark disabled:cursor-not-allowed disabled:bg-sand-200 disabled:text-ink-soft/45"
+            >
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.6}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m5 12 4.5 4.5L19 7" />
+              </svg>
+            </button>
           </div>
-          <button type="submit" className="btn-secondary w-full" disabled={!selectedCity}>
-            Confirmar ciudad
-          </button>
         </form>
       </div>
     </div>

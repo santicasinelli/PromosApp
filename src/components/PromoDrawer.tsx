@@ -696,16 +696,16 @@ export default function PromoDrawer() {
                 </div>
               )}
 
-              {/* Logo de exclusiva, arriba a la izquierda */}
+              {/* Sello de exclusiva, arriba a la izquierda */}
               {promo.exclusiva && (
                 <span
                   title="Promo exclusiva"
-                  className="promo-detail-fade promo-detail-d3 pointer-events-none absolute left-3 top-3 z-10 block h-9 w-9 overflow-hidden sm:h-10 sm:w-10"
+                  className="promo-detail-fade promo-detail-d3 pointer-events-none absolute left-3 top-3 z-10 block h-8 w-auto sm:h-9"
                 >
                   <img
-                    src="/logoexclusiva.webp"
-                    alt=""
-                    className="h-full w-full object-cover"
+                    src="/exclusiva.webp"
+                    alt="Exclusiva"
+                    className="h-full w-auto object-contain"
                     draggable={false}
                   />
                 </span>
