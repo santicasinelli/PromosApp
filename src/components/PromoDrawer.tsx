@@ -205,18 +205,12 @@ export default function PromoDrawer() {
       return;
     }
 
-    fetch(`/api/promos?ciudad=${encodeURIComponent(city)}`)
+    fetch(`/api/search?ciudad=${encodeURIComponent(city)}&limite=100`)
       .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (cancelled || !data) return;
-        const all: PromoCardData[] = [
-          ...(data.all ?? []),
-          ...(data.nearby ?? []),
-          ...(data.featured ?? []),
-          ...(data.exclusive ?? []),
-        ];
+      .then((rows) => {
+        if (cancelled || !Array.isArray(rows)) return;
         const byId = new Map<string, PromoCardData>();
-        for (const p of all) {
+        for (const p of rows as PromoCardData[]) {
           if (p?.id && !byId.has(p.id)) byId.set(p.id, p);
         }
         const unique = [...byId.values()];

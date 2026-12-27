@@ -43,12 +43,16 @@ export const GET: APIRoute = async ({ url, locals }) => {
   const lon = Number.parseFloat(url.searchParams.get('lon') ?? '');
   const hasCoords = Number.isFinite(lat) && Number.isFinite(lon);
   const radiusM = Number.parseInt(url.searchParams.get('radio') ?? '', 10);
+  // Límite configurable (1..100) para usos que necesitan todas las promos de
+  // la ciudad, como las recomendaciones del detalle de promo.
+  const limiteRaw = Number.parseInt(url.searchParams.get('limite') ?? '', 10);
+  const limite = Number.isFinite(limiteRaw) ? Math.min(100, Math.max(1, limiteRaw)) : 40;
 
   const { data, error } = await locals.supabase.rpc('buscar_promos', {
     p_ciudad: city,
     p_q: q,
     p_categoria_id: categoriaId,
-    p_limite: 40,
+    p_limite: limite,
     p_filtros: filtros.length > 0 ? filtros : null,
     p_lat: hasCoords ? lat : null,
     p_lon: hasCoords ? lon : null,
