@@ -1,25 +1,269 @@
-<footer class="mt-auto border-t border-sand-200 bg-white pb-[env(safe-area-inset-bottom)] text-brand">
-  <!-- Aire compacto: el footer acompaña sin robarle espacio al contenido. -->
-  <div class="mx-auto flex max-w-6xl flex-col items-center gap-1.5 px-6 pb-3 pt-2 text-xs sm:flex-row sm:justify-center">
-    <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-      <a
-        href="https://instagram.com/promosapp.ar"
-        target="_blank"
-        rel="noopener noreferrer"
-        class="inline-flex items-center gap-1 transition-colors hover:text-brand-dark"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 shrink-0">
-          <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
-        </svg>
-        @promosapp.ar
-      </a>
-      <a href="mailto:promosappcontact@gmail.com" class="inline-flex items-center gap-1 transition-colors hover:text-brand-dark">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 shrink-0">
-          <rect x="2" y="4" width="20" height="16" rx="2"/>
-          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
-        </svg>
-        promosappcontact@gmail.com
-      </a>
+---
+const year = new Date().getFullYear();
+
+// Columnas de enlaces: mismo esquema que el footer de referencia (título en
+// mayúsculas + links con flecha al hacer hover), con las secciones reales de
+// PromosApp.
+const columns = [
+  {
+    title: 'Explorar',
+    links: [
+      { label: 'Inicio', href: '/' },
+      { label: 'Mapa', href: '/mapa' },
+      { label: 'Reels', href: '/reels' },
+      { label: 'Buscar', href: '/buscar' },
+    ],
+  },
+  {
+    title: 'Mi cuenta',
+    links: [
+      { label: 'Mi perfil', href: '/cuenta/perfil' },
+      { label: 'Ingresar', href: '/login' },
+      { label: 'Crear cuenta', href: '/register' },
+    ],
+  },
+  {
+    title: 'Comercios',
+    links: [
+      { label: 'Mi comercio', href: '/seller/comercio' },
+      { label: 'Plan Pro', href: '/seller/plan-pro' },
+      { label: 'Ayuda', href: '/ayuda' },
+    ],
+  },
+];
+
+const socialClass =
+  'inline-flex h-[34px] items-center gap-1.5 rounded-[10px] bg-sand-50 px-2 text-xs font-medium text-brand transition duration-200 hover:-translate-y-px hover:bg-brand/10 hover:text-brand-dark';
+---
+<footer
+  class="relative mt-auto overflow-hidden border-t border-sand-200 bg-white pb-[calc(env(safe-area-inset-bottom,0px)+1.75rem)] pt-10 text-ink sm:pt-14 lg:pt-[60px]"
+>
+  {/* Línea superior y resplandor suave con el rojo de marca */}
+  <div
+    aria-hidden="true"
+    class="pointer-events-none absolute inset-x-0 top-0 h-px"
+    style="background: linear-gradient(90deg, transparent, rgba(239,22,25,0.5) 30%, rgba(239,22,25,0.2) 70%, transparent);"
+  ></div>
+  <div
+    aria-hidden="true"
+    class="pointer-events-none absolute -bottom-[40%] left-1/2 h-[460px] w-[min(900px,120%)] -translate-x-1/2"
+    style="background: radial-gradient(50% 50% at 50% 50%, rgba(239,22,25,0.06), transparent 70%);"
+  ></div>
+
+  <div class="relative mx-auto w-full max-w-[1180px] px-5 sm:px-8 lg:px-12">
+    {/* En móvil se apila: marca -> novedades -> columnas de enlaces.
+        Desde md: marca a la izquierda y novedades (banner) a la derecha, con
+        las columnas debajo. Desde 1180px: marca | columnas | novedades. */}
+    <div
+      class="flex flex-col gap-8 md:grid md:grid-cols-[minmax(0,1fr)_320px] md:items-start md:gap-x-8 md:gap-y-8 min-[1180px]:grid-cols-[356px_repeat(3,minmax(0,1fr))_356px] min-[1180px]:gap-x-6"
+    >
+      {/* Marca: logo, bajada y redes */}
+      <div class="min-w-0">
+        <a href="/" class="inline-flex items-center" aria-label="PromosApp — Inicio">
+          <img src="/logo.webp" alt="PromosApp" width="1184" height="337" class="block h-7 w-auto object-contain" />
+        </a>
+        <p class="mt-3.5 max-w-[260px] text-[13px] leading-[1.65] text-ink-soft">
+          Las mejores promos de tu ciudad, cerca tuyo. Ahorrá en tus comercios favoritos.
+        </p>
+        <div class="mt-[18px] flex flex-nowrap items-center gap-1.5">
+          <a
+            href="https://instagram.com/promosapp.ar"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Instagram de PromosApp"
+            class={`${socialClass} shrink-0`}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0">
+              <rect x="3" y="3" width="18" height="18" rx="5.2" stroke="currentColor" stroke-width="1.8"></rect>
+              <circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="1.8"></circle>
+              <circle cx="17.1" cy="6.9" r="1.25" fill="currentColor"></circle>
+            </svg>
+            <span>@promosapp.ar</span>
+          </a>
+          <a
+            href="mailto:promosappcontact@gmail.com"
+            title="promosappcontact@gmail.com"
+            class={`${socialClass} min-w-0`}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="shrink-0">
+              <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+              <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+            </svg>
+            <span class="truncate">promosappcontact@gmail.com</span>
+          </a>
+        </div>
+      </div>
+
+      {/* Newsletter: banner rojo con mascota, texto y campo de email */}
+      <div class="min-w-0 min-[1180px]:order-last">
+        <div
+          class="relative overflow-hidden rounded-[20px] px-4 py-4 text-white shadow-[0_16px_32px_-18px_rgba(239,22,25,0.7)] sm:px-5 sm:py-5"
+          style="background: linear-gradient(135deg, #EF1619 0%, #C41214 100%);"
+        >
+          <div aria-hidden="true" class="pointer-events-none absolute -right-12 -top-16 h-44 w-44 rounded-full bg-white/10 blur-2xl"></div>
+
+          <div class="relative">
+            <div class="flex items-end gap-2">
+              <div class="min-w-0 flex-1 pb-0.5">
+                <h3 class="text-balance font-display text-[20px] font-bold leading-[1.12] tracking-[-0.01em] text-white sm:text-[21px] min-[1180px]:text-[22px]">
+                  ¿Querés enterarte de todas las promos?
+                </h3>
+                <p class="mt-1.5 text-[12.5px] leading-snug text-white/85 sm:text-[13px]">
+                  No te pierdas ninguna.
+                </p>
+              </div>
+              <span
+                class="relative block h-[88px] w-[72px] shrink-0 overflow-hidden sm:h-[102px] sm:w-[84px]"
+                aria-hidden="true"
+              >
+                <img
+                  src="/elementos3d/mascota_apuntando_abajo.png"
+                  alt=""
+                  draggable="false"
+                  loading="lazy"
+                  class="absolute left-[-30px] top-[-7.5px] h-auto w-[135.6px] max-w-none sm:left-[-35px] sm:top-[-8.75px] sm:w-[158.2px]"
+                />
+              </span>
+            </div>
+
+            {/* Campo de email: ocupa todo el ancho del banner */}
+            <div class="mt-3.5" data-newsletter-box>
+              <form data-footer-newsletter data-has-value="false" novalidate class="group relative">
+                <input
+                  type="email"
+                  name="email"
+                  data-newsletter-email
+                  placeholder="Tu email"
+                  aria-label="Tu email"
+                  autocomplete="email"
+                  class="h-11 w-full rounded-full border-0 bg-white pl-4 pr-12 text-base text-ink shadow-[0_2px_8px_rgba(80,0,0,0.18)] placeholder:text-ink-soft/60 focus:outline-none focus:ring-2 focus:ring-white/80 sm:h-12 sm:text-sm"
+                />
+                <button
+                  type="submit"
+                  aria-label="Suscribirme"
+                  class="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 scale-75 place-items-center rounded-full text-brand opacity-0 transition duration-150 hover:bg-brand/10 focus-visible:opacity-100 active:scale-90 pointer-events-none group-data-[has-value=true]:pointer-events-auto group-data-[has-value=true]:scale-100 group-data-[has-value=true]:opacity-100 sm:h-9 sm:w-9"
+                >
+                  <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M22 2 11 13"></path>
+                    <path d="M22 2 15 22l-4-9-9-4Z"></path>
+                  </svg>
+                </button>
+                <p data-newsletter-error class="hidden pt-2 text-[12px] font-semibold leading-snug text-white" role="alert">
+                  Ingresá un email válido.
+                </p>
+              </form>
+              <div
+                data-newsletter-success
+                class="hidden items-center gap-2.5 rounded-[14px] border border-white/30 bg-white/15 px-4 py-3"
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="shrink-0 text-white">
+                  <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"></circle>
+                  <path d="M4.9 8.2l2.1 2.1 4.1-4.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+                <span class="text-[13px] font-semibold leading-snug text-white">¡Listo! Ya estás suscripto.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Columnas de enlaces: en desktop (>=1180px) se disuelven para ocupar
+          las tres columnas centrales del grid principal. */}
+      <div class="grid grid-cols-3 gap-x-4 gap-y-6 sm:gap-x-8 md:col-span-2 md:mx-auto md:w-full md:max-w-[600px] min-[1180px]:contents">
+        {columns.map((column) => (
+          <div class="flex min-w-0 flex-col items-center text-center min-[1180px]:items-start min-[1180px]:text-left">
+            <h3 class="mb-3.5 text-xs font-bold uppercase leading-none tracking-[0.06em] text-ink/90">
+              {column.title}
+            </h3>
+            <ul class="flex flex-col gap-2.5">
+              {column.links.map((link) => (
+                <li>
+                  <a
+                    href={link.href}
+                    class="group relative inline-flex items-center text-[13px] font-normal leading-[1.5] text-ink-soft transition-colors hover:text-brand sm:text-[13.5px]"
+                  >
+                    <span>{link.label}</span>
+                    <span
+                      class="pointer-events-none absolute left-full top-1/2 hidden -translate-y-1/2 -translate-x-[3px] pl-1.5 opacity-0 transition duration-150 group-hover:translate-x-0 group-hover:opacity-100 sm:inline-flex"
+                      aria-hidden="true"
+                    >
+                      <svg width="12" height="12" viewBox="0 0 16 16" fill="none">
+                        <path d="M3 8h9M8.5 4.5L12 8l-3.5 3.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+                      </svg>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    {/* Barra legal */}
+    <div class="mt-6 border-t border-sand-200 pt-3.5 sm:mt-8">
+      <span class="block text-xs leading-[1.6] text-ink-soft">
+        © {year} PromosApp. Todos los derechos reservados.
+      </span>
     </div>
   </div>
 </footer>
+
+<script>
+  // El footer se reemplaza en cada navegación del ClientRouter, así que los
+  // listeners se registran una sola vez a nivel documento (delegación).
+  const w = window as unknown as { __promosFooterInit?: boolean };
+  if (!w.__promosFooterInit) {
+    w.__promosFooterInit = true;
+    const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+    const getBox = (form: HTMLFormElement) => form.closest<HTMLElement>('[data-newsletter-box]');
+    const syncHasValue = (form: HTMLFormElement, input: HTMLInputElement) => {
+      form.dataset.hasValue = input.value.trim().length > 0 ? 'true' : 'false';
+    };
+
+    // En fase de captura para que corra antes que el listener de envío de
+    // formularios del ClientRouter (Astro intercepta forms GET por su cuenta)
+    // y el `preventDefault` evite que navegue a /?email=...
+    document.addEventListener(
+      'submit',
+      (e) => {
+        const form = e.target instanceof HTMLFormElement ? e.target : null;
+        if (!form || !form.hasAttribute('data-footer-newsletter')) return;
+        e.preventDefault();
+        const input = form.querySelector<HTMLInputElement>('[data-newsletter-email]');
+        const error = form.querySelector<HTMLElement>('[data-newsletter-error]');
+        const success = getBox(form)?.querySelector<HTMLElement>('[data-newsletter-success]') ?? null;
+        if (!input) return;
+
+        syncHasValue(form, input);
+        const value = input.value.trim();
+        if (!EMAIL_RE.test(value)) {
+          error?.classList.remove('hidden');
+          input.setAttribute('aria-invalid', 'true');
+          input.classList.add('ring-2', 'ring-white');
+          input.focus();
+          return;
+        }
+
+        input.removeAttribute('aria-invalid');
+        input.classList.remove('ring-2', 'ring-white');
+        form.classList.add('hidden');
+        success?.classList.remove('hidden');
+        success?.classList.add('flex');
+      },
+      true,
+    );
+
+    document.addEventListener('input', (e) => {
+      const input = e.target;
+      if (!(input instanceof HTMLInputElement) || !input.hasAttribute('data-newsletter-email')) return;
+      const form = input.closest('form');
+      if (!form) return;
+      syncHasValue(form, input);
+      form.querySelector<HTMLElement>('[data-newsletter-error]')?.classList.add('hidden');
+      input.removeAttribute('aria-invalid');
+      input.classList.remove('ring-2', 'ring-white');
+    });
+  }
+</script>
