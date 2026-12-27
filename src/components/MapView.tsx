@@ -444,17 +444,17 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         const logo = grupo.promos.find((p) => p.promo?.seller?.logo_url)?.promo?.seller?.logo_url ?? null;
         const inicial = (grupo.businessName || '?').charAt(0).toUpperCase();
         el.innerHTML = `
-          <div class="flex items-center gap-3 border-b border-sand-200 px-3.5 py-3 pr-9">
+          <a href="/comercio/${encodeURIComponent(grupo.sellerId)}" class="flex items-center gap-3 border-b border-sand-200 px-3.5 py-3 pr-9 transition-colors hover:bg-sand-50 active:bg-sand-200">
             <span class="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-white ring-1 ring-sand-300">
               ${logo
-                ? `<img src="${esc(logo)}" alt="" loading="lazy" class="h-full w-full object-contain p-1" />`
+                ? `<img src="${esc(logo)}" alt="" loading="lazy" class="h-full w-full object-cover" />`
                 : `<span class="text-base font-bold text-brand">${esc(inicial)}</span>`}
             </span>
-            <span class="min-w-0">
+            <span class="flex min-w-0 flex-col gap-0.5">
               <p class="truncate text-[15px] font-bold leading-tight text-ink">${esc(grupo.businessName)}</p>
-              ${varias ? `<p class="mt-0.5 text-[11px] leading-tight text-ink-soft">${grupo.promos.length} promos activas</p>` : ''}
+              ${varias ? `<p class="text-[11px] leading-tight text-ink-soft">${grupo.promos.length} promos activas</p>` : ''}
             </span>
-          </div>
+          </a>
           <ul class="max-h-[18rem] divide-y divide-sand-200 overflow-y-auto">
             ${grupo.promos.map(filaPromo).join('')}
           </ul>
@@ -738,6 +738,11 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
           width: min(19rem, 80vw);
           line-height: normal;
           font-family: 'Google Sans Flex', system-ui, sans-serif;
+        }
+        /* Leaflet trae margin: 17px 0 para los párrafos del popup: separaba
+           muchísimo el nombre del comercio de la cantidad de promos. */
+        .app-popup .leaflet-popup-content p {
+          margin: 0;
         }
         .app-popup .leaflet-popup-tip {
           box-shadow: none;
