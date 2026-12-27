@@ -99,7 +99,32 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
   <main id="contenido" class="flex-1 pb-16 pt-6">
 
     <!-- Hero banner -->
-    <div class="mx-auto max-w-4xl px-4 sm:px-6">
+    <div class="relative mx-auto max-w-4xl px-4 sm:px-6">
+      <button
+        id="share-commerce"
+        type="button"
+        aria-label="Compartir perfil del comercio"
+        title="Compartir perfil del comercio"
+        class="absolute right-4 top-0 z-20 inline-flex h-10 w-10 items-center justify-center gap-2 rounded-full border border-sand-300 bg-white text-ink shadow-card transition-colors hover:border-brand/40 hover:text-brand active:scale-95 sm:right-6 sm:w-auto sm:px-3.5"
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          class="h-4 w-4 shrink-0"
+          aria-hidden="true"
+        >
+          <path d="M12 3v12" />
+          <path d="m8 7 4-4 4 4" />
+          <path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" />
+        </svg>
+        <span class="hidden text-sm font-semibold sm:inline">Compartir</span>
+      </button>
+
       <div class="mt-6 flex flex-col items-center gap-5 sm:flex-row sm:items-start sm:gap-6">
         <!-- Logo -->
         <div class="relative z-10 shrink-0">
@@ -193,4 +218,109 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
       </section>
     </div>
   </main>
+
+  <div
+    id="share-toast"
+    role="status"
+    aria-live="polite"
+    class="pointer-events-none fixed bottom-24 left-1/2 z-[2100] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity"
+  >
+    Link copiado
+  </div>
 </Layout>
+
+<script>
+  // Si se llega con ?promo=<id> (link compartido de una promo), abrir el
+  // detalle de esa promo sobre el perfil del comercio. Los datos ya están en
+  // el atributo data-promo de cada card, así que no hace falta otra consulta.
+  const w = window as unknown as {
+    __promosDrawerReady?: boolean;
+    __promosCommerceShareInit?: boolean;
+  };
+
+  function openSharedPromoFromUrl() {
+    const promoId = new URLSearchParams(window.location.search).get('promo');
+    if (!promoId) return;
+
+    const card = [...document.querySelectorAll<HTMLElement>('.promo-card[data-promo]')].find(
+      (el) => {
+        try {
+          return JSON.parse(el.dataset.promo || '{}').id === promoId;
+        } catch {
+          return false;
+        }
+      },
+    );
+    if (!card) return;
+
+    let promo: Record<string, unknown>;
+    try {
+      promo = JSON.parse(card.dataset.promo || '{}');
+    } catch {
+      return;
+    }
+
+    let dispatched = false;
+    const dispatchOpen = () => {
+      if (dispatched) return;
+      dispatched = true;
+      window.dispatchEvent(
+        new CustomEvent('promosapp:open-promo', {
+          detail: { ...promo, origin: null },
+        }),
+      );
+    };
+
+    if (w.__promosDrawerReady) dispatchOpen();
+    else window.addEventListener('promosapp:drawer-ready', dispatchOpen, { once: true });
+  }
+
+  let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function showShareToast() {
+    const toast = document.getElementById('share-toast');
+    if (!toast) return;
+    toast.classList.remove('opacity-0');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 1800);
+  }
+
+  async function shareCommerce() {
+    const url = `${window.location.origin}${window.location.pathname}`;
+    const name = document.querySelector('main h1')?.textContent?.trim() || 'Comercio';
+    const data = {
+      title: `${name} — PromosApp`,
+      text: `Mirá las promos de ${name} en PromosApp`,
+      url,
+    };
+    try {
+      if (typeof navigator.share === 'function') {
+        await navigator.share(data);
+        return;
+      }
+    } catch (err) {
+      if ((err as DOMException)?.name === 'AbortError') return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      showShareToast();
+    } catch {
+      /* sin permisos de portapapeles */
+    }
+  }
+
+  function initCommercePage() {
+    openSharedPromoFromUrl();
+
+    const shareBtn = document.getElementById('share-commerce');
+    if (shareBtn && !shareBtn.dataset.bound) {
+      shareBtn.dataset.bound = '1';
+      shareBtn.addEventListener('click', shareCommerce);
+    }
+  }
+
+  if (!w.__promosCommerceShareInit) {
+    w.__promosCommerceShareInit = true;
+    document.addEventListener('astro:page-load', initCommercePage);
+  }
+</script>

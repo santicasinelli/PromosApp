@@ -10,6 +10,7 @@ import { estadoDiasSemana, fechasDiasValidos, formatDiasValidos, type PromoCardD
 import type { PromoOrigin } from '../lib/promoTransition';
 import { subscribeFavorites, toggleFavorite } from '../lib/favoriteStore';
 import LoginPromptModal from './LoginPromptModal';
+import PromoCardReact from './PromoCardReact';
 
 const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
@@ -103,12 +104,15 @@ export default function PromoDrawer() {
   const [loginPromptOpen, setLoginPromptOpen] = useState(false);
   const [loginRedirect, setLoginRedirect] = useState('/');
   const [shared, setShared] = useState(false);
+  const [moreFromSeller, setMoreFromSeller] = useState<PromoCardData[]>([]);
+  const [recommended, setRecommended] = useState<PromoCardData[]>([]);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
   const heroBoxRef = useRef<HTMLDivElement>(null);
   const heroImgRef = useRef<HTMLImageElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const originRef = useRef<PromoOrigin | null>(null);
   const animsRef = useRef<Animation[]>([]);
@@ -116,6 +120,9 @@ export default function PromoDrawer() {
   const closingRef = useRef(false);
   const closeTimerRef = useRef<number | null>(null);
   const sharedTimerRef = useRef<number | null>(null);
+  const promoRef = useRef<PromoCardData | null>(null);
+  const skipIntroRef = useRef(false);
+  const cityPromosRef = useRef<Map<string, PromoCardData[]>>(new Map());
 
   // Favoritas: se re-suscribe cada vez que cambia la promo abierta.
   useEffect(() => {
@@ -131,6 +138,10 @@ export default function PromoDrawer() {
       if (!detail?.id) return;
       if (sharedTimerRef.current) window.clearTimeout(sharedTimerRef.current);
       closingRef.current = false;
+      // Si el detalle ya estaba abierto (click en una promo recomendada),
+      // cambiamos el contenido sin repetir la animación de expansión.
+      skipIntroRef.current = promoRef.current !== null;
+      promoRef.current = detail;
       originRef.current = detail.origin ?? null;
       setShared(false);
       setLoginPromptOpen(false);
@@ -140,6 +151,89 @@ export default function PromoDrawer() {
     window.addEventListener('promosapp:open-promo', handler);
     return () => window.removeEventListener('promosapp:open-promo', handler);
   }, []);
+
+  // Promos relacionadas: más del mismo comercio y recomendadas de la misma
+  // ciudad del usuario (aleatorias). Se piden una vez por ciudad y se guardan
+  // en memoria para no repetir el fetch al cambiar de promo dentro del detalle.
+  useEffect(() => {
+    if (!promo) {
+      setMoreFromSeller([]);
+      setRecommended([]);
+      return;
+    }
+    const promoId = promo.id;
+    const sellerId = promo.seller.id;
+
+    const city = (() => {
+      const m = document.cookie.match(/(?:^|; )promosapp_city=([^;]+)/);
+      if (m) {
+        try {
+          return decodeURIComponent(m[1]);
+        } catch {
+          return m[1];
+        }
+      }
+      try {
+        return localStorage.getItem('promosapp_city') || promo.seller.city || null;
+      } catch {
+        return promo.seller.city || null;
+      }
+    })();
+    if (!city) {
+      setMoreFromSeller([]);
+      setRecommended([]);
+      return;
+    }
+
+    let cancelled = false;
+    const apply = (all: PromoCardData[]) => {
+      if (cancelled) return;
+      const sameSeller = all.filter((p) => p.id !== promoId && p.seller.id === sellerId);
+      setMoreFromSeller(sameSeller);
+
+      const pool = all.filter((p) => p.id !== promoId && p.seller.id !== sellerId);
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      setRecommended(pool.slice(0, 8));
+    };
+
+    const cached = cityPromosRef.current.get(city);
+    if (cached) {
+      apply(cached);
+      return;
+    }
+
+    fetch(`/api/promos?ciudad=${encodeURIComponent(city)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        const all: PromoCardData[] = [
+          ...(data.all ?? []),
+          ...(data.nearby ?? []),
+          ...(data.featured ?? []),
+          ...(data.exclusive ?? []),
+        ];
+        const byId = new Map<string, PromoCardData>();
+        for (const p of all) {
+          if (p?.id && !byId.has(p.id)) byId.set(p.id, p);
+        }
+        const unique = [...byId.values()];
+        cityPromosRef.current.set(city, unique);
+        apply(unique);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setMoreFromSeller([]);
+          setRecommended([]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [promo?.id, promo?.seller.id]);
 
   // Bloquea el scroll de la página de fondo mientras el detalle está abierto.
   const isOpen = Boolean(promo);
@@ -182,6 +276,9 @@ export default function PromoDrawer() {
     const backdrop = backdropRef.current;
     if (!root || !panel || !backdrop) return;
 
+    // Cada promo nueva arranca desde arriba del scroll.
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+
     // Limpia restos de una apertura anterior.
     animsRef.current.forEach((a) => {
       try {
@@ -204,6 +301,12 @@ export default function PromoDrawer() {
     // Foco en el panel (sin anillo visible) para que el teclado arranque
     // dentro del detalle y el primer Tab caiga en "Volver".
     panel.focus({ preventScroll: true });
+
+    // Cambio de promo con el detalle ya abierto: sin animación de expansión.
+    if (skipIntroRef.current) {
+      skipIntroRef.current = false;
+      return;
+    }
 
     if (prefersReducedMotion()) return;
 
@@ -340,6 +443,8 @@ export default function PromoDrawer() {
   const finishClose = useCallback(() => {
     closingRef.current = false;
     originRef.current = null;
+    promoRef.current = null;
+    skipIntroRef.current = false;
     setPromo(null);
   }, []);
 
@@ -492,8 +597,14 @@ export default function PromoDrawer() {
   }, [promo, loginPromptOpen, requestClose]);
 
   // Limpieza al desmontar (navegación con ViewTransitions, etc.).
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    // Avisa al script de /comercio/[id] que el drawer ya escucha eventos, para
+    // poder abrir automáticamente una promo compartida (?promo=<id>).
+    const w = window as unknown as { __promosDrawerReady?: boolean };
+    w.__promosDrawerReady = true;
+    window.dispatchEvent(new CustomEvent('promosapp:drawer-ready'));
+    return () => {
+      w.__promosDrawerReady = false;
       animsRef.current.forEach((a) => {
         try {
           a.cancel();
@@ -503,9 +614,8 @@ export default function PromoDrawer() {
       });
       if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
       if (sharedTimerRef.current) window.clearTimeout(sharedTimerRef.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   function onHeartClick(e: MouseEvent<HTMLButtonElement>) {
     e.preventDefault();
@@ -521,7 +631,8 @@ export default function PromoDrawer() {
 
   async function handleShare() {
     if (!promo) return;
-    const url = `${window.location.origin}/comercio/${promo.seller.id}`;
+    // El link abre la Home con el detalle de esta promo ya abierto (?promo=<id>).
+    const url = `${window.location.origin}/?promo=${encodeURIComponent(promo.id)}`;
     const data = {
       title: promo.title,
       text: `${promo.title} — ${promo.seller.business_name}`,
@@ -661,7 +772,10 @@ export default function PromoDrawer() {
           </div>
 
           {/* Contenido scrolleable: imagen arriba + hoja blanca abajo */}
-          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] sm:px-5 sm:pb-5">
+          <div
+            ref={scrollRef}
+            className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] sm:px-5 sm:pb-5"
+          >
             {/* Imagen principal */}
             <div
               ref={heroBoxRef}
@@ -892,6 +1006,44 @@ export default function PromoDrawer() {
                 </a>
               </div>
             </div>
+
+            {/* Promos relacionadas: un solo bloque con ambos carruseles */}
+            {(moreFromSeller.length > 0 || recommended.length > 0) && (
+              <div className="promo-detail-fade mt-4 rounded-[24px] bg-white p-5 shadow-[0_4px_24px_rgba(35,31,26,0.07)]">
+                {moreFromSeller.length > 0 && (
+                  <section aria-labelledby="promo-more-seller">
+                    <h3 id="promo-more-seller" className="font-display text-lg font-bold text-ink">
+                      Más promos de {promo.seller.business_name}
+                    </h3>
+                    <div className="-mx-5 mt-3 flex snap-x gap-3 overflow-x-auto px-5 pb-2 pt-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                      {moreFromSeller.map((p) => (
+                        <div key={p.id} className="w-32 shrink-0 snap-start sm:w-36">
+                          <PromoCardReact promo={p} />
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {recommended.length > 0 && (
+                  <section
+                    aria-labelledby="promo-recommended"
+                    className={moreFromSeller.length > 0 ? 'mt-5' : ''}
+                  >
+                    <h3 id="promo-recommended" className="font-display text-lg font-bold text-ink">
+                      También podría interesarte
+                    </h3>
+                    <div className="-mx-5 mt-3 flex snap-x gap-3 overflow-x-auto px-5 pb-2 pt-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                      {recommended.map((p) => (
+                        <div key={p.id} className="w-32 shrink-0 snap-start sm:w-36">
+                          <PromoCardReact promo={p} />
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

@@ -97,6 +97,46 @@ export default function HomeSections() {
     setCity(resolvedCity);
   }, []);
 
+  // Link compartido de una promo (/?promo=<id>): abre su detalle sobre la Home.
+  // Se pide la promo por API para que funcione aunque el visitante no tenga
+  // ciudad elegida o esté viendo otra ciudad.
+  useEffect(() => {
+    const promoId = new URLSearchParams(window.location.search).get('promo');
+    if (!promoId) return;
+
+    let cancelled = false;
+    let dispatched = false;
+
+    const openWhenReady = (promo: PromoCardData) => {
+      if (cancelled || dispatched) return;
+      const dispatch = () => {
+        if (cancelled || dispatched) return;
+        dispatched = true;
+        window.dispatchEvent(
+          new CustomEvent('promosapp:open-promo', {
+            detail: { ...promo, origin: null },
+          }),
+        );
+      };
+      const w = window as unknown as { __promosDrawerReady?: boolean };
+      if (w.__promosDrawerReady) dispatch();
+      else window.addEventListener('promosapp:drawer-ready', dispatch, { once: true });
+    };
+
+    fetch(`/api/promo/${encodeURIComponent(promoId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((promo: PromoCardData | null) => {
+        if (promo?.id) openWhenReady(promo);
+      })
+      .catch(() => {
+        /* promo inexistente o error de red: la Home queda normal */
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     if (!city) return;
 

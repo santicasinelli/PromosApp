@@ -9,6 +9,7 @@ export default function PromoCardReact({ promo }: { promo: PromoCardData }) {
     <div className="relative">
       <button
         type="button"
+        data-promo-id={promo.id}
         onClick={(e) =>
           window.dispatchEvent(
             new CustomEvent('promosapp:open-promo', {
