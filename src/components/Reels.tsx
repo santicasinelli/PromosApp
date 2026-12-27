@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatDiasValidos, type PromoCardData } from '../lib/promos';
 import { subscribeFavorites, toggleFavorite, type FavoriteState } from '../lib/favoriteStore';
 import LoginPromptModal from './LoginPromptModal';
@@ -79,7 +79,6 @@ export default function Reels() {
   const [cityResolved, setCityResolved] = useState(false);
   const [promos, setPromos] = useState<PromoCardData[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeIndex, setActiveIndex] = useState(0);
   const [favState, setFavState] = useState<FavoriteState>({
     loading: true,
     authenticated: false,
@@ -93,6 +92,9 @@ export default function Reels() {
 
   const scrollerRef = useRef<HTMLDivElement>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollLockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scrollLockedRef = useRef(false);
+  const activeIndexRef = useRef(0);
 
   // Estado global de favoritas (compartido con el resto de la app).
   useEffect(() => {
@@ -138,7 +140,7 @@ export default function Reels() {
           }
         }
         setPromos(list);
-        setActiveIndex(0);
+        activeIndexRef.current = 0;
       })
       .catch(() => {
         if (!cancelled) setPromos([]);
@@ -155,8 +157,39 @@ export default function Reels() {
   useEffect(() => {
     return () => {
       if (toastTimer.current) clearTimeout(toastTimer.current);
+      if (scrollLockTimer.current) clearTimeout(scrollLockTimer.current);
     };
   }, []);
+
+  const scrollToIndex = useCallback(
+    (target: number) => {
+      const el = scrollerRef.current;
+      if (!el) return false;
+      const max = Math.max(0, promos.length - 1);
+      const next = Math.max(0, Math.min(max, target));
+      if (next === activeIndexRef.current) return false;
+
+      activeIndexRef.current = next;
+      scrollLockedRef.current = true;
+      if (scrollLockTimer.current) clearTimeout(scrollLockTimer.current);
+      scrollLockTimer.current = setTimeout(() => {
+        scrollLockedRef.current = false;
+        scrollLockTimer.current = null;
+      }, 450);
+
+      el.scrollTo({ top: next * el.clientHeight, behavior: 'smooth' });
+      return true;
+    },
+    [promos.length],
+  );
+
+  const stepReel = useCallback(
+    (direction: 1 | -1) => {
+      if (scrollLockedRef.current) return false;
+      return scrollToIndex(activeIndexRef.current + direction);
+    },
+    [scrollToIndex],
+  );
 
   // Navegación con flechas arriba/abajo en desktop (además del scroll táctil).
   useEffect(() => {
@@ -166,12 +199,96 @@ export default function Reels() {
       const el = scrollerRef.current;
       if (!el || promos.length === 0) return;
       e.preventDefault();
-      const next = Math.max(0, Math.min(promos.length - 1, activeIndex + (e.key === 'ArrowDown' ? 1 : -1)));
-      el.scrollTo({ top: next * el.clientHeight, behavior: 'smooth' });
+      stepReel(e.key === 'ArrowDown' ? 1 : -1);
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [activeIndex, promos.length]);
+  }, [promos.length, stepReel]);
+
+  // Un gesto = un reel. Se intercepta la rueda/trackpad y el swipe táctil para
+  // que la fuerza o la inercia del gesto no puedan saltar varios reels.
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+
+    const WHEEL_IDLE_MS = 140;
+    const WHEEL_STEP_THRESHOLD = 24;
+    let lastWheelAt = 0;
+    let wheelConsumed = false;
+    let wheelDelta = 0;
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return;
+      e.preventDefault();
+      const now = performance.now();
+      if (now - lastWheelAt > WHEEL_IDLE_MS) {
+        wheelConsumed = false;
+        wheelDelta = 0;
+      }
+      lastWheelAt = now;
+      if (scrollLockedRef.current || wheelConsumed) return;
+
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1;
+      const deltaY = e.deltaY * unit;
+      if (deltaY === 0 || Math.abs(deltaY) < Math.abs(e.deltaX)) return;
+
+      wheelDelta += deltaY;
+      if (Math.abs(wheelDelta) < WHEEL_STEP_THRESHOLD) return;
+
+      const direction: 1 | -1 = wheelDelta > 0 ? 1 : -1;
+      wheelConsumed = true;
+      wheelDelta = 0;
+      stepReel(direction);
+    };
+
+    const TOUCH_STEP_THRESHOLD = 24;
+    let touchStart: { x: number; y: number } | null = null;
+    let touchHandled = false;
+
+    const onTouchStart = (e: TouchEvent) => {
+      touchHandled = false;
+      if (e.touches.length !== 1) {
+        touchStart = null;
+        return;
+      }
+      const t = e.touches[0];
+      touchStart = { x: t.clientX, y: t.clientY };
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!touchStart || e.touches.length !== 1) return;
+      if (touchHandled) {
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
+      const t = e.touches[0];
+      const dx = t.clientX - touchStart.x;
+      const dy = t.clientY - touchStart.y;
+      if (Math.abs(dy) < TOUCH_STEP_THRESHOLD || Math.abs(dy) < Math.abs(dx)) return;
+      if (e.cancelable) e.preventDefault();
+      touchHandled = true;
+      stepReel(dy < 0 ? 1 : -1);
+    };
+
+    const onTouchEnd = () => {
+      touchStart = null;
+      touchHandled = false;
+    };
+
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd, { passive: true });
+    el.addEventListener('touchcancel', onTouchEnd, { passive: true });
+
+    return () => {
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [stepReel]);
 
   function showToast(message: string) {
     setToast(message);
@@ -181,10 +298,10 @@ export default function Reels() {
 
   function handleScroll() {
     const el = scrollerRef.current;
-    if (!el) return;
+    if (!el || scrollLockedRef.current) return;
     const height = el.clientHeight || 1;
     const idx = Math.max(0, Math.min(promos.length - 1, Math.round(el.scrollTop / height)));
-    setActiveIndex((prev) => (prev === idx ? prev : idx));
+    activeIndexRef.current = idx;
   }
 
   function toggleDetails(id: string) {
@@ -302,7 +419,7 @@ export default function Reels() {
         <div
           ref={scrollerRef}
           onScroll={handleScroll}
-          className="h-full w-full snap-y snap-mandatory overflow-y-auto overscroll-contain"
+          className="h-full w-full touch-pan-x snap-y snap-mandatory overflow-y-auto overscroll-contain"
           role="region"
           aria-label="Reels de promociones"
         >

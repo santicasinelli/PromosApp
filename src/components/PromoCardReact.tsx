@@ -1,4 +1,5 @@
 import type { PromoCardData } from '../lib/promos';
+import { promoOriginFromEl } from '../lib/promoTransition';
 
 export default function PromoCardReact({ promo }: { promo: PromoCardData }) {
   const offerLabel = promo.offer_label?.trim();
@@ -8,7 +9,13 @@ export default function PromoCardReact({ promo }: { promo: PromoCardData }) {
     <div className="relative">
       <button
         type="button"
-        onClick={() => window.dispatchEvent(new CustomEvent('promosapp:open-promo', { detail: promo }))}
+        onClick={(e) =>
+          window.dispatchEvent(
+            new CustomEvent('promosapp:open-promo', {
+              detail: { ...promo, origin: promoOriginFromEl(e.currentTarget) },
+            }),
+          )
+        }
         className="promo-card group w-full overflow-hidden rounded-card border border-sand-300 bg-white text-left shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_28px_rgba(35,31,26,0.13)]"
       >
         {/* Image area 3:4 (vertical) */}
@@ -17,8 +24,10 @@ export default function PromoCardReact({ promo }: { promo: PromoCardData }) {
             <img
               src={promo.image_url}
               alt={promo.title}
+              data-promo-img
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
               loading="lazy"
+              draggable={false}
             />
           ) : (
             <div className="grid h-full place-items-center text-ink-soft/50">Sin imagen</div>

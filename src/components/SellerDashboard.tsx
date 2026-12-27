@@ -110,12 +110,12 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
         </a>
       </div>
 
-      <div className="mb-5 flex gap-1 border-b border-sand-300">
+      <div className="mb-5 flex gap-1 overflow-x-auto border-b border-sand-300 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {TABS.map((t) => (
           <button
             key={t.key}
             onClick={() => setTab(t.key)}
-            className={`border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
+            className={`shrink-0 whitespace-nowrap border-b-2 px-4 py-2 text-sm font-medium transition-colors ${
               tab === t.key ? 'border-brand text-brand' : 'border-transparent text-ink-soft hover:text-ink'
             }`}
           >

@@ -675,18 +675,8 @@ export default function PromoEditor({
             </section>
           </div>
 
-          <div className="mt-5 flex items-center gap-3 border-t border-sand-200 pt-4">
-            {step > 0 && (
-              <button
-                type="button"
-                onClick={() => setStep(step - 1)}
-                className="shrink-0 text-sm font-medium text-ink-soft transition-colors hover:text-brand"
-              >
-                ← Anterior
-              </button>
-            )}
-
-            <div className="flex flex-1 items-center justify-center gap-1.5">
+          <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-3 border-t border-sand-200 pt-4 sm:flex-nowrap">
+            <div className="order-1 flex w-full items-center justify-center gap-1.5 sm:order-2 sm:w-auto sm:flex-1">
               {Array.from({ length: STEP_COUNT }).map((_, i) => (
                 <button
                   key={i}
@@ -706,13 +696,23 @@ export default function PromoEditor({
               ))}
             </div>
 
+            {step > 0 && (
+              <button
+                type="button"
+                onClick={() => setStep(step - 1)}
+                className="order-2 shrink-0 text-sm font-medium text-ink-soft transition-colors hover:text-brand sm:order-1"
+              >
+                ← Anterior
+              </button>
+            )}
+
             {step < STEP_COUNT - 1 ? (
-              <button type="button" onClick={nextStep} className="btn-primary shrink-0">
+              <button type="button" onClick={nextStep} className="btn-primary order-3 ml-auto shrink-0">
                 Siguiente →
               </button>
             ) : promoId ? (
               form.id_categoria && form.image_url ? (
-                <a href={`/checkout?promo=${promoId}`} className="btn-primary shrink-0">
+                <a href={`/checkout?promo=${promoId}`} className="btn-primary order-3 ml-auto shrink-0">
                   {published ? 'Aplicar cambios' : 'Continuar a publicar →'}
                 </a>
               ) : (
@@ -724,13 +724,13 @@ export default function PromoEditor({
                       ? 'Subí una imagen antes de publicar'
                       : 'Elegí una categoría antes de publicar'
                   }
-                  className="btn-primary shrink-0"
+                  className="btn-primary order-3 ml-auto shrink-0"
                 >
                   {!form.image_url ? 'Falta la imagen' : 'Falta la categoría'}
                 </button>
               )
             ) : (
-              <button type="button" disabled className="btn-primary shrink-0">
+              <button type="button" disabled className="btn-primary order-3 ml-auto shrink-0">
                 Publicar…
               </button>
             )}

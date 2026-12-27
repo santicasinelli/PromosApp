@@ -49,7 +49,7 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
   <!-- La barra de navegación inferior es fija en todos los tamaños: este
        padding reserva su alto (+ safe area) para que el final del contenido
        no quede tapado. -->
-  <body class="min-h-dvh flex flex-col pb-[calc(3.5rem+1px+env(safe-area-inset-bottom))]">
+  <body class="min-h-dvh flex flex-col pb-[calc(var(--u)*14+1px+env(safe-area-inset-bottom))]">
     {showHeader && <Header showSearch={showSearch} showFilters={showFilters} />}
     <div class="relative isolate flex flex-1 flex-col bg-[#F8F8F8]">
       <slot />
@@ -59,6 +59,8 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
     <PromoDrawer client:load />
 
     <script>
+      import { promoOriginFromEl } from '../lib/promoTransition';
+
       // El alto del header se publica en `--header-h` por si algo necesita
       // apilarse justo debajo (por ejemplo overlays o barras sticky). Se mide
       // en vez de fijarlo por CSS porque el header cambia de alto según el
@@ -95,7 +97,11 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
         if (!raw) return;
         try {
           const promo = JSON.parse(raw);
-          window.dispatchEvent(new CustomEvent('promosapp:open-promo', { detail: promo }));
+          window.dispatchEvent(
+            new CustomEvent('promosapp:open-promo', {
+              detail: { ...promo, origin: promoOriginFromEl(card) },
+            }),
+          );
         } catch {
           /* ignore */
         }

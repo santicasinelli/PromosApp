@@ -4,6 +4,14 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Unidad fluida de espaciado: 3.28px en 320px (móvil S) y 4px desde 430px
+   (móvil L en adelante). Tailwind interpola con ella todas las utilidades de
+   spacing, así que la app entera achica proporcionalmente en pantallas muy
+   chicas sin cambiar el diseño en tablets/desktop. */
+:root {
+  --u: clamp(0.205rem, calc(0.654545vw + 0.074091rem), 0.25rem);
+}
+
 /* Los `stop` del SVG no aceptan utilidades de Tailwind, así que su color se anima
    a mano. Mismo ciclo de 12s que `gradiente-movido` para que el ícono quede
    sincronizado con el fondo y el texto. */
@@ -24,7 +32,7 @@
     scrollbar-width: none;
   }
   body {
-    @apply bg-white;
+    @apply bg-white text-base;
   }
   * {
     scrollbar-width: none;
@@ -66,10 +74,10 @@
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-card bg-brand px-5 py-2.5 font-medium text-white transition-colors hover:bg-brand-dark disabled:opacity-50 disabled:pointer-events-none;
+    @apply inline-flex items-center justify-center gap-2 rounded-card bg-brand px-5 py-2.5 text-base font-medium text-white transition-colors hover:bg-brand-dark disabled:opacity-50 disabled:pointer-events-none;
   }
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-card border border-sand-300 bg-white px-5 py-2.5 font-medium text-ink transition-colors hover:border-brand hover:text-brand disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-card border border-sand-300 bg-white px-5 py-2.5 text-base font-medium text-ink transition-colors hover:border-brand hover:text-brand disabled:opacity-50;
   }
   .input-field {
     @apply w-full rounded-card border border-sand-300 bg-white px-4 py-2.5 text-ink placeholder:text-ink-soft/60 focus:border-brand focus:ring-brand;
@@ -88,7 +96,61 @@
      izquierdo (el track arranca con scrollLeft>0 y la promo queda pegada al
      borde). */
   .carousel-track {
-    padding-inline: max(1rem, calc((100% - 72rem) / 2 + 1rem));
-    scroll-padding-inline: max(1rem, calc((100% - 72rem) / 2 + 1rem));
+    padding-inline: max(calc(var(--u) * 4), calc((100% - 72rem) / 2 + var(--u) * 4));
+    scroll-padding-inline: max(calc(var(--u) * 4), calc((100% - 72rem) / 2 + var(--u) * 4));
+  }
+}
+
+/* Apertura del detalle de promo: la hoja blanca de información sube suave
+   mientras el panel termina de expandirse; los botones flotantes aparecen
+   cuando la foto ya aterrizó en el hero. */
+@keyframes promo-detail-up {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes promo-detail-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.promo-detail-up {
+  animation: promo-detail-up 0.46s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.promo-detail-fade {
+  animation: promo-detail-fade 0.28s ease-out both;
+}
+.promo-detail-d1 {
+  animation-delay: 0.06s;
+}
+.promo-detail-d2 {
+  animation-delay: 0.14s;
+}
+.promo-detail-d3 {
+  animation-delay: 0.3s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .promo-detail-up,
+  .promo-detail-fade {
+    animation: none;
+  }
+}
+
+/* iOS hace zoom al enfocar un campo con fuente menor a 16px. En mobile los
+   controles de texto mantienen 16px aunque el resto de la tipografía escale
+   en pantallas chicas. Va fuera de @layer para ganarle a `.text-sm`/`.text-base`. */
+@media (max-width: 639px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']),
+  select,
+  textarea {
+    font-size: 16px;
   }
 }

@@ -9,10 +9,13 @@ interface Props {
 const { categories } = Astro.props;
 ---
 <section aria-label="Categorías" class="pb-0">
-  {/* Barra de búsqueda: antes vivía en el header, ahora ocupa el aire de
-      arriba de las categorías. */}
-  <div class="mx-auto w-full max-w-6xl px-4 pb-2 pt-1">
-    <SearchBar showFilters />
+  {/* Saludo + barra de búsqueda: ocupan el aire de arriba de las categorías. */}
+  <div class="mx-auto w-full max-w-6xl px-4 pb-3 pt-4 sm:pt-5">
+    <p class="font-display text-3xl font-bold leading-tight text-ink">¡Hola!</p>
+    <p class="mt-1 text-base text-ink-soft">Encontrá las mejores promos de hoy.</p>
+    <div class="mt-4 sm:max-w-md">
+      <SearchBar showFilters />
+    </div>
   </div>
   <div class="overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
   <div class="mx-auto flex w-max items-center gap-3 px-4 pb-2">
@@ -23,7 +26,7 @@ const { categories } = Astro.props;
         class="group flex h-36 w-24 shrink-0 flex-col overflow-hidden rounded-card border border-sand-200 bg-white text-center shadow-sm transition-colors"
       >
         <div class="flex h-24 w-full shrink-0 items-center justify-center bg-white text-brand transition-colors group-hover:bg-brand/5">
-          <CategoryIcon name={c.nombre} size={36} />
+          <CategoryIcon name={c.nombre} size={36} class="h-9 w-9 sm:h-10 sm:w-10" />
         </div>
         <span class="flex flex-1 items-center justify-center px-1 text-xs font-medium leading-snug text-ink transition-colors line-clamp-2 group-hover:text-brand">
           {c.nombre}

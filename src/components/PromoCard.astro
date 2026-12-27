@@ -23,8 +23,10 @@ const offerLabel = promo.offer_label?.trim();
         <img
           src={promo.image_url}
           alt={promo.title}
+          data-promo-img
           class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           loading="lazy"
+          draggable="false"
         />
       ) : (
         <div class="grid h-full place-items-center text-ink-soft/50">Sin imagen</div>

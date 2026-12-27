@@ -17,29 +17,29 @@ const hasActiveFilters = showFilters && Astro.url.searchParams.getAll('filtro').
   transition:name="search-bar"
   class={`w-full ${className}`}
 >
-  <div class="relative">
-    {/* La lupa pasó al lado izquierdo del campo: sigue siendo el botón
-        de envío del formulario. */}
-    <button
-      type="submit"
-      aria-label="Buscar"
-      class="absolute left-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-brand transition-colors hover:bg-brand-light"
-    >
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" class="h-5 w-5" aria-hidden="true">
-        <circle cx="11" cy="11" r="7"/>
-        <path d="m21 21-4.3-4.3"/>
-      </svg>
-    </button>
-    <input
-      type="search"
-      name="q"
-      placeholder="Buscar promociones…"
-      aria-label="Buscar promociones"
-      class={`w-full rounded-full border border-sand-300 bg-sand-50 py-2 pl-10 text-base text-ink placeholder:text-ink-soft/60 focus:border-brand-light focus:outline-none focus:ring-2 focus:ring-brand-light sm:text-sm ${
-        showFilters ? 'pr-11' : 'pr-4'
-      }`}
-    />
-    {/* El botón de filtros ocupa el lugar que antes tenía la lupa. */}
+  <div class="flex items-center gap-2.5 sm:gap-3">
+    {/* Campo pill: la lupa a la izquierda sigue siendo el botón de envío. */}
+    <div class="relative min-w-0 flex-1">
+      <button
+        type="submit"
+        aria-label="Buscar"
+        class="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-soft transition-colors hover:text-brand"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" class="h-5 w-5" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"/>
+          <path d="m21 21-4.3-4.3"/>
+        </svg>
+      </button>
+      <input
+        type="search"
+        name="q"
+        placeholder="Buscar marcas, productos o promos"
+        aria-label="Buscar marcas, productos o promos"
+        class="h-11 w-full rounded-full border border-sand-200 bg-white pl-11 pr-4 text-base text-ink shadow-[0_1px_2px_rgba(35,31,26,0.06)] placeholder:text-ink-soft/60 focus:border-brand-light focus:outline-none focus:ring-2 focus:ring-brand-light sm:h-12 sm:text-sm"
+      />
+    </div>
+
+    {/* Botón de filtros: círculo rojo de marca, separado del campo. */}
     {showFilters && (
       <button
         type="button"
@@ -48,14 +48,20 @@ const hasActiveFilters = showFilters && Astro.url.searchParams.getAll('filtro').
         aria-haspopup="dialog"
         aria-expanded="false"
         aria-controls="filter-panel"
-        class={`absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full transition-colors ${
-          hasActiveFilters
-            ? 'bg-brand text-white hover:bg-brand-dark'
-            : 'text-brand hover:bg-brand-light'
+        class={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white shadow-[0_4px_12px_-2px_rgba(214,41,59,0.45)] transition-all hover:bg-brand-dark active:scale-95 sm:h-12 sm:w-12 ${
+          hasActiveFilters ? 'ring-2 ring-brand/35 ring-offset-2' : ''
         }`}
       >
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
-          <path d="M3 5h18l-7 8v6l-4-2v-4L3 5Z"/>
+          <line x1="21" x2="14" y1="4" y2="4"/>
+          <line x1="10" x2="3" y1="4" y2="4"/>
+          <line x1="21" x2="12" y1="12" y2="12"/>
+          <line x1="8" x2="3" y1="12" y2="12"/>
+          <line x1="21" x2="16" y1="20" y2="20"/>
+          <line x1="12" x2="3" y1="20" y2="20"/>
+          <line x1="14" x2="14" y1="2" y2="6"/>
+          <line x1="8" x2="8" y1="10" y2="14"/>
+          <line x1="16" x2="16" y1="18" y2="22"/>
         </svg>
       </button>
     )}

@@ -1,7 +1,17 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react';
 import { estadoDiasSemana, fechasDiasValidos, formatDiasValidos, type PromoCardData } from '../lib/promos';
+import type { PromoOrigin } from '../lib/promoTransition';
 import { subscribeFavorites, toggleFavorite } from '../lib/favoriteStore';
 import LoginPromptModal from './LoginPromptModal';
+
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
@@ -12,27 +22,102 @@ const formatDistance = (m: number) => {
   return `${(rounded / 1000).toFixed(1)} km`;
 };
 
+/** Detalle de `promosapp:open-promo`: la promo + desde dónde se abrió (para
+ * animar la expansión desde la card clickeada; el mapa manda la fila del popup)
+ * y si venimos del mapa. */
+type OpenPromoDetail = PromoCardData & {
+  fromMap?: boolean;
+  origin?: PromoOrigin | null;
+};
+
+const OPEN_MS = 460;
+const CLOSE_MS = 300;
+const EASE_OUT = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const EASE_IN = 'cubic-bezier(0.4, 0, 0.2, 1)';
+const CARD_RADIUS = 14;
+const HERO_RADIUS = 22;
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** El rectángulo de origen sigue siendo visible en el viewport (por ejemplo,
+ * si no rotaron el teléfono ni se movió la página entre abrir y cerrar). */
+function originIsVisible(org: PromoOrigin | null | undefined): org is PromoOrigin {
+  const c = org?.card;
+  if (!c || c.width <= 8 || c.height <= 8) return false;
+  return (
+    c.top < window.innerHeight &&
+    c.top + c.height > 0 &&
+    c.left < window.innerWidth &&
+    c.left + c.width > 0
+  );
+}
+
 /**
- * Modal centrado que se abre al clickear una promo desde cualquier lado
- * (Home, secciones, buscador, etc.) sin navegar a otra página (flujo 4 del brief).
+ * Clon temporal de la foto que viaja desde la card hasta el hero del detalle
+ * (y de vuelta al cerrar). Va `position: fixed` pegado al viewport con las
+ * mismas coordenadas que devuelve `getBoundingClientRect()`.
+ */
+function makeHeroClone(
+  src: string,
+  rect: { left: number; top: number; width: number; height: number },
+  radius: number,
+) {
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = '';
+  img.draggable = false;
+  img.setAttribute('aria-hidden', 'true');
+  img.className = 'promo-hero-clone';
+  Object.assign(img.style, {
+    position: 'fixed',
+    left: `${rect.left}px`,
+    top: `${rect.top}px`,
+    width: `${rect.width}px`,
+    height: `${rect.height}px`,
+    objectFit: 'cover',
+    objectPosition: 'center',
+    borderRadius: `${radius}px`,
+    zIndex: '20',
+    pointerEvents: 'none',
+    boxShadow: '0 18px 40px -18px rgba(35, 31, 26, 0.45)',
+  });
+  return img;
+}
+
+/**
+ * Vista expandida de una promo, al estilo de una ficha de producto:
+ * imagen arriba, hoja blanca con toda la información debajo y botón "Volver".
  *
- * Al abrir se ve la imagen con la parte inferior difuminada y parte de los
- * datos; al hacer scroll la imagen se difumina y terminan de subir todos los
- * datos.
+ * Al abrir, la card clickeada "se acerca a la pantalla": el panel crece desde
+ * el rectángulo de la card hasta ocupar toda la pantalla (móvil) o una ficha
+ * centrada (escritorio), y la foto vuela desde la miniatura hasta el hero.
+ * Al cerrar se hace el camino inverso. Con `prefers-reduced-motion` se muestra
+ * y oculta sin animación.
  */
 export default function PromoDrawer() {
   const [promo, setPromo] = useState<PromoCardData | null>(null);
   const [fromMap, setFromMap] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [isDark, setIsDark] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
   const [fav, setFav] = useState(false);
   const [auth, setAuth] = useState(false);
   const [loginPromptOpen, setLoginPromptOpen] = useState(false);
   const [loginRedirect, setLoginRedirect] = useState('/');
+  const [shared, setShared] = useState(false);
 
-  // Estado de favoritas del usuario, para pintar el corazón. Se re-suscribe
-  // cada vez que cambia la promo abierta.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const heroBoxRef = useRef<HTMLDivElement>(null);
+  const heroImgRef = useRef<HTMLImageElement>(null);
+
+  const originRef = useRef<PromoOrigin | null>(null);
+  const animsRef = useRef<Animation[]>([]);
+  const openGenRef = useRef(0);
+  const closingRef = useRef(false);
+  const closeTimerRef = useRef<number | null>(null);
+  const sharedTimerRef = useRef<number | null>(null);
+
+  // Favoritas: se re-suscribe cada vez que cambia la promo abierta.
   useEffect(() => {
     return subscribeFavorites((s) => {
       setFav(promo ? s.ids.has(promo.id) : false);
@@ -40,13 +125,393 @@ export default function PromoDrawer() {
     });
   }, [promo?.id]);
 
-  function onHeartClick(e: MouseEvent<HTMLSpanElement>) {
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const detail = (e as CustomEvent<OpenPromoDetail>).detail;
+      if (!detail?.id) return;
+      if (sharedTimerRef.current) window.clearTimeout(sharedTimerRef.current);
+      closingRef.current = false;
+      originRef.current = detail.origin ?? null;
+      setShared(false);
+      setLoginPromptOpen(false);
+      setPromo(detail);
+      setFromMap(Boolean(detail.fromMap));
+    };
+    window.addEventListener('promosapp:open-promo', handler);
+    return () => window.removeEventListener('promosapp:open-promo', handler);
+  }, []);
+
+  // Bloquea el scroll de la página de fondo mientras el detalle está abierto.
+  const isOpen = Boolean(promo);
+  useEffect(() => {
+    if (!isOpen) return;
+    const bodyOverflow = document.body.style.overflow;
+    const htmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = bodyOverflow;
+      document.documentElement.style.overflow = htmlOverflow;
+    };
+  }, [isOpen]);
+
+  // Con ViewTransitions (Astro ClientRouter) el body se reemplaza sin desmontar
+  // el componente React: si el usuario navega desde el detalle ("Ver perfil del
+  // comercio"), hay que soltar el bloqueo de scroll antes del swap para que la
+  // página nueva no quede sin scroll.
+  useEffect(() => {
+    const unlockScroll = () => {
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    };
+    document.addEventListener('astro:before-swap', unlockScroll);
+    window.addEventListener('pagehide', unlockScroll);
+    return () => {
+      document.removeEventListener('astro:before-swap', unlockScroll);
+      window.removeEventListener('pagehide', unlockScroll);
+    };
+  }, []);
+
+  // Animación de apertura: FLIP del panel + vuelo de la foto desde la card.
+  const promoId = promo?.id ?? null;
+  const promoImage = promo?.image_url ?? null;
+  useIsoLayoutEffect(() => {
+    if (!promoId) return;
+    const root = rootRef.current;
+    const panel = panelRef.current;
+    const backdrop = backdropRef.current;
+    if (!root || !panel || !backdrop) return;
+
+    // Limpia restos de una apertura anterior.
+    animsRef.current.forEach((a) => {
+      try {
+        a.cancel();
+      } catch {
+        /* ignore */
+      }
+    });
+    animsRef.current = [];
+    root.querySelectorAll('.promo-hero-clone').forEach((n) => n.remove());
+    const img = heroImgRef.current;
+    const box = heroBoxRef.current;
+    if (img) img.style.opacity = '';
+    if (box) {
+      box.style.backgroundColor = '';
+      box.style.boxShadow = '';
+    }
+    panel.style.transformOrigin = '';
+
+    // Foco en el panel (sin anillo visible) para que el teclado arranque
+    // dentro del detalle y el primer Tab caiga en "Volver".
+    panel.focus({ preventScroll: true });
+
+    if (prefersReducedMotion()) return;
+
+    const gen = ++openGenRef.current;
+    const fr = panel.getBoundingClientRect();
+    const heroRect = box?.getBoundingClientRect() ?? img?.getBoundingClientRect() ?? null;
+    const org = originRef.current;
+    const canUseOrigin = originIsVisible(org) && fr.width > 0 && fr.height > 0;
+
+    const backdropAnim = backdrop.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 240,
+      easing: 'ease-out',
+      fill: 'both',
+    });
+    animsRef.current.push(backdropAnim);
+
+    let cloneAnim: Animation | null = null;
+
+    if (canUseOrigin && org) {
+      const { card, img: orgImg } = org;
+      const sx = card.width / fr.width;
+      const sy = card.height / fr.height;
+      const tx = card.left - fr.left;
+      const ty = card.top - fr.top;
+      const finalRadius = parseFloat(getComputedStyle(panel).borderTopLeftRadius) || 0;
+      // Radio inicial en unidades locales para que en pantalla se vea como el
+      // borde redondeado de la card (14px) aunque el panel esté escalado.
+      const startRadius = CARD_RADIUS / Math.max(0.2, Math.min(sx, sy));
+      panel.style.transformOrigin = 'top left';
+
+      animsRef.current.push(
+        panel.animate(
+          [
+            {
+              transform: `translate(${tx}px, ${ty}px) scale(${sx}, ${sy})`,
+              borderRadius: `${startRadius}px`,
+              opacity: 0,
+            },
+            { opacity: 1, offset: 0.16 },
+            { transform: 'translate(0px, 0px) scale(1, 1)', borderRadius: `${finalRadius}px`, opacity: 1 },
+          ],
+          { duration: OPEN_MS, easing: EASE_OUT, fill: 'both' },
+        ),
+      );
+
+      if (img && box && promoImage && heroRect && orgImg && orgImg.width > 4 && orgImg.height > 4) {
+        // La foto real queda oculta y el fondo del hero transparente mientras
+        // vuela el clon, para no ver dos imágenes superpuestas.
+        img.style.opacity = '0';
+        box.style.backgroundColor = 'transparent';
+        box.style.boxShadow = 'none';
+
+        const clone = makeHeroClone(promoImage, orgImg, CARD_RADIUS);
+        root.appendChild(clone);
+        cloneAnim = clone.animate(
+          [
+            {
+              left: `${orgImg.left}px`,
+              top: `${orgImg.top}px`,
+              width: `${orgImg.width}px`,
+              height: `${orgImg.height}px`,
+              borderRadius: `${CARD_RADIUS}px`,
+            },
+            {
+              left: `${heroRect.left}px`,
+              top: `${heroRect.top}px`,
+              width: `${heroRect.width}px`,
+              height: `${heroRect.height}px`,
+              borderRadius: `${HERO_RADIUS}px`,
+            },
+          ],
+          { duration: OPEN_MS, easing: EASE_OUT, fill: 'both' },
+        );
+        animsRef.current.push(cloneAnim);
+
+        const reveal = () => {
+          if (openGenRef.current !== gen) return;
+          if (img) img.style.opacity = '';
+          if (box) {
+            box.style.backgroundColor = '';
+            box.style.boxShadow = '';
+          }
+          clone.remove();
+        };
+        cloneAnim.finished.then(reveal).catch(reveal);
+      }
+    } else {
+      panel.style.transformOrigin = 'center';
+      animsRef.current.push(
+        panel.animate(
+          [
+            { transform: 'scale(0.93)', opacity: 0 },
+            { transform: 'scale(1)', opacity: 1 },
+          ],
+          { duration: 320, easing: EASE_OUT, fill: 'both' },
+        ),
+      );
+    }
+
+    // Al terminar, libera las animaciones del panel/backdrop (el clon se quita
+    // en `reveal`) para que no quede un `transform` colgado sobre el panel.
+    const settled = animsRef.current.filter((a) => a !== cloneAnim);
+    Promise.allSettled(settled.map((a) => a.finished)).then(() => {
+      if (openGenRef.current !== gen || closingRef.current) return;
+      settled.forEach((a) => {
+        try {
+          a.cancel();
+        } catch {
+          /* ignore */
+        }
+      });
+      animsRef.current = animsRef.current.filter((a) => settled.indexOf(a) === -1);
+    });
+
+    return () => {
+      animsRef.current.forEach((a) => {
+        try {
+          a.cancel();
+        } catch {
+          /* ignore */
+        }
+      });
+      animsRef.current = [];
+      root.querySelectorAll('.promo-hero-clone').forEach((n) => n.remove());
+      if (img) img.style.opacity = '';
+      if (box) {
+        box.style.backgroundColor = '';
+        box.style.boxShadow = '';
+      }
+      panel.style.transformOrigin = '';
+    };
+  }, [promoId, promoImage]);
+
+  const finishClose = useCallback(() => {
+    closingRef.current = false;
+    originRef.current = null;
+    setPromo(null);
+  }, []);
+
+  const requestClose = useCallback(() => {
+    if (!promo || closingRef.current) return;
+    const root = rootRef.current;
+    const panel = panelRef.current;
+    const backdrop = backdropRef.current;
+    const img = heroImgRef.current;
+    const box = heroBoxRef.current;
+
+    // Cancela una apertura todavía en curso antes de medir.
+    animsRef.current.forEach((a) => {
+      try {
+        a.cancel();
+      } catch {
+        /* ignore */
+      }
+    });
+    animsRef.current = [];
+    openGenRef.current += 1;
+    root?.querySelectorAll('.promo-hero-clone').forEach((n) => n.remove());
+    if (img) img.style.opacity = '';
+    if (box) {
+      box.style.backgroundColor = '';
+      box.style.boxShadow = '';
+    }
+    if (panel) panel.style.transformOrigin = '';
+
+    if (!root || !panel || !backdrop || prefersReducedMotion()) {
+      finishClose();
+      return;
+    }
+
+    closingRef.current = true;
+
+    const fr = panel.getBoundingClientRect();
+    const heroRect = box?.getBoundingClientRect() ?? img?.getBoundingClientRect() ?? null;
+    const org = originRef.current;
+    const canUseOrigin = originIsVisible(org) && fr.width > 0 && fr.height > 0;
+
+    backdrop.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: CLOSE_MS,
+      easing: 'ease-in',
+      fill: 'both',
+    });
+
+    panel.querySelectorAll<HTMLElement>('[data-drawer-fade]').forEach((el) => {
+      el.animate([{ opacity: getComputedStyle(el).opacity }, { opacity: 0 }], {
+        duration: 140,
+        easing: 'ease-in',
+        fill: 'both',
+      });
+    });
+
+    if (canUseOrigin && org) {
+      const { card, img: orgImg } = org;
+      const sx = card.width / fr.width;
+      const sy = card.height / fr.height;
+      const tx = card.left - fr.left;
+      const ty = card.top - fr.top;
+      const finalRadius = parseFloat(getComputedStyle(panel).borderTopLeftRadius) || 0;
+      const endRadius = CARD_RADIUS / Math.max(0.2, Math.min(sx, sy));
+      panel.style.transformOrigin = 'top left';
+
+      panel.animate(
+        [
+          { transform: 'translate(0px, 0px) scale(1, 1)', borderRadius: `${finalRadius}px`, opacity: 1 },
+          {
+            transform: `translate(${tx}px, ${ty}px) scale(${sx}, ${sy})`,
+            borderRadius: `${endRadius}px`,
+            opacity: 1,
+            offset: 0.82,
+          },
+          {
+            transform: `translate(${tx}px, ${ty}px) scale(${sx}, ${sy})`,
+            borderRadius: `${endRadius}px`,
+            opacity: 0,
+          },
+        ],
+        { duration: CLOSE_MS, easing: EASE_IN, fill: 'both' },
+      );
+
+      if (img && box && promo.image_url && heroRect && orgImg && orgImg.width > 4 && orgImg.height > 4) {
+        img.style.opacity = '0';
+        box.style.backgroundColor = 'transparent';
+        box.style.boxShadow = 'none';
+
+        const clone = makeHeroClone(promo.image_url, heroRect, HERO_RADIUS);
+        root.appendChild(clone);
+        clone.animate(
+          [
+            {
+              left: `${heroRect.left}px`,
+              top: `${heroRect.top}px`,
+              width: `${heroRect.width}px`,
+              height: `${heroRect.height}px`,
+              borderRadius: `${HERO_RADIUS}px`,
+              opacity: 1,
+            },
+            {
+              left: `${orgImg.left}px`,
+              top: `${orgImg.top}px`,
+              width: `${orgImg.width}px`,
+              height: `${orgImg.height}px`,
+              borderRadius: `${CARD_RADIUS}px`,
+              opacity: 1,
+              offset: 0.86,
+            },
+            {
+              left: `${orgImg.left}px`,
+              top: `${orgImg.top}px`,
+              width: `${orgImg.width}px`,
+              height: `${orgImg.height}px`,
+              borderRadius: `${CARD_RADIUS}px`,
+              opacity: 0,
+            },
+          ],
+          { duration: CLOSE_MS, easing: EASE_IN, fill: 'both' },
+        );
+      }
+    } else {
+      panel.style.transformOrigin = 'center';
+      panel.animate(
+        [
+          { transform: 'scale(1)', opacity: 1 },
+          { transform: 'scale(0.94)', opacity: 0 },
+        ],
+        { duration: 220, easing: EASE_IN, fill: 'both' },
+      );
+    }
+
+    if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = window.setTimeout(() => {
+      closeTimerRef.current = null;
+      root.querySelectorAll('.promo-hero-clone').forEach((n) => n.remove());
+      finishClose();
+    }, CLOSE_MS + 30);
+  }, [promo, finishClose]);
+
+  // Escape cierra el detalle (salvo que esté abierto el prompt de login, que
+  // maneja su propio Escape).
+  useEffect(() => {
+    if (!promo) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !loginPromptOpen) requestClose();
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [promo, loginPromptOpen, requestClose]);
+
+  // Limpieza al desmontar (navegación con ViewTransitions, etc.).
+  useEffect(
+    () => () => {
+      animsRef.current.forEach((a) => {
+        try {
+          a.cancel();
+        } catch {
+          /* ignore */
+        }
+      });
+      if (closeTimerRef.current) window.clearTimeout(closeTimerRef.current);
+      if (sharedTimerRef.current) window.clearTimeout(sharedTimerRef.current);
+    },
+    [],
+  );
+
+  function onHeartClick(e: MouseEvent<HTMLButtonElement>) {
     e.preventDefault();
     e.stopPropagation();
     if (!promo) return;
     if (!auth) {
-      // Sin sesión se incentiva a entrar antes de cortar con un redirect: la
-      // vista (LoginPromptModal) explica por qué hace falta la cuenta.
       setLoginRedirect(`${window.location.pathname}${window.location.search}`);
       setLoginPromptOpen(true);
       return;
@@ -54,82 +519,33 @@ export default function PromoDrawer() {
     void toggleFavorite(promo);
   }
 
-  function onHeartKey(e: KeyboardEvent<HTMLSpanElement>) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      e.stopPropagation();
-      if (!promo) return;
-      if (!auth) {
-        setLoginPromptOpen(true);
+  async function handleShare() {
+    if (!promo) return;
+    const url = `${window.location.origin}/comercio/${promo.seller.id}`;
+    const data = {
+      title: promo.title,
+      text: `${promo.title} — ${promo.seller.business_name}`,
+      url,
+    };
+    try {
+      if (typeof navigator.share === 'function') {
+        await navigator.share(data);
         return;
       }
-      void toggleFavorite(promo);
+    } catch (err) {
+      if ((err as DOMException)?.name === 'AbortError') return;
     }
-  }
-
-  useEffect(() => {
-    const handler = (e: Event) => {
-      const detail = (e as CustomEvent<PromoCardData & { fromMap?: boolean }>).detail;
-      setPromo(detail);
-      setFromMap(Boolean(detail.fromMap));
-      setProgress(0);
-      scrollRef.current?.scrollTo({ top: 0 });
-    };
-    window.addEventListener('promosapp:open-promo', handler);
-    return () => window.removeEventListener('promosapp:open-promo', handler);
-  }, []);
-
-  // Decide si el difuminado de la imagen debe ser claro (texto oscuro) u
-  // oscuro (texto blanco), según la luminosidad promedio de la foto. Si no se
-  // puede leer la imagen (CORS, error), se queda con el modo claro actual.
-  useEffect(() => {
-    if (!promo?.image_url) return;
-    let cancelled = false;
-    setIsDark(false);
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      try {
-        const w = 16;
-        const h = Math.max(1, Math.round((16 * img.naturalHeight) / img.naturalWidth));
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (!ctx) return;
-        ctx.drawImage(img, 0, 0, w, h);
-        const data = ctx.getImageData(0, 0, w, h).data;
-        let sum = 0;
-        for (let i = 0; i < data.length; i += 4) {
-          sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
-        }
-        const avg = sum / (data.length / 4) / 255;
-        if (!cancelled) setIsDark(avg < 0.5);
-      } catch {
-        if (!cancelled) setIsDark(false);
-      }
-    };
-    img.src = promo.image_url;
-    return () => {
-      cancelled = true;
-    };
-  }, [promo]);
-
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      // Con el prompt de login abierto, Escape cierra ese modal (lo maneja
-      // LoginPromptModal), no el drawer de la promo.
-      if (e.key === 'Escape' && !loginPromptOpen) setPromo(null);
+    try {
+      await navigator.clipboard.writeText(url);
+      setShared(true);
+      if (sharedTimerRef.current) window.clearTimeout(sharedTimerRef.current);
+      sharedTimerRef.current = window.setTimeout(() => {
+        sharedTimerRef.current = null;
+        setShared(false);
+      }, 1800);
+    } catch {
+      /* sin permisos de portapapeles */
     }
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [loginPromptOpen]);
-
-  function handleScroll() {
-    const el = scrollRef.current;
-    if (!el) return;
-    const max = el.scrollHeight - el.clientHeight;
-    setProgress(max > 0 ? Math.min(1, Math.max(0, el.scrollTop / max)) : 0);
   }
 
   if (!promo) return null;
@@ -138,225 +554,370 @@ export default function PromoDrawer() {
     promo.original_price != null && promo.promo_price != null && promo.original_price > promo.promo_price;
   const offerLabel = promo.offer_label?.trim();
   const description = promo.description?.trim();
+  const sellerLogo = promo.seller.logo_url;
 
-  // Modo `semana`: la tira L M M J V S D con los días válidos marcados. En
-  // `fechas` o sin restricción devuelve null y se usa el texto de siempre.
   const diasSemana = estadoDiasSemana(promo.dias_validos);
   const fechasDias = fechasDiasValidos(promo.dias_validos);
 
-  const blur = progress * 12;
-  const overlay = progress * 0.45;
+  const hasLocationLine = !promo.seller.online && (promo.seller.address || promo.seller.city || promo.distance_m != null);
 
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={`Detalle de ${promo.title}`}>
-      <div className="absolute inset-0 bg-ink/40" onClick={() => setPromo(null)} />
+    <div
+      ref={rootRef}
+      data-promo-drawer
+      className="fixed inset-0 z-[2000]"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Detalle de ${promo.title}`}
+    >
+      {/* Fondo oscurecido: click para cerrar */}
       <div
-        className="relative w-full rounded-card bg-white shadow-xl"
-        style={{ aspectRatio: '3 / 4', maxWidth: 'min(28rem, 67.5vh)' }}
-      >
-        <aside className="relative isolate flex h-full w-full flex-col overflow-hidden rounded-card bg-white">
-        {/* Fondo: la imagen de la promo. Al principio nítida en la parte
-            superior; al hacer scroll se va difuminando. */}
-        <div className="absolute inset-0 overflow-hidden">
-          {promo.image_url && (
-            <img
-              src={promo.image_url}
-              alt=""
-              className="h-full w-full object-cover object-top transition-[filter] duration-150"
-              style={{ filter: `blur(${blur}px)` }}
-            />
-          )}
-        </div>
+        ref={backdropRef}
+        className="absolute inset-0 bg-ink/55 backdrop-blur-[2px]"
+        onClick={requestClose}
+        aria-hidden="true"
+      />
 
-        {/* Aclarado/oscurecido parejo que crece con el scroll */}
-        <div className={`absolute inset-0 ${isDark ? 'bg-ink' : 'bg-white'}`} style={{ opacity: overlay }} />
-
-        {/* Base difuminada: al abrir la foto se ve nítida y el velo aparece
-            recién al hacer scroll (igual que el blur), que es cuando el texto
-            se apoya sobre la imagen. Claro con texto oscuro, u oscuro con texto
-            blanco según la foto. */}
+      {/* Capa que centra la ficha en escritorio y la deja a pantalla completa
+          en móvil. El panel de adentro es el que se anima. */}
+      <div className="pointer-events-none absolute inset-0 z-10 flex items-stretch justify-center sm:items-center sm:p-5">
         <div
-          className={`pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t to-transparent transition-opacity duration-150 ${
-            isDark ? 'from-ink/90 via-ink/35' : 'from-white/90 via-white/35'
-          }`}
-          style={{ opacity: progress }}
-        />
-
-        {/* Corazón de favoritas: arriba a la izquierda, en espejo con el botón
-            de cerrar. Guarda/quita la promo; sin sesión abre el prompt de
-            login. */}
-        <span
-          role="button"
-          tabIndex={0}
-          aria-pressed={fav}
-          aria-label={fav ? 'Quitar de favoritas' : 'Agregar a favoritas'}
-          onClick={onHeartClick}
-          onKeyDown={onHeartKey}
-          className={`absolute left-3 top-3 z-20 grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-white/90 text-red-600 shadow-card backdrop-blur-sm transition-all duration-200 hover:bg-white active:scale-95 ${
-            fav ? 'ring-2 ring-red-600' : 'ring-1 ring-red-600/40'
-          }`}
+          ref={panelRef}
+          data-promo-panel
+          tabIndex={-1}
+          className="pointer-events-auto flex h-full w-full flex-col overflow-hidden bg-[#F6F5F3] shadow-2xl outline-none sm:h-auto sm:max-h-[min(92dvh,54rem)] sm:w-[27rem] sm:rounded-[28px]"
         >
-          <svg
-            viewBox="0 0 24 24"
-            className="h-4 w-4 sm:h-5 sm:w-5"
-            fill={fav ? 'currentColor' : 'white'}
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
+          {/* Barra superior con "Volver" */}
+          <div
+            className="promo-detail-fade promo-detail-d1 flex shrink-0 items-center justify-between gap-2 px-4 pb-3 pt-[calc(env(safe-area-inset-top,0px)+0.75rem)] sm:px-5 sm:pb-3 sm:pt-4"
+            data-drawer-fade
           >
-            <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-          </svg>
-        </span>
-
-        {/* Logo de exclusiva: cuadro a la derecha del corazón para no pisarse. */}
-        {promo.exclusiva && (
-          <span
-            title="Promo exclusiva"
-            className="pointer-events-none absolute left-14 top-3 z-20 block h-9 w-9 overflow-hidden"
-          >
-            <img src="/logoexclusiva.webp" alt="" className="h-full w-full object-cover" draggable={false} />
-          </span>
-        )}
-
-        {/* Badge de oferta: centrado y pegado al borde superior de la vista. */}
-        {offerLabel && (
-          <span className="absolute left-1/2 top-0 z-20 inline-block max-w-[calc(100%-3rem)] -translate-x-1/2 truncate rounded-b-md rounded-t-none bg-brand px-2.5 py-1 text-[13px] font-extrabold uppercase italic leading-tight text-white shadow-sm">
-            {offerLabel}
-          </span>
-        )}
-
-        {/* Cerrar */}
-        <button
-          onClick={() => setPromo(null)}
-          aria-label="Cerrar"
-          className="absolute right-3 top-3 z-20 grid h-9 w-9 place-items-center rounded-full bg-white/90 text-brand shadow-card backdrop-blur-sm transition-colors hover:bg-white"
-        >
-          ✕
-        </button>
-
-        {/* Content, arriba del fondo. El scroll del contenedor maneja la
-            difuminación de la imagen (onScroll). */}
-        <div
-          ref={scrollRef}
-          onScroll={handleScroll}
-          className="relative z-10 flex flex-1 flex-col gap-4 overflow-y-auto p-5"
-        >
-          {/* Vista inicial: solo la foto y, abajo, la pista para deslizar. Todo
-              el resto (comercio, título, descripción, días, precio y botones)
-              arranca debajo del pliegue y sube al hacer scroll, que es lo que
-              va difuminando la imagen. */}
-          <div className="flex min-h-full shrink-0 flex-col justify-end">
-            {/* Pista para deslizar: se desvanece apenas se empieza a scrollear.
-                Es solo un indicador, no se puede tocar. */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none flex flex-col items-center gap-1.5 transition-opacity duration-150"
-              style={{ opacity: Math.max(0, 1 - progress * 2.5) }}
+            <button
+              type="button"
+              onClick={requestClose}
+              className="inline-flex items-center gap-1 rounded-full border border-sand-300 bg-white py-2 pl-2.5 pr-4 text-sm font-semibold text-ink shadow-[0_2px_8px_rgba(35,31,26,0.08)] transition-colors hover:border-ink/25 active:scale-95"
             >
-              <span
-                className={`grid h-9 w-9 place-items-center rounded-full shadow-sm ring-1 backdrop-blur-sm ${
-                  isDark ? 'bg-white/10 text-white/75 ring-white/25' : 'bg-white/55 text-ink-soft/80 ring-ink/10'
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.4}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+              Volver
+            </button>
+
+            {/* Favorita + compartir, alineados con "Volver" arriba a la derecha */}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={onHeartClick}
+                aria-pressed={fav}
+                aria-label={fav ? 'Quitar de favoritas' : 'Agregar a favoritas'}
+                className={`grid h-9 w-9 place-items-center rounded-full border border-sand-300 bg-white shadow-[0_2px_8px_rgba(35,31,26,0.08)] transition-colors hover:border-ink/25 active:scale-95 ${
+                  fav ? 'text-brand' : 'text-ink'
                 }`}
               >
                 <svg
                   viewBox="0 0 24 24"
-                  className="h-4 w-4 animate-bounce"
+                  className="h-[18px] w-[18px]"
+                  fill={fav ? 'currentColor' : 'white'}
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={handleShare}
+                aria-label="Compartir promo"
+                className="grid h-9 w-9 place-items-center rounded-full border border-sand-300 bg-white text-ink shadow-[0_2px_8px_rgba(35,31,26,0.08)] transition-colors hover:border-ink/25 active:scale-95"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-[18px] w-[18px]"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth={2}
                   strokeLinecap="round"
                   strokeLinejoin="round"
+                  aria-hidden="true"
                 >
-                  <path d="m18 15-6-6-6 6" />
+                  <path d="M12 3v12" />
+                  <path d="m8 7 4-4 4 4" />
+                  <path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" />
                 </svg>
-              </span>
-              <span className={`text-[11px] font-medium tracking-wide ${isDark ? 'text-white/70' : 'text-ink-soft/80'}`}>
-                Más información
-              </span>
+              </button>
             </div>
           </div>
 
-          {/* El bloque de abajo arranca un poco más abajo para que en la vista
-              inicial no se asome nada más que la foto y la pista. */}
-          <div className="mt-2 flex flex-col gap-2">
-            <div className="flex items-center gap-2">
-              {promo.seller.logo_url && (
+          {/* Contenido scrolleable: imagen arriba + hoja blanca abajo */}
+          <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom,0px)+1.5rem)] sm:px-5 sm:pb-5">
+            {/* Imagen principal */}
+            <div
+              ref={heroBoxRef}
+              data-promo-hero
+              className="relative aspect-[5/4] w-full overflow-hidden rounded-[22px] bg-sand-200 shadow-card sm:aspect-[16/10]"
+            >
+              {promo.image_url ? (
                 <img
-                  src={promo.seller.logo_url}
-                  alt=""
-                  className="h-6 w-6 rounded-md object-cover ring-1 ring-sand-300 sm:h-7 sm:w-7"
-                  loading="lazy"
+                  ref={heroImgRef}
+                  src={promo.image_url}
+                  alt={promo.title}
+                  className="h-full w-full object-cover"
                   draggable={false}
                 />
+              ) : (
+                <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-sand-200 text-ink-soft/50">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-10 w-10"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.6}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect x="3" y="3" width="18" height="18" rx="3" />
+                    <circle cx="9" cy="9" r="2" />
+                    <path d="m21 15-5-5L5 21" />
+                  </svg>
+                  <span className="text-sm font-medium">Sin imagen</span>
+                </div>
               )}
+
+              {/* Logo de exclusiva, arriba a la izquierda */}
+              {promo.exclusiva && (
+                <span
+                  title="Promo exclusiva"
+                  className="promo-detail-fade promo-detail-d3 pointer-events-none absolute left-3 top-3 z-10 block h-9 w-9 overflow-hidden sm:h-10 sm:w-10"
+                >
+                  <img
+                    src="/logoexclusiva.webp"
+                    alt=""
+                    className="h-full w-full object-cover"
+                    draggable={false}
+                  />
+                </span>
+              )}
+
+              {/* Oferta, abajo a la izquierda sobre la foto */}
+              {offerLabel && (
+                <span className="promo-detail-fade promo-detail-d3 absolute bottom-3 left-3 z-10 inline-block max-w-[calc(100%-1.5rem)] truncate rounded-full bg-brand px-3 py-1.5 text-xs font-extrabold uppercase italic leading-tight text-white shadow-sm sm:text-sm">
+                  {offerLabel}
+                </span>
+              )}
+            </div>
+
+            {/* Hoja blanca con la información */}
+            <div
+              data-promo-sheet
+              className="promo-detail-up promo-detail-d2 mt-4 rounded-[24px] bg-white p-5 shadow-[0_4px_24px_rgba(35,31,26,0.07)]"
+              data-drawer-fade
+            >
+              {/* Comercio */}
               <a
                 href={`/comercio/${promo.seller.id}`}
-                className={`min-w-0 flex-1 truncate text-[13px] font-semibold tracking-wide sm:text-[15px] ${
-                  isDark ? 'text-white/90 hover:text-white' : 'text-ink hover:text-brand'
-                }`}
+                className="group inline-flex max-w-full items-center gap-2"
               >
-                {promo.seller.business_name}
-              </a>
-            </div>
-            <h2 className={`font-display text-2xl font-bold leading-snug ${isDark ? 'text-white' : 'text-ink'}`}>{promo.title}</h2>
-            {description && (
-              <p className={`whitespace-pre-line text-sm leading-relaxed ${isDark ? 'text-white/75' : 'text-ink-soft'}`}>{description}</p>
-            )}
-            <p className={`text-xs ${isDark ? 'text-white/60' : 'text-ink-soft'}`}>
-              <span className="font-semibold">Días válidos:</span>{' '}
-              {diasSemana ? (
-                <span className="inline-flex items-center gap-1 align-middle">
-                  {diasSemana.map((d) => (
-                    <span
-                      key={d.value}
-                      title={d.nombre}
-                      className={`inline-block w-3 text-center font-semibold ${
-                        d.valido
-                          ? isDark
-                            ? 'text-red-400'
-                            : 'text-brand'
-                          : isDark
-                            ? 'text-white/30'
-                            : 'text-ink-soft/35'
-                      }`}
+                {sellerLogo && (
+                  <img
+                    src={sellerLogo}
+                    alt=""
+                    className="h-6 w-6 shrink-0 rounded-md object-cover ring-1 ring-sand-300"
+                    loading="lazy"
+                    draggable={false}
+                  />
+                )}
+                <span className="truncate text-sm font-bold tracking-wide text-brand">
+                  {promo.seller.business_name}
+                </span>
+                {promo.exclusiva && (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-moss-light px-2 py-0.5 text-[11px] font-semibold leading-none text-moss">
+                    <svg
+                      viewBox="0 0 24 24"
+                      className="h-3 w-3"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2.6}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
                     >
-                      {d.letra}
-                    </span>
-                  ))}
-                </span>
-              ) : fechasDias ? (
-                <span className={`font-semibold ${isDark ? 'text-red-400' : 'text-brand'}`}>
-                  {fechasDias.join(', ')}
-                </span>
-              ) : (
-                formatDiasValidos(promo.dias_validos)
-              )}
-            </p>
-          </div>
-
-          <div className="flex flex-col gap-0.5">
-            {hasDiscount && (
-              <span className={`text-lg font-medium line-through decoration-brand decoration-2 ${isDark ? 'text-white/60' : 'text-ink-soft/60'}`}>{fmt(promo.original_price!)}</span>
-            )}
-            {promo.promo_price != null && (
-              <span className="font-display text-3xl font-bold leading-none text-brand">{fmt(promo.promo_price)}</span>
-            )}
-          </div>
-
-          <div className="mt-auto flex flex-col gap-2 pt-4">
-            {!fromMap && promo.seller.online !== true && (
-              <a href={`/mapa?seller=${promo.seller.id}`} className="btn-secondary w-full border-brand text-brand hover:bg-brand/5">
-                Ver en mapa{promo.distance_m != null ? ` (${formatDistance(promo.distance_m)})` : ''}
+                      <path d="m5 12 4 4 10-10" />
+                    </svg>
+                    Exclusiva
+                  </span>
+                )}
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-4 w-4 shrink-0 text-brand transition-transform group-hover:translate-x-0.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2.2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m13 6 6 6-6 6" />
+                </svg>
               </a>
-            )}
-            <a href={`/comercio/${promo.seller.id}`} className="btn-primary w-full">
-              Ver perfil del comercio
-            </a>
+
+              <h2 className="mt-2.5 font-display text-2xl font-bold leading-[1.15] text-ink sm:text-[28px]">
+                {promo.title}
+              </h2>
+
+              {/* Precio */}
+              {(promo.promo_price != null || hasDiscount) && (
+                <div className="mt-3 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+                  {promo.promo_price != null && (
+                    <span className="font-display text-3xl font-bold leading-none text-brand">
+                      {fmt(promo.promo_price)}
+                    </span>
+                  )}
+                  {hasDiscount && (
+                    <span className="text-base font-medium text-ink-soft/60 line-through decoration-brand decoration-2">
+                      {fmt(promo.original_price!)}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Ubicación / distancia / online */}
+              {hasLocationLine && (
+                <p className="mt-3 flex items-start gap-1.5 text-sm text-ink-soft">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="mt-0.5 h-4 w-4 shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.9}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z" />
+                    <circle cx="12" cy="10" r="3" />
+                  </svg>
+                  <span>
+                    {[promo.seller.address, promo.seller.city].filter(Boolean).join(', ')}
+                    {promo.distance_m != null && (
+                      <>
+                        {(promo.seller.address || promo.seller.city) && ' · '}
+                        <span className="font-medium text-ink">{formatDistance(promo.distance_m)}</span>
+                      </>
+                    )}
+                  </span>
+                </p>
+              )}
+              {promo.seller.online === true && (
+                <p className="mt-3 flex items-center gap-1.5 text-sm text-ink-soft">
+                  <svg
+                    viewBox="0 0 24 24"
+                    className="h-4 w-4 shrink-0"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth={1.9}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M3 12h18" />
+                    <path d="M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18Z" />
+                  </svg>
+                  Compra online
+                </p>
+              )}
+
+              {/* Días válidos, en la barra rosada */}
+              <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-brand-light/55 px-3.5 py-2.5 text-sm font-medium text-brand-dark">
+                <svg
+                  viewBox="0 0 24 24"
+                  className="h-4 w-4 shrink-0 text-brand"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" />
+                </svg>
+                {diasSemana ? (
+                  <span className="flex flex-wrap items-center gap-1">
+                    Válida:
+                    <span className="inline-flex items-center gap-1 align-middle">
+                      {diasSemana.map((d) => (
+                        <span
+                          key={d.value}
+                          title={d.nombre}
+                          className={`inline-block w-3 text-center font-bold ${
+                            d.valido ? 'text-brand' : 'text-ink-soft/30'
+                          }`}
+                        >
+                          {d.letra}
+                        </span>
+                      ))}
+                    </span>
+                  </span>
+                ) : fechasDias ? (
+                  <span>
+                    Válida el <span className="font-semibold text-brand">{fechasDias.join(', ')}</span>
+                  </span>
+                ) : (
+                  <span>
+                    Válida <span className="font-semibold text-brand">todos los días</span>
+                  </span>
+                )}
+              </div>
+
+              {/* Descripción */}
+              {description && (
+                <>
+                  <h3 className="mt-5 font-display text-lg font-bold text-ink">Sobre la promo</h3>
+                  <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-ink-soft">
+                    {description}
+                  </p>
+                </>
+              )}
+
+              {/* Acciones */}
+              <div className="mt-5 flex flex-col gap-2">
+                {!fromMap && promo.seller.online !== true && (
+                  <a
+                    href={`/mapa?seller=${promo.seller.id}`}
+                    className="btn-secondary w-full border-brand text-brand hover:bg-brand/5"
+                  >
+                    Ver en mapa{promo.distance_m != null ? ` (${formatDistance(promo.distance_m)})` : ''}
+                  </a>
+                )}
+                <a href={`/comercio/${promo.seller.id}`} className="btn-primary w-full">
+                  Ver perfil del comercio
+                </a>
+              </div>
+            </div>
           </div>
         </div>
-      </aside>
       </div>
+
+      {shared && (
+        <div className="pointer-events-none absolute bottom-6 left-1/2 z-30 -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-xs font-medium text-white shadow-lg">
+          Link copiado
+        </div>
+      )}
 
       <LoginPromptModal
         open={loginPromptOpen}

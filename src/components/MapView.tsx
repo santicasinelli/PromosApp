@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
 import type { CategoryData, PromoCardData } from '../lib/promos';
+import type { PromoOrigin } from '../lib/promoTransition';
+import { promoOriginFromEl } from '../lib/promoTransition';
 import { categoryIconSvg } from '../lib/categoryIcons';
 
 interface Pin {
@@ -87,6 +89,11 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
   const [pins, setPins] = useState<Pin[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
+  // La barra de categorías arranca oculta y se despliega con el botón de filtros.
+  const [catOpen, setCatOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const hasQuery = query.trim().length > 0;
   const [userLoc, setUserLoc] = useState<{ lat: number; lon: number } | null>(null);
   const [mapError, setMapError] = useState(false);
   // Estado del botón "mi ubicación": `locating` mientras pide el GPS y
@@ -132,6 +139,81 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
     `flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
       selectedCat === id ? 'bg-brand text-white shadow-sm' : 'bg-white text-ink-soft hover:bg-sand-200'
     }`;
+
+  // Botón de filtros arriba a la izquierda + barra de categorías desplegable.
+  // Cerrado es un botón circular suelto; al abrir, el botón pasa a formar
+  // parte de la barra (pill blanca) y su ícono se transforma en una X. La
+  // barra se expande de izquierda a derecha.
+  const categoryControls = categories.length > 0 && (
+    <div className={`pointer-events-none absolute inset-x-3 top-3 flex items-center ${catOpen ? 'z-[1010]' : 'z-[1000]'}`}>
+      <div
+        className={`map-bar pointer-events-auto flex max-w-full items-center rounded-full transition-all duration-200 ease-out ${
+          catOpen
+            ? 'is-open gap-1.5 bg-white/95 p-1.5 shadow-card backdrop-blur-sm'
+            : 'gap-0 bg-transparent p-0'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => {
+            setCatOpen(!catOpen);
+            if (!catOpen) {
+              setSearchOpen(false);
+              setQuery('');
+            }
+          }}
+          aria-label={catOpen ? 'Ocultar categorías' : 'Filtrar por categoría'}
+          aria-expanded={catOpen}
+          aria-controls="map-category-bar"
+          className={`grid shrink-0 place-items-center rounded-full transition-all duration-200 ease-out ${
+            catOpen ? 'h-8 w-8' : 'h-10 w-10'
+          } ${
+            catOpen || selectedCat
+              ? 'bg-brand text-white hover:bg-brand-dark'
+              : 'bg-white/95 text-brand shadow-card backdrop-blur-sm hover:bg-white'
+          }`}
+        >
+          <span className="relative block h-5 w-5" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="map-ico map-ico-filter absolute inset-0 h-full w-full">
+              <path d="M3 5h18l-7 8v6l-4-2v-4L3 5Z" />
+            </svg>
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="map-ico map-ico-close absolute inset-0 h-full w-full">
+              <path d="M6 6l12 12M18 6 6 18" />
+            </svg>
+          </span>
+        </button>
+
+        <div
+          id="map-category-bar"
+          aria-hidden={!catOpen}
+          className={`map-cats min-w-0 ${catOpen ? 'is-open' : 'is-closed'}`}
+        >
+          <div className="map-cats-inner flex items-center gap-1.5 overflow-x-auto rounded-full [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <button type="button" onClick={() => setSelectedCat(null)} className={chipCls(null)} tabIndex={catOpen ? undefined : -1}>
+              {/* El ícono ya está recortado a su tinta, así que `object-contain`
+                  (y no `cover`) para no cortarlo: es vertical. */}
+              <img src="/filtros/todas.webp" alt="" className="h-5 w-auto shrink-0 object-contain" loading="lazy" />
+              <span>Todas</span>
+            </button>
+            {categories.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setSelectedCat(c.id)}
+                className={chipCls(c.id)}
+                tabIndex={catOpen ? undefined : -1}
+              >
+                {c.image_url && (
+                  <img src={c.image_url} alt="" className="h-5 w-5 shrink-0 rounded-full object-cover" loading="lazy" />
+                )}
+                <span>{c.nombre}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 
   // 1) Cargar pines de la ciudad actual
   useEffect(() => {
@@ -306,11 +388,11 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       };
 
       // Abrir el Drawer es el mismo evento que usan las cards de la Home.
-      const abrirPromo = (pin: Pin) => {
+      const abrirPromo = (pin: Pin, origin: PromoOrigin | null = null) => {
         window.dispatchEvent(
           new CustomEvent('promosapp:open-promo', {
             detail: pin.promo
-              ? { ...pin.promo, fromMap: true }
+              ? { ...pin.promo, fromMap: true, origin }
               : {
                   id: pin.id,
                   title: pin.title,
@@ -319,6 +401,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
                   promo_price: pin.promo_price,
                   is_gold: false,
                   fromMap: true,
+                  origin,
                   seller: { id: pin.seller_id, business_name: pin.business_name, city: '' },
                 },
           }),
@@ -336,7 +419,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
           ? `<span class="text-[11px] leading-none text-ink-soft line-through">${fmt(original)}</span>`
           : '';
         const thumb = pin.promo?.image_url
-          ? `<img src="${esc(pin.promo.image_url)}" alt="" loading="lazy" class="block h-full w-full object-cover" />`
+          ? `<img src="${esc(pin.promo.image_url)}" alt="" data-promo-img loading="lazy" class="block h-full w-full object-cover" />`
           : `<span class="grid h-full w-full place-items-center text-sm font-bold text-brand">${esc((pin.title || '?').charAt(0).toUpperCase())}</span>`;
         return `
           <li>
@@ -377,7 +460,9 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
           </ul>
         `;
         el.querySelectorAll<HTMLElement>('[data-idx]').forEach((fila) => {
-          fila.addEventListener('click', () => abrirPromo(grupo.promos[Number(fila.dataset.idx)]));
+          fila.addEventListener('click', () =>
+            abrirPromo(grupo.promos[Number(fila.dataset.idx)], promoOriginFromEl(fila)),
+          );
         });
         return el;
       };
@@ -556,13 +641,6 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
   if (loading) {
     return (
       <>
-        {categories.length > 0 && (
-          <div className="pointer-events-none absolute inset-x-0 top-3 z-[1000] flex justify-center px-3">
-            <div className="pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full bg-white/95 p-1.5 shadow-card backdrop-blur-sm">
-              <span className="px-2 text-xs font-semibold text-ink-soft">Categorías</span>
-            </div>
-          </div>
-        )}
         <div className="grid h-full place-items-center text-ink-soft">Cargando mapa…</div>
       </>
     );
@@ -625,7 +703,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         .gps-btn-dot {
           position: relative; z-index: 2;
           display: grid; place-items: center;
-          width: 100%; height: 100%; border-radius: 9999px;
+          width: 80%; height: 80%; border-radius: 9999px;
           background: radial-gradient(circle at 35% 30%, #60a5fa 0%, #2563eb 60%, #1d4ed8 100%);
           border: 3px solid #fff;
           box-shadow: 0 2px 8px rgba(35,31,26,0.35), 0 0 16px rgba(59,130,246,0.65);
@@ -634,7 +712,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         .gps-btn:hover .gps-btn-dot { transform: scale(1.06); }
         .gps-btn:active .gps-btn-dot { transform: scale(0.94); }
         .gps-btn-ring {
-          position: absolute; inset: 0; z-index: 1; pointer-events: none;
+          position: absolute; inset: 10%; z-index: 1; pointer-events: none;
           border-radius: 9999px; border: 2px solid #3b82f6;
           animation: gps-btn-ring 1.9s ease-out infinite;
         }
@@ -682,28 +760,193 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
           background: rgba(35,31,26,0.08);
           color: #231F1A;
         }
+        /* Barra de categorías desplegable: el ancho máximo crece de 0 al
+           disponible, así la barra se expande de izquierda a derecha desde el
+           botón (el botón queda fijo a la izquierda). */
+        .map-cats {
+          max-width: 100vw;
+          overflow: hidden;
+          pointer-events: auto;
+          opacity: 1;
+          visibility: visible;
+          transition:
+            max-width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 180ms ease,
+            visibility 0s linear 0s;
+        }
+        .map-cats.is-closed {
+          max-width: 0;
+          pointer-events: none;
+          opacity: 0;
+          visibility: hidden;
+          transition:
+            max-width 220ms ease-in,
+            opacity 140ms ease-in,
+            visibility 0s linear 220ms;
+        }
+        .map-cats-inner {
+          min-width: 0;
+        }
+        /* Ícono del botón de filtros: embudo y X se cruzan con un giro suave. */
+        .map-ico {
+          transition:
+            opacity 180ms ease,
+            transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .map-bar:not(.is-open) .map-ico-filter {
+          opacity: 1;
+          transform: rotate(0deg) scale(1);
+        }
+        .map-bar:not(.is-open) .map-ico-close {
+          opacity: 0;
+          transform: rotate(-90deg) scale(0.4);
+        }
+        .map-bar.is-open .map-ico-filter {
+          opacity: 0;
+          transform: rotate(90deg) scale(0.4);
+        }
+        .map-bar.is-open .map-ico-close {
+          opacity: 1;
+          transform: rotate(0deg) scale(1);
+        }
+        /* Buscador desplegable: el campo crece de 0 al ancho disponible con el
+           botón anclado a la derecha, así la barra se expande hacia la
+           izquierda. Mismo alto/ancho que la barra de categorías. */
+        .map-search-field {
+          width: 100vw;
+          max-width: 100vw;
+          overflow: hidden;
+          pointer-events: auto;
+          opacity: 1;
+          visibility: visible;
+          transition:
+            max-width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 180ms ease,
+            visibility 0s linear 0s;
+        }
+        .map-search-bar:not(.is-open) .map-search-field {
+          max-width: 0;
+          pointer-events: none;
+          opacity: 0;
+          visibility: hidden;
+          transition:
+            max-width 220ms ease-in,
+            opacity 140ms ease-in,
+            visibility 0s linear 220ms;
+        }
+        .map-search-field input::-webkit-search-cancel-button,
+        .map-search-field input::-webkit-search-decoration,
+        .map-search-field input::-webkit-search-results-button,
+        .map-search-field input::-webkit-search-results-decoration {
+          -webkit-appearance: none;
+          appearance: none;
+          display: none;
+        }
+        .map-search-field input {
+          -webkit-appearance: none;
+          appearance: none;
+        }
+        /* Ícono del buscador: lupa (buscar) y X (cerrar) se cruzan con giro. */
+        .map-search-btn.is-search .map-ico-search {
+          opacity: 1;
+          transform: rotate(0deg) scale(1);
+        }
+        .map-search-btn.is-search .map-ico-close {
+          opacity: 0;
+          transform: rotate(-90deg) scale(0.4);
+        }
+        .map-search-btn.is-close .map-ico-search {
+          opacity: 0;
+          transform: rotate(90deg) scale(0.4);
+        }
+        .map-search-btn.is-close .map-ico-close {
+          opacity: 1;
+          transform: rotate(0deg) scale(1);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .map-bar, .map-ico, .map-cats, .map-cats.is-closed,
+          .map-search-bar, .map-search-field { transition: none; }
+        }
       `}</style>
-      {/* Filtro por categoría, flotando sobre el mapa */}
-      {categories.length > 0 && (
-        <div className="pointer-events-none absolute inset-x-0 top-3 z-[1000] flex justify-center px-3">
-          <div className="pointer-events-auto flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full bg-white/95 p-1.5 shadow-card backdrop-blur-sm [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <button type="button" onClick={() => setSelectedCat(null)} className={chipCls(null)}>
-              {/* El ícono ya está recortado a su tinta, así que `object-contain`
-                  (y no `cover`) para no cortarlo: es vertical. */}
-              <img src="/filtros/todas.webp" alt="" className="h-5 w-auto shrink-0 object-contain" loading="lazy" />
-              <span>Todas</span>
-            </button>
-            {categories.map((c) => (
-              <button key={c.id} type="button" onClick={() => setSelectedCat(c.id)} className={chipCls(c.id)}>
-                {c.image_url && (
-                  <img src={c.image_url} alt="" className="h-5 w-5 shrink-0 rounded-full object-cover" loading="lazy" />
-                )}
-                <span>{c.nombre}</span>
-              </button>
-            ))}
+      {/* Botón de filtros (arriba a la izquierda) + barra de categorías */}
+      {categoryControls}
+
+      {/* Buscador arriba a la derecha: mismo tamaño/posición que la barra de
+          categorías para superponerse en el mismo lugar. Se expande hacia la
+          izquierda desde el botón; la lupa se transforma en X y, cuando el
+          usuario escribe, vuelve a ser lupa para enviar la búsqueda. */}
+      <div className={`pointer-events-none absolute inset-x-3 top-3 flex items-center justify-end ${searchOpen ? 'z-[1010]' : 'z-[1000]'}`}>
+        <form
+          action="/buscar"
+          method="get"
+          role="search"
+          onSubmit={(e) => {
+            if (!searchOpen || !hasQuery) e.preventDefault();
+          }}
+          className={`map-search-bar pointer-events-auto flex max-w-full items-center rounded-full transition-all duration-200 ease-out ${
+            searchOpen
+              ? 'is-open gap-1.5 bg-white/95 p-1.5 shadow-card backdrop-blur-sm'
+              : 'gap-0 bg-transparent p-0'
+          }`}
+        >
+          <div id="map-search-bar" className="map-search-field min-w-0">
+            <input
+              type="search"
+              name="q"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setSearchOpen(false);
+                  setQuery('');
+                }
+              }}
+              placeholder="Buscar promociones…"
+              aria-label="Buscar promociones"
+              tabIndex={searchOpen ? undefined : -1}
+              autoComplete="off"
+              className="h-8 w-full rounded-full border border-sand-300 bg-sand-50 px-3.5 text-base text-ink placeholder:text-ink-soft/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand-light sm:text-sm"
+            />
           </div>
-        </div>
-      )}
+          <button
+            type={searchOpen && hasQuery ? 'submit' : 'button'}
+            onClick={() => {
+              if (!searchOpen) {
+                setSearchOpen(true);
+                setCatOpen(false);
+              } else if (!hasQuery) {
+                setSearchOpen(false);
+              }
+            }}
+            aria-label={
+              !searchOpen
+                ? 'Abrir búsqueda'
+                : hasQuery
+                  ? 'Buscar promociones'
+                  : 'Cerrar búsqueda'
+            }
+            aria-expanded={searchOpen}
+            aria-controls="map-search-bar"
+            className={`map-search-btn grid shrink-0 place-items-center rounded-full transition-all duration-200 ease-out ${
+              searchOpen ? 'h-8 w-8' : 'h-10 w-10'
+            } ${
+              searchOpen
+                ? 'bg-brand text-white hover:bg-brand-dark'
+                : 'bg-white/95 text-brand shadow-card backdrop-blur-sm hover:bg-white'
+            } ${searchOpen && !hasQuery ? 'is-close' : 'is-search'}`}
+          >
+            <span className="relative block h-5 w-5" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="map-ico map-ico-search absolute inset-0 h-full w-full">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="map-ico map-ico-close absolute inset-0 h-full w-full">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </span>
+          </button>
+        </form>
+      </div>
 
       {mapError && (
         <div className="pointer-events-none absolute inset-x-0 top-24 z-[1000] flex justify-center px-3">
@@ -739,7 +982,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
         onClick={centrarEnUbicacion}
         aria-label="Centrar en mi ubicación"
         title="Centrar en mi ubicación"
-        className="gps-btn absolute bottom-6 right-6 z-[1000] grid h-14 w-14 place-items-center sm:h-16 sm:w-16"
+        className="gps-btn absolute bottom-2 right-2 z-[1000] grid h-14 w-14 place-items-center sm:h-16 sm:w-16"
       >
         <span className="gps-btn-ring" aria-hidden="true" />
         <span className="gps-btn-ring gps-btn-ring-2" aria-hidden="true" />
@@ -752,7 +995,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       </button>
 
       {locError && (
-        <div className="pointer-events-none absolute bottom-24 right-6 z-[1000] max-w-[15rem] rounded-card bg-ink px-3 py-2 text-xs font-medium leading-snug text-white shadow-card sm:bottom-28 sm:right-8">
+        <div className="pointer-events-none absolute bottom-16 right-2 z-[1000] max-w-[15rem] rounded-card bg-ink px-3 py-2 text-xs font-medium leading-snug text-white shadow-card sm:bottom-20 sm:right-2">
           {locError}
         </div>
       )}
