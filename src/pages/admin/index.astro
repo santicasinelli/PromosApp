@@ -899,7 +899,7 @@ const igFutureCount = igTotal - igTodayCount;
 
       let dots = '';
       pts.forEach((p, i) => {
-        dots += `<circle cx="${X(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3" fill="#D6293B"><title>${esc(p.d)}: ${p.v}</title></circle>`;
+        dots += `<circle cx="${X(i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="3" fill="#EF1619"><title>${esc(p.d)}: ${p.v}</title></circle>`;
       });
 
       const last = pts[n - 1].v;
@@ -911,8 +911,8 @@ const igFutureCount = igTotal - igTodayCount;
         </div>
         <svg viewBox="0 0 ${W} ${H}" class="h-64 w-full" role="img" aria-label="${esc(data.label || 'Serie')}">
           ${grid}
-          <path d="${area}" fill="rgba(214,41,59,0.10)"/>
-          <path d="${line}" fill="none" stroke="#D6293B" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+          <path d="${area}" fill="rgba(239,22,25,0.10)"/>
+          <path d="${line}" fill="none" stroke="#EF1619" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
           ${dots}
           ${xlabels}
         </svg>`;

@@ -360,7 +360,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
 
         const b = Math.max(18, Math.round(size * 0.5));
         const badge = promos > 1
-          ? `<span style="position:absolute;top:${-Math.round(b * 0.26)}px;right:${-Math.round(b * 0.3)}px;box-sizing:border-box;display:grid;place-items:center;min-width:${b}px;height:${b}px;padding:0 ${Math.round(b * 0.2)}px;border-radius:999px;background:#fff;border:2px solid #fff;box-shadow:0 2px 5px rgba(35,31,26,0.35);color:#D6293B;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:${Math.round(b * 0.5)}px;font-weight:700;line-height:1;">${promos}</span>`
+          ? `<span style="position:absolute;top:${-Math.round(b * 0.26)}px;right:${-Math.round(b * 0.3)}px;box-sizing:border-box;display:grid;place-items:center;min-width:${b}px;height:${b}px;padding:0 ${Math.round(b * 0.2)}px;border-radius:999px;background:#fff;border:2px solid #fff;box-shadow:0 2px 5px rgba(35,31,26,0.35);color:#EF1619;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:${Math.round(b * 0.5)}px;font-weight:700;line-height:1;">${promos}</span>`
           : '';
 
         // La sombra va en el contenedor con `drop-shadow` para que siga la
@@ -371,9 +371,9 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
             <svg width="${size}" height="${total}" viewBox="0 0 ${size} ${total}" style="position:absolute;left:0;top:0;display:block;overflow:visible;" aria-hidden="true">
               <defs>
                 <radialGradient id="app-pin-grad-${size}" cx="32%" cy="26%" r="78%">
-                  <stop offset="0%" stop-color="#E84557" />
-                  <stop offset="55%" stop-color="#D6293B" />
-                  <stop offset="100%" stop-color="#B01E30" />
+                  <stop offset="0%" stop-color="#F44B4E" />
+                  <stop offset="55%" stop-color="#EF1619" />
+                  <stop offset="100%" stop-color="#C41214" />
                 </radialGradient>
               </defs>
               <path d="${pinPath}" fill="url(#app-pin-grad-${size})" stroke="#fff" stroke-width="${ring}" stroke-linejoin="round" />
@@ -655,10 +655,10 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
            la punta. Los pines conservan el cursor pointer de Leaflet porque
            son clickeables. */
         .leaflet-container.leaflet-grab {
-          cursor: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='26'%20height='26'%20viewBox='0%200%2026%2026'%3E%3Cpath%20d='M4%202.5L4%2020L8.9%2015.4L11.9%2022.3L15.1%2021L12.1%2014.2L18.6%2014.2Z'%20fill='%23D6293B'%20stroke='%23FFFFFF'%20stroke-width='2'%20stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, grab;
+          cursor: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='26'%20height='26'%20viewBox='0%200%2026%2026'%3E%3Cpath%20d='M4%202.5L4%2020L8.9%2015.4L11.9%2022.3L15.1%2021L12.1%2014.2L18.6%2014.2Z'%20fill='%23EF1619'%20stroke='%23FFFFFF'%20stroke-width='2'%20stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, grab;
         }
         .leaflet-container.leaflet-dragging.leaflet-grab {
-          cursor: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='26'%20height='26'%20viewBox='0%200%2026%2026'%3E%3Cpath%20d='M4%202.5L4%2020L8.9%2015.4L11.9%2022.3L15.1%2021L12.1%2014.2L18.6%2014.2Z'%20fill='%23A81F2E'%20stroke='%23FFFFFF'%20stroke-width='2'%20stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, grabbing;
+          cursor: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='26'%20height='26'%20viewBox='0%200%2026%2026'%3E%3Cpath%20d='M4%202.5L4%2020L8.9%2015.4L11.9%2022.3L15.1%2021L12.1%2014.2L18.6%2014.2Z'%20fill='%23C41214'%20stroke='%23FFFFFF'%20stroke-width='2'%20stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, grabbing;
         }
         .app-user-pin { background: transparent; border: none; }
         /* Pin de comercio: crece apenas al pasar el mouse (anclado en la punta,

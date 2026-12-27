@@ -742,23 +742,6 @@ export default function PromoDrawer() {
                 <span className="truncate text-sm font-bold tracking-wide text-brand">
                   {promo.seller.business_name}
                 </span>
-                {promo.exclusiva && (
-                  <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-moss-light px-2 py-0.5 text-[11px] font-semibold leading-none text-moss">
-                    <svg
-                      viewBox="0 0 24 24"
-                      className="h-3 w-3"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={2.6}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m5 12 4 4 10-10" />
-                    </svg>
-                    Exclusiva
-                  </span>
-                )}
                 <svg
                   viewBox="0 0 24 24"
                   className="h-4 w-4 shrink-0 text-brand transition-transform group-hover:translate-x-0.5"

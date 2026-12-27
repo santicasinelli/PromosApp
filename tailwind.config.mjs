@@ -74,9 +74,9 @@ export default {
         // fondo cálido neutro, mostaza como acento de "oferta" y verde para estados
         // de vendedor/verificado. Nada de terracota #D97757 ni negro puro.
         brand: {
-          DEFAULT: '#D6293B', // rojo header
-          dark: '#A81F2E',
-          light: '#F3D6D9',
+          DEFAULT: '#EF1619', // rojo de marca
+          dark: '#C41214',
+          light: '#FBD5D6',
         },
         ink: {
           DEFAULT: '#231F1A',

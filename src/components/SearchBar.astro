@@ -48,7 +48,7 @@ const hasActiveFilters = showFilters && Astro.url.searchParams.getAll('filtro').
         aria-haspopup="dialog"
         aria-expanded="false"
         aria-controls="filter-panel"
-        class={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white shadow-[0_4px_12px_-2px_rgba(214,41,59,0.45)] transition-all hover:bg-brand-dark active:scale-95 sm:h-12 sm:w-12 ${
+        class={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white shadow-[0_4px_12px_-2px_rgba(239,22,25,0.45)] transition-all hover:bg-brand-dark active:scale-95 sm:h-12 sm:w-12 ${
           hasActiveFilters ? 'ring-2 ring-brand/35 ring-offset-2' : ''
         }`}
       >
@@ -84,3 +84,31 @@ const hasActiveFilters = showFilters && Astro.url.searchParams.getAll('filtro').
     appearance: none;
   }
 </style>
+
+<script>
+  // El envío del buscador es un GET normal, que recargaría la página entera.
+  // Lo derivamos a un click sobre un <a> temporal para que lo tome el
+  // ClientRouter y navegue a /buscar sin recargar el navegador.
+  const w = window as unknown as { __promosSearchInit?: boolean };
+  if (!w.__promosSearchInit) {
+    w.__promosSearchInit = true;
+    document.addEventListener('submit', (e) => {
+      const form = e.target instanceof HTMLFormElement ? e.target : null;
+      if (!form || form.id !== 'search-bar' || e.defaultPrevented) return;
+      if (form.target && form.target !== '_self') return;
+
+      e.preventDefault();
+      const url = new URL(form.getAttribute('action') || '/buscar', window.location.href);
+      const q = String(new FormData(form).get('q') ?? '').trim();
+      if (q) url.searchParams.set('q', q);
+      else url.searchParams.delete('q');
+
+      const link = document.createElement('a');
+      link.href = `${url.pathname}${url.search}`;
+      link.hidden = true;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    });
+  }
+</script>
