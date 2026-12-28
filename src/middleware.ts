@@ -3,7 +3,7 @@ import { getSupabaseServerClient } from './lib/supabaseServer';
 
 // Rutas que requieren estar logueado. El check de "es vendedor" (para el
 // Dashboard) se hace dentro de cada página, porque necesita leer profiles.is_seller.
-const PROTECTED_PREFIXES = ['/seller', '/checkout', '/cuenta'];
+const PROTECTED_PREFIXES = ['/seller', '/checkout', '/cuenta', '/notificaciones'];
 
 export const onRequest = defineMiddleware(async (context, next) => {
   const supabase = getSupabaseServerClient(context.cookies);

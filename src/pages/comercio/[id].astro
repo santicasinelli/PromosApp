@@ -186,6 +186,34 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
               <ContactLogos contacts={contactos as ContactRow[]} />
             </div>
           )}
+
+          <!-- Seguir comercio: el estado real (siguiendo / no) se resuelve en el
+               script. La página es pública y cacheable, así que arranca en Seguir. -->
+          <div class="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:justify-start">
+            <button
+              id="follow-commerce"
+              type="button"
+              data-comercio-id={comercio.id}
+              aria-pressed="false"
+              class="inline-flex items-center justify-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(239,22,25,0.25)] transition-colors hover:bg-brand-dark active:scale-95 disabled:pointer-events-none disabled:opacity-60"
+            >
+              <svg data-follow-icon="plus" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true">
+                <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                <path d="M12 2v4" />
+                <path d="M10 4h4" />
+                <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+              </svg>
+              <svg data-follow-icon="check" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden h-4 w-4 shrink-0" aria-hidden="true">
+                <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                <path d="m9 14 2 2 4-4" />
+              </svg>
+              <span data-follow-label>Seguir</span>
+            </button>
+            <span id="followers-count" class="text-xs font-medium text-ink-soft"></span>
+          </div>
+          <p class="mt-1 text-xs text-ink-soft/80">
+            Recibí una notificación cuando suba una promoción nueva.
+          </p>
         </div>
       </div>
     </div>
@@ -223,7 +251,7 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
     id="share-toast"
     role="status"
     aria-live="polite"
-    class="pointer-events-none fixed bottom-24 left-1/2 z-[2100] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-xs font-medium text-white opacity-0 shadow-lg transition-opacity"
+    class="pointer-events-none fixed bottom-24 left-1/2 z-[2100] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-center text-xs font-medium text-white opacity-0 shadow-lg transition-opacity"
   >
     Link copiado
   </div>
@@ -277,12 +305,13 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
 
   let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
-  function showShareToast() {
+  function showCommerceToast(message: string) {
     const toast = document.getElementById('share-toast');
     if (!toast) return;
+    toast.textContent = message;
     toast.classList.remove('opacity-0');
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 1800);
+    toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 2200);
   }
 
   async function shareCommerce() {
@@ -303,10 +332,122 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
     }
     try {
       await navigator.clipboard.writeText(url);
-      showShareToast();
+      showCommerceToast('Link copiado');
     } catch {
       /* sin permisos de portapapeles */
     }
+  }
+
+  const FOLLOW_BTN_FOLLOW =
+    'inline-flex items-center justify-center gap-2 rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white shadow-[0_4px_14px_rgba(239,22,25,0.25)] transition-colors hover:bg-brand-dark active:scale-95 disabled:pointer-events-none disabled:opacity-60';
+  const FOLLOW_BTN_FOLLOWING =
+    'inline-flex items-center justify-center gap-2 rounded-full border border-sand-300 bg-white px-4 py-2 text-sm font-semibold text-ink shadow-sm transition-colors hover:border-brand/40 hover:text-brand active:scale-95 disabled:pointer-events-none disabled:opacity-60';
+
+  function initFollowButton() {
+    const btn = document.getElementById('follow-commerce') as HTMLButtonElement | null;
+    if (!btn || btn.dataset.bound === '1') return;
+    btn.dataset.bound = '1';
+
+    const comercioId = btn.dataset.comercioId || '';
+    if (!comercioId) return;
+
+    const label = btn.querySelector<HTMLElement>('[data-follow-label]');
+    const iconPlus = btn.querySelector<HTMLElement>('[data-follow-icon="plus"]');
+    const iconCheck = btn.querySelector<HTMLElement>('[data-follow-icon="check"]');
+    const countEl = document.getElementById('followers-count');
+    const commerceName =
+      document.querySelector('main h1')?.textContent?.trim() || 'este comercio';
+
+    let authenticated = false;
+    let following = false;
+    let followers = 0;
+    let ready = false;
+    let busy = false;
+
+    const render = () => {
+      btn.className = following ? FOLLOW_BTN_FOLLOWING : FOLLOW_BTN_FOLLOW;
+      btn.setAttribute('aria-pressed', following ? 'true' : 'false');
+      btn.title = following
+        ? `Dejar de seguir a ${commerceName}`
+        : `Seguir a ${commerceName}`;
+      btn.setAttribute('aria-label', btn.title);
+      if (label) label.textContent = following ? 'Siguiendo' : 'Seguir';
+      iconPlus?.classList.toggle('hidden', following);
+      iconCheck?.classList.toggle('hidden', !following);
+      if (countEl) {
+        countEl.textContent =
+          followers === 1 ? '1 seguidor' : `${followers} seguidores`;
+      }
+    };
+
+    render();
+
+    fetch(`/api/follows?comercio_id=${encodeURIComponent(comercioId)}`, {
+      headers: { Accept: 'application/json' },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data) {
+          authenticated = !!data.authenticated;
+          following = !!data.following;
+          followers = Number(data.followers ?? 0);
+        }
+        ready = true;
+        if (document.body.contains(btn)) render();
+      })
+      .catch(() => {
+        ready = true;
+      });
+
+    btn.addEventListener('click', async () => {
+      if (!ready || busy) return;
+
+      const loginUrl = () =>
+        `/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search)}`;
+
+      if (!authenticated) {
+        window.location.href = loginUrl();
+        return;
+      }
+
+      busy = true;
+      btn.disabled = true;
+      const next = !following;
+
+      try {
+        const res = await fetch('/api/follows', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            comercio_id: comercioId,
+            action: next ? 'follow' : 'unfollow',
+          }),
+        });
+
+        if (res.status === 401) {
+          authenticated = false;
+          window.location.href = loginUrl();
+          return;
+        }
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error || 'No se pudo actualizar');
+
+        following = !!data.following;
+        if (typeof data.followers === 'number') followers = data.followers;
+        render();
+        showCommerceToast(
+          following
+            ? `Ahora seguís a ${commerceName}. Te avisaremos cuando suba promos.`
+            : `Dejaste de seguir a ${commerceName}.`,
+        );
+      } catch (err: any) {
+        showCommerceToast(err?.message || 'No se pudo actualizar. Intentá de nuevo.');
+      } finally {
+        busy = false;
+        if (document.body.contains(btn)) btn.disabled = false;
+      }
+    });
   }
 
   function initCommercePage() {
@@ -317,6 +458,8 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
       shareBtn.dataset.bound = '1';
       shareBtn.addEventListener('click', shareCommerce);
     }
+
+    initFollowButton();
   }
 
   if (!w.__promosCommerceShareInit) {

@@ -1,0 +1,473 @@
+---
+import Layout from '../layouts/Layout.astro';
+
+// Sección de notificaciones del usuario. El middleware ya exige sesión para
+// entrar acá; el contenido se carga por fetch para tener siempre el estado
+// fresco (leídas / no leídas) y poder marcar avisos sin recargar.
+---
+
+<Layout title="Notificaciones — PromosApp">
+  <a href="#contenido" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-card focus:bg-brand focus:px-4 focus:py-2 focus:text-white">
+    Saltar al contenido
+  </a>
+
+  <main
+    id="contenido"
+    data-notifications-page
+    class="mx-auto w-full max-w-2xl flex-1 px-4 pb-16 pt-6 sm:px-6"
+  >
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 class="font-display text-2xl font-bold text-ink">Notificaciones</h1>
+        <p class="mt-1 text-sm text-ink-soft">Novedades y avisos para vos.</p>
+      </div>
+      <button
+        id="mark-all-read"
+        type="button"
+        class="hidden items-center gap-1.5 rounded-full border border-sand-300 bg-white px-3 py-1.5 text-xs font-semibold text-ink-soft transition-colors hover:border-brand/40 hover:text-brand disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 shrink-0" aria-hidden="true">
+          <path d="m2 12 5 5L12 8" />
+          <path d="m11 16 2 2 9-11" />
+        </svg>
+        Marcar todas como leídas
+      </button>
+    </div>
+
+    <div id="notifications-error" class="mt-4 hidden items-center justify-between gap-3 rounded-card border border-brand/20 bg-white px-4 py-3 text-sm text-brand-dark shadow-card">
+      <span data-error-text>No pudimos cargar tus notificaciones.</span>
+      <button id="notifications-retry" type="button" class="shrink-0 text-xs font-semibold text-brand underline underline-offset-2">
+        Reintentar
+      </button>
+    </div>
+
+    <section class="mt-5" aria-labelledby="notifications-list-title">
+      <h2 id="notifications-list-title" class="sr-only">Tus notificaciones</h2>
+
+      <div id="notifications-loading" class="space-y-3" aria-hidden="true">
+        {[0, 1, 2].map(() => (
+          <div class="h-24 animate-pulse rounded-2xl bg-white/70 shadow-card"></div>
+        ))}
+      </div>
+
+      <div id="notifications-list" class="hidden space-y-3"></div>
+
+      <div id="notifications-empty" class="hidden rounded-2xl border border-sand-200 bg-white px-5 py-10 text-center shadow-card">
+        <div class="mx-auto grid h-14 w-14 place-items-center rounded-full bg-brand/10 text-brand">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-7 w-7" aria-hidden="true">
+            <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+            <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+          </svg>
+        </div>
+        <h2 class="mt-3 font-display text-lg font-bold text-ink">Todavía no tenés notificaciones</h2>
+        <p class="mx-auto mt-1 max-w-sm text-sm text-ink-soft">
+          Cuando haya novedades para vos, te avisamos acá.
+        </p>
+        <a href="/" class="mt-5 inline-flex items-center justify-center rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-dark">
+          Descubrir promos
+        </a>
+      </div>
+    </section>
+
+    <div
+      id="notifications-toast"
+      role="status"
+      aria-live="polite"
+      class="pointer-events-none fixed bottom-24 left-1/2 z-[2100] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-center text-xs font-medium text-white opacity-0 shadow-lg transition-opacity"
+    ></div>
+  </main>
+
+<!-- Plantilla de una notificación. Los datos se completan con textContent
+     desde el script para no inyectar HTML de nombres de comercios/promos. -->
+<template id="notification-template">
+  <a class="notif-item group flex min-w-0 gap-3 rounded-2xl border border-sand-200 bg-white p-3 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-brand/30 hover:shadow-[0_8px_28px_rgba(35,31,26,0.10)] sm:gap-4 sm:p-4" href="#">
+    <div class="relative shrink-0">
+      <span class="grid h-10 w-10 place-items-center overflow-hidden rounded-xl bg-brand/10 text-sm font-bold text-brand sm:h-11 sm:w-11">
+        <img data-logo alt="" class="hidden h-full w-full object-cover" loading="lazy" />
+        <span data-logo-fallback></span>
+      </span>
+      <span data-unread-dot class="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-white bg-brand"><span class="sr-only">Sin leer</span></span>
+    </div>
+
+    <div class="min-w-0 flex-1">
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <p data-commerce class="truncate text-sm font-semibold leading-snug text-ink"></p>
+          <p data-action class="mt-0.5 text-xs leading-snug text-ink-soft"></p>
+        </div>
+        <span data-time class="shrink-0 whitespace-nowrap text-[11px] font-medium text-ink-soft"></span>
+      </div>
+
+      <div data-promo-wrap class="mt-2 flex items-center gap-2.5">
+        <div class="relative h-14 w-11 shrink-0 overflow-hidden rounded-lg bg-sand-200">
+          <img data-promo-img alt="" class="hidden h-full w-full object-cover" loading="lazy" />
+          <span data-promo-fallback class="grid h-full w-full place-items-center bg-brand/10 text-brand">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
+              <path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82Z" />
+              <path d="M7 7h.01" />
+            </svg>
+          </span>
+        </div>
+        <div class="min-w-0 flex-1">
+          <p data-promo-title class="line-clamp-2 text-sm font-semibold leading-snug text-ink"></p>
+          <div class="mt-1 flex flex-wrap items-center gap-1.5">
+            <span data-offer class="hidden max-w-full truncate rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white"></span>
+            <span data-promo-status class="hidden rounded-full bg-sand-200 px-2 py-0.5 text-[10px] font-medium text-ink-soft"></span>
+          </div>
+        </div>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0 text-ink-soft/50 transition-transform group-hover:translate-x-0.5 group-hover:text-brand" aria-hidden="true">
+          <path d="m9 18 6-6-6-6" />
+        </svg>
+      </div>
+    </div>
+  </a>
+</template>
+
+</Layout>
+
+<style is:global>
+  .notif-item.is-unread {
+    border-color: rgba(239, 22, 25, 0.22);
+    background: linear-gradient(135deg, #fffafa 0%, #ffffff 65%);
+  }
+  .notif-item:not(.is-unread) [data-unread-dot] {
+    display: none;
+  }
+</style>
+
+<script>
+  type NotificationItem = {
+    id: string;
+    tipo: string;
+    leida: boolean;
+    created_at: string;
+    comercio: { id: string; nombre: string; logo_url: string | null };
+    promo: {
+      id: string;
+      title: string;
+      description: string | null;
+      image_url: string | null;
+      offer_label: string | null;
+      promo_price: number | null;
+      original_price: number | null;
+      exclusiva: boolean;
+      active: boolean;
+    } | null;
+  };
+
+  const w = window as unknown as { __promosNotificationsPageInit?: boolean };
+
+  function formatNotificationTime(iso: string): string {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    const diffMs = Date.now() - date.getTime();
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return 'Ahora';
+    if (diffMin < 60) return `Hace ${diffMin} min`;
+    const diffHours = Math.floor(diffMin / 60);
+    if (diffHours < 24) return `Hace ${diffHours} h`;
+    const diffDays = Math.floor(diffHours / 24);
+    if (diffDays === 1) return 'Ayer';
+    if (diffDays < 7) return `Hace ${diffDays} días`;
+    const sameYear = date.getFullYear() === new Date().getFullYear();
+    return date.toLocaleDateString('es-AR', {
+      day: 'numeric',
+      month: 'short',
+      ...(sameYear ? {} : { year: 'numeric' }),
+    });
+  }
+
+  function setLogo(
+    root: HTMLElement,
+    logoUrl: string | null | undefined,
+    fallbackName: string,
+  ) {
+    const img = root.querySelector<HTMLImageElement>('[data-logo]');
+    const fallback = root.querySelector<HTMLElement>('[data-logo-fallback]');
+    if (fallback) {
+      fallback.textContent = (fallbackName || '?').trim().charAt(0).toUpperCase() || '?';
+    }
+    if (img && logoUrl) {
+      img.addEventListener(
+        'error',
+        () => {
+          img.classList.add('hidden');
+          fallback?.classList.remove('hidden');
+        },
+        { once: true },
+      );
+      img.src = logoUrl;
+      img.classList.remove('hidden');
+      fallback?.classList.add('hidden');
+    }
+  }
+
+  function initNotificationsPage() {
+    const root = document.querySelector<HTMLElement>('[data-notifications-page]');
+    if (!root) return;
+
+    const list = root.querySelector<HTMLElement>('#notifications-list');
+    const loading = root.querySelector<HTMLElement>('#notifications-loading');
+    const empty = root.querySelector<HTMLElement>('#notifications-empty');
+    const errorBox = root.querySelector<HTMLElement>('#notifications-error');
+    const errorText = root.querySelector<HTMLElement>('[data-error-text]');
+    const retryBtn = root.querySelector<HTMLButtonElement>('#notifications-retry');
+    const markAllBtn = root.querySelector<HTMLButtonElement>('#mark-all-read');
+    const toast = root.querySelector<HTMLElement>('#notifications-toast');
+    const notificationTpl = document.querySelector<HTMLTemplateElement>('#notification-template');
+
+    if (!list || !loading || !empty || !errorBox || !markAllBtn || !notificationTpl) {
+      return;
+    }
+
+    const state = {
+      notifications: [] as NotificationItem[],
+      unread: 0,
+      markingAll: false,
+      loading: false,
+    };
+
+    let toastTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const showToast = (message: string) => {
+      if (!toast) return;
+      toast.textContent = message;
+      toast.classList.remove('opacity-0');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('opacity-0'), 2400);
+    };
+
+    const updateMarkAllButton = () => {
+      const show = state.unread > 0;
+      markAllBtn.classList.toggle('hidden', !show);
+      markAllBtn.classList.toggle('inline-flex', show);
+      markAllBtn.disabled = !show || state.markingAll;
+    };
+
+    const showError = (message: string) => {
+      if (errorText) errorText.textContent = message;
+      errorBox.classList.remove('hidden');
+      errorBox.classList.add('flex');
+    };
+
+    const hideError = () => {
+      errorBox.classList.add('hidden');
+      errorBox.classList.remove('flex');
+    };
+
+    const redirectToLogin = () => {
+      window.location.href = `/login?redirect=${encodeURIComponent('/notificaciones')}`;
+    };
+
+    const cloneTemplate = (tpl: HTMLTemplateElement): HTMLElement | null =>
+      (tpl.content.firstElementChild?.cloneNode(true) as HTMLElement | null) ?? null;
+
+    function renderNotifications() {
+      if (!list || !empty || !loading) return;
+      list.replaceChildren();
+      loading.classList.add('hidden');
+
+      if (state.notifications.length === 0) {
+        empty.classList.remove('hidden');
+        list.classList.add('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      list.classList.remove('hidden');
+
+      for (const n of state.notifications) {
+        const node = cloneTemplate(notificationTpl);
+        if (!node) continue;
+
+        const commerceName = n.comercio?.nombre || 'Comercio';
+        const promo = n.promo;
+        node.classList.toggle('is-unread', !n.leida);
+        node.href = promo
+          ? `/comercio/${encodeURIComponent(n.comercio.id)}?promo=${encodeURIComponent(promo.id)}`
+          : `/comercio/${encodeURIComponent(n.comercio.id)}`;
+
+        setLogo(node, n.comercio?.logo_url, commerceName);
+
+        const commerceEl = node.querySelector<HTMLElement>('[data-commerce]');
+        const actionEl = node.querySelector<HTMLElement>('[data-action]');
+        if (commerceEl) {
+          commerceEl.textContent = commerceName;
+          commerceEl.title = commerceName;
+        }
+        if (actionEl) {
+          actionEl.textContent = promo
+            ? 'Subió una promo nueva'
+            : 'Tiene novedades para vos';
+        }
+
+        const timeEl = node.querySelector<HTMLElement>('[data-time]');
+        if (timeEl) {
+          timeEl.textContent = formatNotificationTime(n.created_at);
+          timeEl.title = new Date(n.created_at).toLocaleString('es-AR');
+        }
+
+        const promoWrap = node.querySelector<HTMLElement>('[data-promo-wrap]');
+        if (promoWrap) promoWrap.classList.toggle('hidden', !promo);
+
+        if (promo) {
+          const promoTitle = node.querySelector<HTMLElement>('[data-promo-title]');
+          if (promoTitle) promoTitle.textContent = promo.title;
+
+          const offerEl = node.querySelector<HTMLElement>('[data-offer]');
+          if (offerEl && promo.offer_label) {
+            offerEl.textContent = promo.offer_label;
+            offerEl.classList.remove('hidden');
+          }
+
+          const statusEl = node.querySelector<HTMLElement>('[data-promo-status]');
+          if (statusEl && !promo.active) {
+            statusEl.textContent = 'Finalizada';
+            statusEl.classList.remove('hidden');
+          }
+
+          const promoImg = node.querySelector<HTMLImageElement>('[data-promo-img]');
+          const promoFallback = node.querySelector<HTMLElement>('[data-promo-fallback]');
+          if (promoImg && promo.image_url) {
+            promoImg.addEventListener(
+              'error',
+              () => {
+                promoImg.classList.add('hidden');
+                promoFallback?.classList.remove('hidden');
+              },
+              { once: true },
+            );
+            promoImg.src = promo.image_url;
+            promoImg.classList.remove('hidden');
+            promoFallback?.classList.add('hidden');
+          }
+        }
+
+        node.addEventListener('click', async (event) => {
+          if (n.leida) return;
+          // Ctrl/Cmd/Shift+click o click del medio: que abra en otra pestaña.
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+            return;
+          }
+          const href = node.getAttribute('href') || `/comercio/${n.comercio.id}`;
+          event.preventDefault();
+
+          // Optimista: se marca leída en pantalla y se espera el POST antes de
+          // navegar, así el header de la próxima página ya trae el contador bien.
+          n.leida = true;
+          node.classList.remove('is-unread');
+          state.unread = Math.max(0, state.unread - 1);
+          updateMarkAllButton();
+
+          try {
+            const res = await fetch('/api/notifications', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'mark_read', id: n.id }),
+              keepalive: true,
+            });
+            if (res.ok) {
+              const data = await res.json().catch(() => null);
+              if (typeof data?.unread === 'number') {
+                state.unread = Math.max(0, data.unread);
+                updateMarkAllButton();
+              }
+            }
+          } catch {
+            /* Si falla el POST, igual dejamos navegar */
+          }
+
+          window.dispatchEvent(
+            new CustomEvent('promosapp:notifications-changed', {
+              detail: { unread: state.unread },
+            }),
+          );
+          window.location.href = href;
+        });
+
+        list.appendChild(node);
+      }
+    }
+
+    async function load() {
+      if (state.loading) return;
+      state.loading = true;
+      hideError();
+      loading?.classList.remove('hidden');
+      list?.classList.add('hidden');
+      empty?.classList.add('hidden');
+
+      try {
+        const notifRes = await fetch('/api/notifications', {
+          headers: { Accept: 'application/json' },
+        });
+
+        const notifData = await notifRes.json().catch(() => ({}));
+        if (notifData?.authenticated === false) {
+          redirectToLogin();
+          return;
+        }
+        if (!notifRes.ok) {
+          throw new Error(notifData?.error || 'No pudimos cargar tus notificaciones.');
+        }
+
+        // Si el usuario navegó a otra página mientras cargaba, no tocamos nada.
+        if (!document.body.contains(root)) return;
+
+        state.notifications = Array.isArray(notifData.notifications)
+          ? (notifData.notifications as NotificationItem[])
+          : [];
+        state.unread = Number(notifData.unread ?? 0);
+
+        renderNotifications();
+        updateMarkAllButton();
+      } catch (err: any) {
+        if (!document.body.contains(root)) return;
+        loading?.classList.add('hidden');
+        showError(err?.message || 'No pudimos cargar tus notificaciones.');
+      } finally {
+        state.loading = false;
+      }
+    }
+
+    markAllBtn.addEventListener('click', async () => {
+      if (state.unread === 0 || state.markingAll) return;
+      state.markingAll = true;
+      updateMarkAllButton();
+      try {
+        const res = await fetch('/api/notifications', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'mark_all_read' }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error('No se pudieron marcar como leídas');
+        for (const n of state.notifications) n.leida = true;
+        state.unread = typeof data?.unread === 'number' ? Math.max(0, data.unread) : 0;
+        list.querySelectorAll<HTMLElement>('.notif-item.is-unread').forEach((el) => {
+          el.classList.remove('is-unread');
+        });
+        window.dispatchEvent(
+          new CustomEvent('promosapp:notifications-changed', {
+            detail: { unread: state.unread },
+          }),
+        );
+        showToast('Marcamos todas las notificaciones como leídas.');
+      } catch {
+        showToast('No se pudieron marcar como leídas. Intentá de nuevo.');
+      } finally {
+        state.markingAll = false;
+        updateMarkAllButton();
+      }
+    });
+
+    retryBtn?.addEventListener('click', () => void load());
+
+    void load();
+  }
+
+  if (!w.__promosNotificationsPageInit) {
+    w.__promosNotificationsPageInit = true;
+    document.addEventListener('astro:page-load', initNotificationsPage);
+  }
+</script>

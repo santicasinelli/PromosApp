@@ -34,7 +34,10 @@ const pillClass = (selected: boolean) =>
 <section aria-label="Categorías" class="pb-0">
   {/* Saludo + barra de búsqueda: ocupan el aire de arriba de las categorías. */}
   <div class="mx-auto w-full max-w-6xl px-4 pb-3 pt-4 sm:pt-5">
-    <p class="font-display text-3xl font-bold leading-tight text-ink">¡Hola!</p>
+    <div class="flex items-center gap-2">
+      <p class="font-display text-3xl font-bold leading-tight text-ink">¡Hola!</p>
+      <span class="saludo-mano inline-block select-none text-[1.85rem] leading-none" aria-hidden="true">👋</span>
+    </div>
     <p class="mt-1 text-base text-ink-soft">Encontrá las mejores promos de hoy.</p>
     <div class="mt-4">
       <SearchBar showFilters />
@@ -64,3 +67,31 @@ const pillClass = (selected: boolean) =>
     </nav>
   </div>
 </section>
+
+<style>
+  .saludo-mano {
+    transform-origin: 70% 80%;
+    animation: saludo-mano 2.4s ease-in-out infinite;
+  }
+
+  @keyframes saludo-mano {
+    0%, 50%, 100% {
+      transform: rotate(0deg);
+    }
+    6%, 18%, 30% {
+      transform: rotate(14deg);
+    }
+    12%, 24%, 38% {
+      transform: rotate(-8deg);
+    }
+    44% {
+      transform: rotate(10deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .saludo-mano {
+      animation: none;
+    }
+  }
+</style>

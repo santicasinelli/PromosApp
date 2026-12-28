@@ -19,7 +19,7 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders(3600, 86400)['Cac
 // dato real y actualizado siempre lo maneja el cliente (localStorage/cookie).
 const cityHint = Astro.cookies.get('promosapp_city')?.value ?? null;
 ---
-<Layout title="PromosApp — Promociones cerca tuyo" showFilters>
+<Layout title="PromosApp — Promociones cerca tuyo" showFilters showFooter>
   <main class="flex-1 bg-[#F8F8F8]">
     <CategoryPills categories={categories} />
     <div class="pt-2">

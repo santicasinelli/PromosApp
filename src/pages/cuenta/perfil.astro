@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { getOwnSeller } from '../../lib/sellerAuth';
+import { logoUrl } from '../../lib/promos';
 
 const { user, supabase } = Astro.locals;
 
@@ -21,6 +22,34 @@ const { count: favCount } = await supabase
   .from('favorito')
   .select('*', { count: 'exact', head: true })
   .eq('id_usuario', user!.id);
+
+// Comercios que sigue el usuario: se muestran en su perfil para poder gestionar
+// los avisos que recibe (la sección de notificaciones queda solo para avisos).
+const { data: followRows } = await supabase
+  .from('comercio_seguidor')
+  .select(`
+    id_comercio, created_at,
+    comercio:comercio ( id, nombre, descripcion, logo_path, direccion:direccion ( ciudad:ciudad ( nombre ) ) )
+  `)
+  .eq('id_usuario', user!.id)
+  .order('created_at', { ascending: false });
+
+const following = (followRows ?? []).flatMap((row: any) => {
+  const c = row.comercio;
+  if (!c) return [];
+  return [
+    {
+      id: row.id_comercio as string,
+      nombre: (c.nombre as string) || 'Comercio',
+      descripcion: (c.descripcion as string | null) ?? null,
+      ciudad: (c.direccion?.ciudad?.nombre as string | null) ?? null,
+      logo_url: logoUrl(supabase, c.logo_path as string | null),
+    },
+  ];
+});
+const followingCountLabel = `${following.length} ${
+  following.length === 1 ? 'comercio' : 'comercios'
+}`;
 
 const joinDate = usuario?.fecha_creacion
   ? new Date(usuario.fecha_creacion).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' })
@@ -43,7 +72,7 @@ const fmtPhone = (t: string | null) => {
   return t;
 };
 ---
-<Layout title="Mi perfil — PromosApp">
+<Layout title="Mi perfil — PromosApp" showFooter>
   <a href="#contenido" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-card focus:bg-brand focus:px-4 focus:py-2 focus:text-white">
     Saltar al contenido
   </a>
@@ -198,6 +227,79 @@ const fmtPhone = (t: string | null) => {
           </a>
 
           <div class="border-t border-sand-200"></div>
+          <button
+            id="following-toggle"
+            type="button"
+            aria-expanded="false"
+            aria-controls="following-panel"
+            class="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sand-200"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0 text-brand" aria-hidden="true">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+              <path d="m9 14 2 2 4-4" />
+            </svg>
+            <span class="text-sm font-medium text-ink">Comercios que seguís</span>
+            <span id="following-count" class="ml-auto text-xs text-ink-soft">{followingCountLabel}</span>
+            <svg id="following-chevron" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 shrink-0 text-ink-soft/40 transition-transform duration-200" aria-hidden="true">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+          <div id="following-panel" class="hidden border-t border-sand-200 bg-sand-50">
+            <p
+              id="following-note"
+              class:list={['px-4 pb-1 pt-3 text-xs text-ink-soft', following.length === 0 ? 'hidden' : '']}
+            >
+              Te avisamos cuando publiquen una promoción nueva.
+            </p>
+            <div
+              id="following-list"
+              class:list={['divide-y divide-sand-200', following.length === 0 ? 'hidden' : '']}
+            >
+              {following.map((f) => (
+                <div class="flex min-w-0 items-center gap-3 px-4 py-3" data-follow-row={f.id}>
+                  <a href={`/comercio/${f.id}`} class="flex min-w-0 flex-1 items-center gap-3 overflow-hidden">
+                    <span class="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand/10 text-sm font-bold text-brand">
+                      {f.logo_url ? (
+                        <img src={f.logo_url} alt="" class="h-full w-full object-cover" loading="lazy" />
+                      ) : (
+                        <span>{(f.nombre.trim().charAt(0) || '?').toUpperCase()}</span>
+                      )}
+                    </span>
+                    <span class="min-w-0 flex-1">
+                      <span class="block truncate text-sm font-semibold text-ink" title={f.nombre}>{f.nombre}</span>
+                      <span class="block truncate text-xs text-ink-soft">
+                        {[f.ciudad, f.descripcion].filter(Boolean).join(' · ') || 'Ver perfil del comercio'}
+                      </span>
+                    </span>
+                  </a>
+                  <button
+                    type="button"
+                    data-unfollow={f.id}
+                    data-name={f.nombre}
+                    aria-label={`Dejar de seguir a ${f.nombre}`}
+                    title={`Dejar de seguir a ${f.nombre}`}
+                    class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-sand-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-ink transition-colors hover:border-brand/40 hover:text-brand disabled:cursor-not-allowed disabled:opacity-60 sm:px-3 sm:text-xs"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5 shrink-0" aria-hidden="true">
+                      <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                      <path d="m9 14 2 2 4-4" />
+                    </svg>
+                    Siguiendo
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div
+              id="following-empty"
+              class:list={['px-4 py-4 text-center text-sm text-ink-soft', following.length > 0 ? 'hidden' : '']}
+            >
+              Todavía no seguís ningún comercio. Entrá al perfil de uno y tocá{' '}
+              <span class="font-semibold text-ink">Seguir</span>{' '}
+              para recibir sus novedades.
+            </div>
+          </div>
+
+          <div class="border-t border-sand-200"></div>
           <button id="logout-btn" class="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sand-200 hover:text-brand">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-4 w-4 shrink-0 text-ink-soft">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>
@@ -300,6 +402,65 @@ const fmtPhone = (t: string | null) => {
           alert(err instanceof Error ? err.message : 'No se pudo cancelar la suscripción.');
           cancelSubBtn.disabled = false;
         }
+      });
+
+      // Fila "Comercios que seguís" dentro de Acciones: se despliega con click.
+      const followingToggle = document.getElementById('following-toggle');
+      const followingPanel = document.getElementById('following-panel');
+      const followingChevron = document.getElementById('following-chevron');
+      if (followingToggle && followingToggle.dataset.bound !== '1') {
+        followingToggle.dataset.bound = '1';
+        followingToggle.addEventListener('click', () => {
+          const open = followingToggle.getAttribute('aria-expanded') === 'true';
+          const next = !open;
+          followingToggle.setAttribute('aria-expanded', String(next));
+          followingPanel?.classList.toggle('hidden', !next);
+          followingChevron?.classList.toggle('rotate-90', next);
+        });
+      }
+
+      // Dejar de seguir un comercio desde la lista desplegada.
+      const followingList = document.getElementById('following-list');
+      const followingEmpty = document.getElementById('following-empty');
+      const followingNote = document.getElementById('following-note');
+      const followingCount = document.getElementById('following-count');
+      const updateFollowingSummary = () => {
+        const remaining =
+          followingList?.querySelectorAll<HTMLElement>('[data-follow-row]').length ?? 0;
+        if (followingCount) {
+          followingCount.textContent = `${remaining} ${
+            remaining === 1 ? 'comercio' : 'comercios'
+          }`;
+        }
+        followingList?.classList.toggle('hidden', remaining === 0);
+        followingEmpty?.classList.toggle('hidden', remaining > 0);
+        followingNote?.classList.toggle('hidden', remaining === 0);
+      };
+
+      followingList?.querySelectorAll<HTMLButtonElement>('[data-unfollow]').forEach((btn) => {
+        if (btn.dataset.bound === '1') return;
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', async () => {
+          const comercioId = btn.dataset.unfollow;
+          if (!comercioId || btn.disabled) return;
+          btn.disabled = true;
+          try {
+            const res = await fetch('/api/follows', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ comercio_id: comercioId, action: 'unfollow' }),
+            });
+            if (!res.ok) {
+              const data = (await res.json().catch(() => ({}))) as { error?: string };
+              throw new Error(data.error || 'No se pudo dejar de seguir.');
+            }
+            btn.closest('[data-follow-row]')?.remove();
+            updateFollowingSummary();
+          } catch (err) {
+            btn.disabled = false;
+            alert(err instanceof Error ? err.message : 'No se pudo dejar de seguir.');
+          }
+        });
       });
 
       const dialog = document.getElementById('delete-account-dialog') as HTMLDialogElement | null;

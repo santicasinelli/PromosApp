@@ -34,31 +34,52 @@ const bottomNavLinkClass = (active: boolean) =>
 
   <div class="bg-white relative z-10">
     <div class="mx-auto max-w-6xl px-4 py-2 sm:py-2.5">
-      <div class="relative flex items-center gap-x-3 sm:gap-x-6">
+      <div class="relative flex items-center gap-x-2 sm:gap-x-6">
         <a href="/" class="shrink-0">
           <img src="/logo.webp" alt="Promos" width="1184" height="337" class="block h-8 w-auto object-contain sm:h-11" />
         </a>
 
-        <button
-          id="city-button"
-          type="button"
-          class="ml-auto flex min-w-0 shrink items-center justify-center gap-1.5 rounded-card px-2.5 py-1.5 text-sm font-medium transition-opacity hover:opacity-80"
-          aria-haspopup="dialog"
-        >
-          {/* Ícono propio (pin 3D) recortado a su tinta: el webp es vertical, así
-              que `h-* w-auto` + `object-contain` para que no se deforme. */}
-          <img src="/ubic.webp" alt="" width="270" height="512" class="h-6 w-auto shrink-0 object-contain" />
-          {/* La etiqueta va un toque más abajo que el centro: el pin 3D es más
-              alto que el texto y centrado se veía montado sobre la línea. */}
-          <span
-            id="city-button-label"
-            class="min-w-0 max-w-[9.5rem] translate-y-0.5 truncate text-left"
-          >Elegí tu ciudad</span>
-          {/* Chevron hacia abajo: indica que abre un selector desplegable. */}
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true">
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
+        <div class="ml-auto flex min-w-0 items-center gap-0.5 sm:gap-2">
+          <button
+            id="city-button"
+            type="button"
+            class="flex min-w-0 shrink items-center justify-center gap-1 rounded-card px-0.5 py-1.5 text-sm font-medium transition-opacity hover:opacity-80 sm:gap-1.5 sm:px-2.5"
+            aria-haspopup="dialog"
+          >
+            {/* Ícono propio (pin 3D) recortado a su tinta: el webp es vertical, así
+                que `h-* w-auto` + `object-contain` para que no se deforme. */}
+            <img src="/ubic.webp" alt="" width="270" height="512" class="h-6 w-auto shrink-0 object-contain" />
+            {/* La etiqueta va un toque más abajo que el centro: el pin 3D es más
+                alto que el texto y centrado se veía montado sobre la línea. */}
+            <span
+              id="city-button-label"
+              class="min-w-0 max-w-[9.5rem] translate-y-0.5 truncate text-left"
+            >Elegí tu ciudad</span>
+            {/* Chevron hacia abajo: indica que abre un selector desplegable. */}
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+
+          {/* Botón de notificaciones a la derecha de la ciudad. El badge rojo
+              aparece solo si hay notificaciones sin leer (se sincroniza en el script). */}
+          <a
+            id="notifications-button"
+            href="/notificaciones"
+            aria-label="Notificaciones"
+            title="Notificaciones"
+            class="relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-sand-100 hover:text-brand active:scale-95"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-[22px] w-[22px]" aria-hidden="true">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+            </svg>
+            <span
+              data-notifications-badge
+              class="pointer-events-none absolute right-0 top-0.5 hidden h-[1.1rem] min-w-[1.1rem] items-center justify-center rounded-full border-2 border-white bg-brand px-1 text-[10px] font-bold leading-none text-white"
+            ></span>
+          </a>
+        </div>
       </div>
 
       {showSearch && (
@@ -206,10 +227,61 @@ const bottomNavLinkClass = (active: boolean) =>
         });
     };
 
+    // Badge de notificaciones sin leer. El endpoint responde `authenticated: false`
+    // para invitados, así que el botón queda visible pero sin contador.
+    const applyNotificationsBadge = (unread: number) => {
+      const badge = document.querySelector<HTMLElement>('[data-notifications-badge]');
+      const btn = document.getElementById('notifications-button');
+      if (!badge || !btn) return;
+      const n = Math.max(0, Math.floor(unread));
+      if (n <= 0) {
+        badge.textContent = '';
+        badge.classList.add('hidden');
+        badge.classList.remove('flex');
+        btn.setAttribute('aria-label', 'Notificaciones');
+        btn.removeAttribute('data-unread');
+      } else {
+        badge.textContent = n > 9 ? '9+' : String(n);
+        badge.classList.remove('hidden');
+        badge.classList.add('flex');
+        btn.setAttribute('aria-label', `Notificaciones (${n} sin leer)`);
+        btn.dataset.unread = String(n);
+      }
+    };
+
+    const syncNotificationsBadge = () => {
+      if (!document.getElementById('notifications-button')) return;
+      fetch('/api/notifications?summary=1', { headers: { Accept: 'application/json' } })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          applyNotificationsBadge(data?.authenticated ? Number(data.unread ?? 0) : 0);
+        })
+        .catch(() => {
+          /* se reintenta en la próxima navegación */
+        });
+    };
+
+    // La sección de notificaciones avisa cuando marca avisos como leídos.
+    window.addEventListener('promosapp:notifications-changed', (e) => {
+      const detail = (e as CustomEvent<{ unread?: number }>).detail;
+      if (typeof detail?.unread === 'number') applyNotificationsBadge(detail.unread);
+      else syncNotificationsBadge();
+    });
+
+    // Mientras la app queda abierta, refrescamos el contador cada minuto y al
+    // volver a la pestaña para enterarnos de promos nuevas sin recargar.
+    window.setInterval(() => {
+      if (!document.hidden) syncNotificationsBadge();
+    }, 60000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) syncNotificationsBadge();
+    });
+
     document.addEventListener('astro:page-load', () => {
       syncCityLabel();
       syncNavActive();
       syncSellerLink();
+      syncNotificationsBadge();
 
       // Le pega al CityGate (island React) para que abra el modal de ubicación.
       document.getElementById('city-button')?.addEventListener('click', () => {
