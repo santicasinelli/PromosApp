@@ -1,9 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 /**
- * Los pasos del onboarding, en el mismo orden que el wizard de
- * `/seller/onboarding`. El progreso es `completados / steps.length`, así que
- * agregar un paso al wizard obliga a agregarlo acá.
+ * Los pasos requeridos del onboarding, en el mismo orden que el wizard de
+ * `/seller/onboarding`. El progreso es `completados / steps.length`. El paso
+ * final de "Promos bancarias" es opcional y no cuenta para este progreso.
  */
 export const ONBOARDING_STEP_KEYS = [
   'nombre',

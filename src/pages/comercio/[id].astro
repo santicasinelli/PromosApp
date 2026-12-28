@@ -2,8 +2,10 @@
 import Layout from '../../layouts/Layout.astro';
 import PromoCard from '../../components/PromoCard.astro';
 import SmartContact from '../../components/SmartContact.tsx';
+import BankPromos from '../../components/BankPromos.tsx';
 import ContactLogos from '../../components/ContactLogos.astro';
 import { mapEmbeddedPromo, type EmbeddedPromoRow } from '../../lib/promos';
+import { BANK_PROMO_SELECT, mapBankPromoRows } from '../../lib/bankPromos';
 import { publicCacheHeaders } from '../../lib/cache';
 
 const { id } = Astro.params;
@@ -32,6 +34,13 @@ const { data: horarios } = await supabase
   .select('dia, apertura, cierre, apertura_2, cierre_2')
   .eq('id_comercio', id)
   .order('dia', { ascending: true });
+
+const { data: bankPromoRows } = await supabase
+  .from('promo_bancaria')
+  .select(BANK_PROMO_SELECT)
+  .eq('id_comercio', id)
+  .order('created_at', { ascending: true });
+const bankPromos = mapBankPromoRows(bankPromoRows);
 
 const dir = (comercio as any)?.direccion;
 const addressLine = dir ? `${dir.calle} ${dir.nro ?? ''}`.trim() : null;
@@ -96,35 +105,35 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
     Saltar al contenido
   </a>
 
-  <main id="contenido" class="flex-1 pb-16 pt-6">
+  <main id="contenido" class="relative flex-1 pb-16 pt-6">
+    <!-- Compartir: arriba a la derecha de todo el main -->
+    <button
+      id="share-commerce"
+      type="button"
+      aria-label="Compartir perfil del comercio"
+      title="Compartir perfil del comercio"
+      class="absolute right-4 top-4 z-20 inline-flex h-10 w-10 items-center justify-center gap-2 rounded-full border border-sand-300 bg-white text-ink shadow-card transition-colors hover:border-brand/40 hover:text-brand active:scale-95 sm:right-6 sm:top-6 sm:w-auto sm:px-3.5"
+    >
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        class="h-4 w-4 shrink-0"
+        aria-hidden="true"
+      >
+        <path d="M12 3v12" />
+        <path d="m8 7 4-4 4 4" />
+        <path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" />
+      </svg>
+      <span class="hidden text-sm font-semibold sm:inline">Compartir</span>
+    </button>
 
     <!-- Hero banner -->
-    <div class="relative mx-auto max-w-4xl px-4 sm:px-6">
-      <button
-        id="share-commerce"
-        type="button"
-        aria-label="Compartir perfil del comercio"
-        title="Compartir perfil del comercio"
-        class="absolute right-4 top-0 z-20 inline-flex h-10 w-10 items-center justify-center gap-2 rounded-full border border-sand-300 bg-white text-ink shadow-card transition-colors hover:border-brand/40 hover:text-brand active:scale-95 sm:right-6 sm:w-auto sm:px-3.5"
-      >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          class="h-4 w-4 shrink-0"
-          aria-hidden="true"
-        >
-          <path d="M12 3v12" />
-          <path d="m8 7 4-4 4 4" />
-          <path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" />
-        </svg>
-        <span class="hidden text-sm font-semibold sm:inline">Compartir</span>
-      </button>
-
+    <div class="mx-auto max-w-4xl px-4 sm:px-6">
       <div class="mt-6 flex flex-col items-center gap-5 sm:flex-row sm:items-start sm:gap-6">
         <!-- Logo -->
         <div class="relative z-10 shrink-0">
@@ -227,6 +236,12 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
           client:load
           groupedHours={groupedHours}
         />
+      ) : null}
+
+      {bankPromos.length > 0 ? (
+        <div class="mt-4">
+          <BankPromos client:load promos={bankPromos} />
+        </div>
       ) : null}
 
       <section class="mt-8" aria-labelledby="promos-activas">

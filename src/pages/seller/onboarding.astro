@@ -21,10 +21,16 @@ const { data: comercio } = await supabase
 if (!comercio) {
   return Astro.redirect('/seller/nuevo-comercio');
 }
+
+const seccion = Astro.url.searchParams.get('seccion');
 ---
 
 <Layout title="Completá tu comercio — PromosApp">
   <main class="flex flex-1 flex-col bg-sand-50">
-    <SellerOnboardingWizard client:load comercioId={comercio.id} />
+    <SellerOnboardingWizard
+      client:load
+      comercioId={comercio.id}
+      initialSection={seccion === 'promos-bancarias' ? 'promos-bancarias' : undefined}
+    />
   </main>
 </Layout>

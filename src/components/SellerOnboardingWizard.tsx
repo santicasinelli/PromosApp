@@ -9,6 +9,7 @@ const LOGO_ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 interface Props {
   comercioId: string;
+  initialSection?: "promos-bancarias";
 }
 
 interface CityOption {
@@ -21,6 +22,20 @@ interface CityOption {
 interface ContactoData {
   tipo: "WHATSAPP" | "INSTAGRAM" | "FACEBOOK" | "WEBSITE" | "EMAIL";
   valor: string;
+}
+
+interface BancoOption {
+  id: string;
+  nombre: string;
+  slug: string;
+  imagen: string;
+}
+
+interface PromoBancariaItem {
+  key: string;
+  id_banco: string;
+  titulo: string;
+  condiciones: string;
 }
 
 interface TurnoDia {
@@ -227,11 +242,16 @@ const STEPS = [
     title: "¿Cómo pueden contactarte?",
     desc: "Agregá los canales de contacto para que los clientes te encuentren fácil.",
   },
+  {
+    title: "Promos bancarias",
+    desc: "Cargá las promociones que ofrecen tus bancos o medios de pago (opcional).",
+  },
 ];
 
 const TOTAL_STEPS = STEPS.length;
+const BANK_PROMOS_STEP = 6;
 
-export default function SellerOnboardingWizard({ comercioId }: Props) {
+export default function SellerOnboardingWizard({ comercioId, initialSection }: Props) {
   const supabase = getSupabaseBrowserClient();
 
   const getLogoUrl = (path: string | null | undefined): string | null => {
@@ -242,9 +262,12 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
   };
 
   // Pasos 0..TOTAL_STEPS-1 + pantalla final (paso TOTAL_STEPS)
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(
+    initialSection === "promos-bancarias" ? BANK_PROMOS_STEP : 0,
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [dataLoaded, setDataLoaded] = useState(false);
 
   // Paso 0: Nombre
   const [nombre, setNombre] = useState("");
@@ -286,6 +309,17 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
   const [contactos, setContactos] = useState<ContactoData[]>([
     { tipo: "WHATSAPP", valor: "" },
   ]);
+
+  // Paso 6: Promos bancarias (opcional)
+  const [bancos, setBancos] = useState<BancoOption[]>([]);
+  const [promosBancarias, setPromosBancarias] = useState<PromoBancariaItem[]>([]);
+  const [promoForm, setPromoForm] = useState({
+    id_banco: "",
+    titulo: "",
+    condiciones: "",
+  });
+  const [promoEditKey, setPromoEditKey] = useState<string | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
 
   // Load existing data
   useEffect(() => {
@@ -350,6 +384,32 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
         }
         setHorarios(mapa);
       }
+
+      const [bancosData, { data: promosBancariasData }] = await Promise.all([
+        fetch("/api/bancos")
+          .then((res) => (res.ok ? res.json() : []))
+          .catch(() => []),
+        supabase
+          .from("promo_bancaria")
+          .select("id, id_banco, titulo, condiciones")
+          .eq("id_comercio", comercioId)
+          .order("created_at", { ascending: true }),
+      ]);
+
+      if (Array.isArray(bancosData)) {
+        setBancos(bancosData as BancoOption[]);
+      }
+      if (promosBancariasData) {
+        setPromosBancarias(
+          (promosBancariasData as any[]).map((p) => ({
+            key: p.id,
+            id_banco: p.id_banco,
+            titulo: p.titulo,
+            condiciones: p.condiciones,
+          })),
+        );
+      }
+      setDataLoaded(true);
     }
     loadData();
   }, [comercioId]);
@@ -488,6 +548,66 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
       setEditTarget(null);
   };
 
+  const promoBancariaFormValido = () =>
+    Boolean(
+      promoForm.id_banco &&
+        promoForm.titulo.trim() &&
+        promoForm.condiciones.trim(),
+    );
+
+  const promoBancariaFormConDatos = () =>
+    Boolean(
+      promoForm.id_banco ||
+        promoForm.titulo.trim() ||
+        promoForm.condiciones.trim(),
+    );
+
+  const resetPromoBancariaForm = () => {
+    setPromoForm({ id_banco: "", titulo: "", condiciones: "" });
+    setPromoEditKey(null);
+    setPromoError(null);
+  };
+
+  const guardarPromoBancariaEnLista = () => {
+    if (!promoBancariaFormValido()) {
+      setPromoError(
+        "Elegí un banco o medio de pago y completá el título y las condiciones.",
+      );
+      return;
+    }
+    const datos = {
+      id_banco: promoForm.id_banco,
+      titulo: promoForm.titulo.trim(),
+      condiciones: promoForm.condiciones.trim(),
+    };
+    if (promoEditKey) {
+      setPromosBancarias((prev) =>
+        prev.map((p) => (p.key === promoEditKey ? { ...p, ...datos } : p)),
+      );
+    } else {
+      setPromosBancarias((prev) => [
+        ...prev,
+        { key: `nueva-${Date.now()}-${prev.length}`, ...datos },
+      ]);
+    }
+    resetPromoBancariaForm();
+  };
+
+  const editarPromoBancaria = (promo: PromoBancariaItem) => {
+    setPromoEditKey(promo.key);
+    setPromoForm({
+      id_banco: promo.id_banco,
+      titulo: promo.titulo,
+      condiciones: promo.condiciones,
+    });
+    setPromoError(null);
+  };
+
+  const eliminarPromoBancaria = (promo: PromoBancariaItem) => {
+    setPromosBancarias((prev) => prev.filter((p) => p.key !== promo.key));
+    if (promoEditKey === promo.key) resetPromoBancariaForm();
+  };
+
   const validarPaso = (): string | null => {
     if (step === 0 && !nombre.trim()) return "El nombre es obligatorio.";
     if (step === 1 && !esOnline) {
@@ -504,6 +624,13 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
       !Object.values(horarios).some((d) => Boolean(d.apertura && d.cierre))
     ) {
       return "Configurá al menos un día con horario.";
+    }
+    if (
+      step === BANK_PROMOS_STEP &&
+      promoBancariaFormConDatos() &&
+      !promoBancariaFormValido()
+    ) {
+      return "Completá banco, título y condiciones de la promo bancaria, o tocá Cancelar para descartarla.";
     }
     return null;
   };
@@ -701,6 +828,48 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
           if (filas.length > 0) {
             const { error: insertError } = await supabase
               .from("comercio_contacto")
+              .insert(filas);
+            if (insertError) throw insertError;
+          }
+          break;
+        }
+        case BANK_PROMOS_STEP: {
+          let listaFinal = promosBancarias;
+          if (promoBancariaFormConDatos()) {
+            const datos = {
+              id_banco: promoForm.id_banco,
+              titulo: promoForm.titulo.trim(),
+              condiciones: promoForm.condiciones.trim(),
+            };
+            if (promoEditKey) {
+              listaFinal = promosBancarias.map((p) =>
+                p.key === promoEditKey ? { ...p, ...datos } : p,
+              );
+            } else {
+              listaFinal = [
+                ...promosBancarias,
+                { key: `nueva-${Date.now()}`, ...datos },
+              ];
+            }
+            setPromosBancarias(listaFinal);
+            resetPromoBancariaForm();
+          }
+
+          const { error: deleteError } = await supabase
+            .from("promo_bancaria")
+            .delete()
+            .eq("id_comercio", comercioId);
+          if (deleteError) throw deleteError;
+
+          if (listaFinal.length > 0) {
+            const filas = listaFinal.map((p) => ({
+              id_comercio: comercioId,
+              id_banco: p.id_banco,
+              titulo: p.titulo,
+              condiciones: p.condiciones,
+            }));
+            const { error: insertError } = await supabase
+              .from("promo_bancaria")
               .insert(filas);
             if (insertError) throw insertError;
           }
@@ -1034,55 +1203,250 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
     }
 
     // Paso 5: Contactos
-    return (
-      <div className="space-y-4">
+    if (step === 5) {
+      return (
         <div className="space-y-4">
-          {contactos.map((contacto, index) => (
-            <div key={index} className="flex gap-2">
-              <select
-                value={contacto.tipo}
-                onChange={(e) => updateContacto(index, "tipo", e.target.value)}
-                className="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-              >
-                <option value="WHATSAPP">WhatsApp</option>
-                <option value="INSTAGRAM">Instagram</option>
-                <option value="FACEBOOK">Facebook</option>
-                <option value="EMAIL">Email</option>
-              </select>
-              <input
-                type="text"
-                value={contacto.valor}
-                onChange={(e) => updateContacto(index, "valor", e.target.value)}
-                autoFocus={index === 0}
-                placeholder={
-                  contacto.tipo === "WHATSAPP"
-                    ? "5491123456789"
-                    : contacto.tipo === "INSTAGRAM"
-                      ? "@tuusuario"
-                      : contacto.tipo === "EMAIL"
-                        ? "email@ejemplo.com"
-                        : "Valor"
-                }
-                className="flex-1 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-              />
-              {contactos.length > 1 && (
-                <button
-                  onClick={() => removeContacto(index)}
-                  className="rounded-md px-3 py-2 text-red-600 hover:bg-red-50"
+          <div className="space-y-4">
+            {contactos.map((contacto, index) => (
+              <div key={index} className="flex gap-2">
+                <select
+                  value={contacto.tipo}
+                  onChange={(e) => updateContacto(index, "tipo", e.target.value)}
+                  className="rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
                 >
-                  ✕
-                </button>
+                  <option value="WHATSAPP">WhatsApp</option>
+                  <option value="INSTAGRAM">Instagram</option>
+                  <option value="FACEBOOK">Facebook</option>
+                  <option value="EMAIL">Email</option>
+                </select>
+                <input
+                  type="text"
+                  value={contacto.valor}
+                  onChange={(e) => updateContacto(index, "valor", e.target.value)}
+                  autoFocus={index === 0}
+                  placeholder={
+                    contacto.tipo === "WHATSAPP"
+                      ? "5491123456789"
+                      : contacto.tipo === "INSTAGRAM"
+                        ? "@tuusuario"
+                        : contacto.tipo === "EMAIL"
+                          ? "email@ejemplo.com"
+                          : "Valor"
+                  }
+                  className="flex-1 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                />
+                {contactos.length > 1 && (
+                  <button
+                    onClick={() => removeContacto(index)}
+                    className="rounded-md px-3 py-2 text-red-600 hover:bg-red-50"
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <button
+            onClick={addContacto}
+            className="text-sm text-blue-600 hover:text-blue-700"
+          >
+            + Agregar otro canal
+          </button>
+        </div>
+      );
+    }
+
+    // Paso 6: Promos bancarias
+    const bancoSeleccionado =
+      bancos.find((banco) => banco.id === promoForm.id_banco) ?? null;
+
+    return (
+      <div className="space-y-5">
+        {promosBancarias.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-sm font-medium text-gray-700">
+              Promos cargadas ({promosBancarias.length})
+            </p>
+            <ul className="space-y-2">
+              {promosBancarias.map((promo) => {
+                const banco = bancos.find((b) => b.id === promo.id_banco);
+                const editando = promoEditKey === promo.key;
+                return (
+                  <li
+                    key={promo.key}
+                    className={`rounded-lg border bg-white p-3 ${
+                      editando
+                        ? "border-blue-400 ring-1 ring-blue-200"
+                        : "border-gray-200"
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      {banco && (
+                        <img
+                          src={banco.imagen}
+                          alt=""
+                          className="h-11 w-14 shrink-0 rounded-md border border-gray-200 bg-white object-contain p-1"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-gray-500">
+                          {banco?.nombre ?? "Banco"}
+                        </p>
+                        <p className="break-words text-sm font-semibold text-gray-800">
+                          {promo.titulo}
+                        </p>
+                      </div>
+                    </div>
+                    <p className="mt-2 whitespace-pre-line break-words text-xs leading-relaxed text-gray-600">
+                      {promo.condiciones}
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => editarPromoBancaria(promo)}
+                        className="rounded px-2 py-1 text-xs font-medium text-blue-600 hover:bg-blue-50"
+                      >
+                        Editar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => eliminarPromoBancaria(promo)}
+                        className="rounded px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                      >
+                        Eliminar
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+          <p className="text-sm font-semibold text-gray-800">
+            {promoEditKey ? "Editar promo bancaria" : "Agregar promo bancaria"}
+          </p>
+
+          <div>
+            <label
+              htmlFor="promo-banco"
+              className="block text-sm font-medium text-gray-700"
+            >
+              Banco o medio de pago
+            </label>
+            <div className="mt-1 flex items-center gap-3">
+              {bancoSeleccionado && (
+                <img
+                  src={bancoSeleccionado.imagen}
+                  alt=""
+                  className="h-11 w-14 shrink-0 rounded-md border border-gray-200 bg-white object-contain p-1"
+                />
               )}
+              <select
+                id="promo-banco"
+                value={promoForm.id_banco}
+                disabled={!dataLoaded}
+                onChange={(e) => {
+                  setPromoForm((prev) => ({
+                    ...prev,
+                    id_banco: e.target.value,
+                  }));
+                  setPromoError(null);
+                }}
+                className="block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 disabled:bg-gray-100"
+              >
+                <option value="">Elegí un banco o medio de pago</option>
+                {bancos.map((banco) => (
+                  <option key={banco.id} value={banco.id}>
+                    {banco.nombre}
+                  </option>
+                ))}
+              </select>
             </div>
-          ))}
+            {!dataLoaded && (
+              <p className="mt-1 text-xs text-gray-500">Cargando bancos…</p>
+            )}
+            {dataLoaded && bancos.length === 0 && (
+              <p className="mt-1 text-xs text-gray-500">
+                No se pudo cargar la lista de bancos. Recargá la página para intentar de nuevo.
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="promo-titulo"
+              className="block text-sm font-medium text-gray-700"
+            >
+              Título
+            </label>
+            <input
+              id="promo-titulo"
+              type="text"
+              value={promoForm.titulo}
+              onChange={(e) => {
+                setPromoForm((prev) => ({ ...prev, titulo: e.target.value }));
+                setPromoError(null);
+              }}
+              maxLength={120}
+              placeholder="Ej.: 3 y 6 cuotas sin interés"
+              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="promo-condiciones"
+              className="block text-sm font-medium text-gray-700"
+            >
+              Condiciones de la promo
+            </label>
+            <textarea
+              id="promo-condiciones"
+              value={promoForm.condiciones}
+              onChange={(e) => {
+                setPromoForm((prev) => ({
+                  ...prev,
+                  condiciones: e.target.value,
+                }));
+                setPromoError(null);
+              }}
+              rows={3}
+              maxLength={1000}
+              placeholder="Ej.: Válido de lunes a viernes con tarjetas del banco. Tope de reintegro de $10.000 por cliente."
+              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+            />
+          </div>
+
+          {promoError && <p className="text-sm text-red-600">{promoError}</p>}
+
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={guardarPromoBancariaEnLista}
+              className="rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            >
+              {promoEditKey ? "Guardar cambios" : "Agregar promo"}
+            </button>
+            {promoEditKey && (
+              <button
+                type="button"
+                onClick={resetPromoBancariaForm}
+                className="rounded-md border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                Cancelar
+              </button>
+            )}
+          </div>
         </div>
 
-        <button
-          onClick={addContacto}
-          className="text-sm text-blue-600 hover:text-blue-700"
-        >
-          + Agregar otro canal
-        </button>
+        <p className="text-xs text-gray-500">
+          Las promos bancarias se muestran en el perfil de tu comercio, arriba de
+          tus promos activas. Podés cargar todas las que quieras; este paso es
+          opcional.
+        </p>
       </div>
     );
   };
@@ -1182,7 +1546,7 @@ export default function SellerOnboardingWizard({ comercioId }: Props) {
             )}
             <button
               onClick={continuar}
-              disabled={loading}
+              disabled={loading || !dataLoaded}
               className={`rounded-md bg-blue-600 px-4 py-3 text-white font-medium hover:bg-blue-700 disabled:bg-gray-400 ${step === 0 ? "w-full" : "flex-1"}`}
             >
               {loading
