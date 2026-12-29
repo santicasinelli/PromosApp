@@ -1,8 +1,19 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import SearchResults from '../components/SearchResults.tsx';
+import { getCategories } from '../lib/promos';
+
+// La barra de categorías se mantiene visible en /buscar, debajo del buscador
+// del header, para poder cambiar de categoría sin volver a la Home.
+const categories = await getCategories(Astro.locals.supabase);
 ---
-<Layout title="Buscar promociones — PromosApp" showSearch showFilters>
+<Layout
+  title="Buscar promociones — PromosApp"
+  showSearch
+  showFilters
+  showCategories
+  categories={categories}
+>
   <main class="flex-1 bg-[#F8F8F8]">
     <SearchResults client:load />
   </main>

@@ -1,7 +1,7 @@
 ---
 import type { CategoryData } from '../lib/promos';
-import CategoryIcon from './CategoryIcon.astro';
 import SearchBar from './SearchBar.astro';
+import CategoryBar from './CategoryBar.astro';
 
 interface Props {
   categories: CategoryData[];
@@ -11,86 +11,215 @@ const { categories } = Astro.props;
 // Si la URL trae una categoría seleccionada, esa pill se pinta activa; si no,
 // "Todos" es la opción activa (fondo rojo y contenido blanco).
 const selectedId = Astro.url.searchParams.get('categoria');
-
-const pills = [
-  { id: null as string | null, nombre: 'Todos', href: '/buscar' },
-  ...categories.map((c) => ({
-    id: c.id,
-    nombre: c.nombre,
-    href: `/buscar?categoria=${c.id}`,
-  })),
-];
-
-const isSelected = (id: string | null) => (id === null ? !selectedId : selectedId === id);
-
-const pillClass = (selected: boolean) =>
-  [
-    'inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition duration-200 active:scale-95 sm:h-12 sm:gap-2.5 sm:px-5 sm:text-[15px]',
-    selected
-      ? 'bg-[linear-gradient(135deg,#EF1619_0%,#C41214_100%)] text-white shadow-[0_6px_18px_-6px_rgba(239,22,25,0.55),0_2px_4px_rgba(239,22,25,0.18)]'
-      : 'border border-sand-200 bg-white text-brand shadow-[0_4px_16px_-4px_rgba(35,31,26,0.18),0_1px_3px_rgba(35,31,26,0.08)] hover:-translate-y-px hover:border-brand/30 hover:bg-brand/[0.04] hover:shadow-[0_6px_18px_-4px_rgba(35,31,26,0.2),0_2px_5px_rgba(35,31,26,0.08)]',
-  ].join(' ');
 ---
+
 <section aria-label="Categorías" class="pb-0">
-  {/* Saludo + barra de búsqueda: ocupan el aire de arriba de las categorías. */}
-  <div class="mx-auto w-full max-w-6xl px-4 pb-3 pt-4 sm:pt-5">
-    <div class="flex items-center gap-2">
-      <p class="font-display text-3xl font-bold leading-tight text-ink">¡Hola!</p>
-      <span class="saludo-mano inline-block select-none text-[1.85rem] leading-none" aria-hidden="true">👋</span>
-    </div>
-    <p class="mt-1 text-base text-ink-soft">Encontrá las mejores promos de hoy.</p>
-    <div class="mt-4">
-      <SearchBar showFilters />
+  {/* Hero de bienvenida: fondo full-bleed con la mascota saludando. */}
+  <div class="hero-saludo relative isolate overflow-hidden">
+    <div class="relative mx-auto h-40 w-full max-w-6xl sm:h-48">
+      {/* Formas y detalles decorativos: la etiqueta de PromosApp detrás del
+          saludo, una mancha coral bajo la mascota y destellos de marca. */}
+      <div class="pointer-events-none absolute inset-0" aria-hidden="true">
+        <div class="hero-tag">
+          <span class="hero-tag-hole"></span>
+        </div>
+
+        <div class="hero-sun"></div>
+        <div class="hero-orbit"></div>
+        <div class="hero-dots"></div>
+
+        {/* Arcos y destellos */}
+        <svg
+          class="absolute left-[2%] top-[5%] w-[11%] min-w-[44px] max-w-[82px]"
+          viewBox="0 0 110 58"
+          fill="none"
+        >
+          <path d="M4 54C16 27 43 10 85 7" stroke="#EF1619" stroke-width="2.6" stroke-linecap="round" opacity=".55" />
+          <path d="M34 50C45 33 63 22 93 19" stroke="#FF8A7E" stroke-width="2.2" stroke-linecap="round" opacity=".7" />
+        </svg>
+
+        <svg class="absolute left-[19.5%] top-[13%] h-3.5 w-3.5 text-[#EF1619]" viewBox="0 0 14 14" fill="none">
+          <path d="M7 1.5v11M1.5 7h11" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+        </svg>
+
+        <svg
+          class="absolute left-[67%] top-[7%] w-[7.5%] min-w-[38px] max-w-[58px]"
+          viewBox="0 0 70 28"
+          fill="none"
+        >
+          <path d="M4 25C17 9 41 4 64 15" stroke="#FF7C70" stroke-width="2.4" stroke-linecap="round" opacity=".75" />
+        </svg>
+
+        <span class="absolute left-[61%] top-[15%] h-2.5 w-2.5 rounded-full bg-[#FFCE3A] shadow-[0_0_0_3px_rgba(255,206,58,0.18)]"></span>
+        <span class="absolute left-[58.5%] top-[37%] h-2 w-2 rounded-full bg-[#EF1619]"></span>
+
+        <svg class="absolute left-[51%] top-[69%] h-3 w-3 text-[#FF6B60]" viewBox="0 0 12 12" fill="none">
+          <path d="M6 1v10M1 6h10" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+        </svg>
+
+        {/* Estrella amarilla arriba a la derecha */}
+        <svg
+          class="absolute right-[4%] top-[8%] w-[5%] min-w-[20px] max-w-[32px]"
+          viewBox="0 0 40 40"
+          fill="none"
+        >
+          <path
+            d="M20 0C22.4 12 28 17.6 40 20C28 22.4 22.4 28 20 40C17.6 28 12 22.4 0 20C12 17.6 17.6 12 20 0Z"
+            fill="#FFD05A"
+          />
+          <path
+            d="M20 9C21.3 15.5 24.5 18.7 31 20C24.5 21.3 21.3 24.5 20 31C18.7 24.5 15.5 21.3 9 20C15.5 18.7 18.7 15.5 20 9Z"
+            fill="#FFF0B8"
+          />
+        </svg>
+
+        <svg
+          class="absolute right-[1.5%] top-[27%] w-[4.5%] min-w-[18px] max-w-[32px]"
+          viewBox="0 0 34 30"
+          fill="none"
+        >
+          <path d="M4 18C12 8 22 5 31 8" stroke="#EF1619" stroke-width="2.2" stroke-linecap="round" opacity=".6" />
+          <path d="M12 25C18 18 25 16 31 18" stroke="#FF7C70" stroke-width="2" stroke-linecap="round" opacity=".8" />
+        </svg>
+      </div>
+
+      {/* Texto del saludo */}
+      <div class="relative z-10 flex h-full items-center pl-9 pr-4 sm:pl-14 sm:pr-6">
+        <div class="max-w-[64%] sm:max-w-[56%]">
+          <p class="font-display text-3xl font-extrabold leading-none tracking-[-0.01em] text-ink sm:text-4xl">
+            ¡Hola!
+          </p>
+          <p class="mt-2 text-base leading-[1.3] text-ink-soft sm:mt-2.5 sm:text-lg">
+            Encontrá las mejores<br />
+            <span class="relative inline-block">
+              <span class="absolute inset-x-[-2px] bottom-[1px] h-[7px] -rotate-1 rounded-full bg-[#FFD05A]/75 sm:h-[8px]"></span>
+              <strong class="relative font-bold text-ink">promos</strong>
+            </span>{' '}de hoy.
+          </p>
+        </div>
+      </div>
+
+      {/* Mascota: la imagen ya tiene transparencia, así que se apoya sobre la mancha coral. */}
+      <img
+        src="/mascota_rojo_fuerte_sin_fondo.png"
+        alt=""
+        aria-hidden="true"
+        width="1728"
+        height="1344"
+        fetchpriority="high"
+        decoding="async"
+        class="mascota-saludo pointer-events-none absolute -bottom-2 right-0 z-10 w-52 max-w-none select-none sm:-bottom-4 sm:w-64"
+      />
     </div>
   </div>
 
-  <div class="overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-    <nav aria-label="Filtrar por categoría" class="mx-auto flex w-max items-center gap-2.5 px-4 pb-3 pt-1 sm:gap-3">
-      {pills.map((pill) => {
-        const selected = isSelected(pill.id);
-        return (
-          <a
-            href={pill.href}
-            title={pill.nombre}
-            aria-current={selected ? 'page' : undefined}
-            class={pillClass(selected)}
-          >
-            <CategoryIcon
-              name={pill.nombre}
-              strokeWidth={2}
-              class="h-[18px] w-[18px] shrink-0 sm:h-5 sm:w-5"
-            />
-            <span>{pill.nombre}</span>
-          </a>
-        );
-      })}
-    </nav>
+  {/* Barra de búsqueda debajo del hero, alineada con el resto del contenido. */}
+  <div class="mx-auto w-full max-w-6xl px-4 pb-3 pt-3 sm:px-6 sm:pt-4">
+    <SearchBar showFilters />
   </div>
+
+  <CategoryBar categories={categories} selectedId={selectedId} />
 </section>
 
 <style>
-  .saludo-mano {
-    transform-origin: 70% 80%;
-    animation: saludo-mano 2.4s ease-in-out infinite;
+  .hero-saludo {
+    background:
+      radial-gradient(120% 160% at 100% 20%, rgba(255, 190, 178, 0.34) 0%, rgba(255, 190, 178, 0) 52%),
+      linear-gradient(180deg, #fffbfa 0%, #fff6f3 58%, #f8f8f8 100%);
   }
 
-  @keyframes saludo-mano {
-    0%, 50%, 100% {
-      transform: rotate(0deg);
+  /* Etiqueta grande de fondo: guiño al logo y a la mascota de PromosApp. */
+  .hero-tag {
+    position: absolute;
+    left: 0.5%;
+    top: 10%;
+    width: 58%;
+    max-width: 470px;
+    height: 80%;
+    border-radius: 26px 40px 32px 28px;
+    border: 1.5px solid rgba(239, 22, 25, 0.16);
+    background: linear-gradient(135deg, #fffdfc 0%, #fff0ea 48%, #ffd4c9 100%);
+    box-shadow:
+      0 20px 36px -28px rgba(180, 28, 24, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    transform: rotate(-2.2deg);
+  }
+
+  .hero-tag::before {
+    content: '';
+    position: absolute;
+    inset: 7px;
+    border-radius: 21px 34px 27px 23px;
+    border: 1.5px dashed rgba(239, 22, 25, 0.17);
+  }
+
+  .hero-tag-hole {
+    position: absolute;
+    right: 15px;
+    top: 13px;
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    border: 5px solid #ff9f92;
+    background: #fff9f6;
+    box-shadow:
+      inset 0 2px 3px rgba(160, 30, 25, 0.22),
+      0 1px 0 rgba(255, 255, 255, 0.85);
+  }
+
+  /* Mancha coral orgánica detrás de la mascota. */
+  .hero-sun {
+    position: absolute;
+    right: -6%;
+    top: 11%;
+    width: 48%;
+    height: 88%;
+    border-radius: 51% 49% 45% 55% / 56% 44% 56% 44%;
+    background: linear-gradient(135deg, #ffede7 0%, #ffcfc5 45%, #ff9d8f 100%);
+    box-shadow:
+      inset 0 0 0 1.5px rgba(255, 255, 255, 0.5),
+      0 18px 30px -26px rgba(196, 18, 20, 0.45);
+    transform: rotate(-6deg);
+  }
+
+  .hero-orbit {
+    position: absolute;
+    right: -3%;
+    top: 6%;
+    width: 42%;
+    height: 94%;
+    border-radius: 50%;
+    border: 1.5px dashed rgba(239, 22, 25, 0.24);
+    transform: rotate(-16deg);
+  }
+
+  .hero-dots {
+    position: absolute;
+    right: 27%;
+    bottom: 9%;
+    width: 38px;
+    height: 38px;
+    background-image: radial-gradient(rgba(239, 22, 25, 0.3) 1.4px, transparent 1.5px);
+    background-size: 8px 8px;
+    transform: rotate(8deg);
+  }
+
+  .mascota-saludo {
+    transform-origin: 50% 92%;
+    animation: mascota-saludo 4.8s ease-in-out infinite;
+  }
+
+  @keyframes mascota-saludo {
+    0%, 100% {
+      transform: translateY(0) rotate(0deg);
     }
-    6%, 18%, 30% {
-      transform: rotate(14deg);
-    }
-    12%, 24%, 38% {
-      transform: rotate(-8deg);
-    }
-    44% {
-      transform: rotate(10deg);
+    50% {
+      transform: translateY(-3px) rotate(-0.8deg);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .saludo-mano {
+    .mascota-saludo {
       animation: none;
     }
   }

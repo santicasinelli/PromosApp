@@ -1,8 +1,8 @@
 /**
  * Íconos de línea por categoría (mismo estilo: viewBox 24, trazo 1.75,
  * puntas y uniones redondeadas). Se comparten entre la Home
- * (`CategoryIcon.astro`), los filtros del mapa y los pines de Leaflet, así
- * todas las pantallas muestran el mismo ícono para cada categoría.
+ * (`CategoryIcon.astro`) y los filtros del mapa, así todas las pantallas
+ * muestran el mismo ícono para cada categoría.
  */
 export const CATEGORY_ICON_PATHS: Record<string, string> = {
   utensils: `

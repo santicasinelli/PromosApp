@@ -1,12 +1,21 @@
 ---
 import FilterBar from './FilterBar.astro';
 import SearchBar from './SearchBar.astro';
+import CategoryBar from './CategoryBar.astro';
+import type { CategoryData } from '../lib/promos';
 
 interface Props {
   showSearch?: boolean;
   showFilters?: boolean;
+  showCategories?: boolean;
+  categories?: CategoryData[];
 }
-const { showSearch = false, showFilters = false } = Astro.props;
+const {
+  showSearch = false,
+  showFilters = false,
+  showCategories = false,
+  categories = [],
+} = Astro.props;
 
 // Nota: esta página se cachea públicamente, así que el label de ciudad NO
 // se resuelve server-side (quedaría "pegado" para todos los visitantes
@@ -14,6 +23,7 @@ const { showSearch = false, showFilters = false } = Astro.props;
 // el script de abajo lo corrige en el cliente con el dato real.
 
 const pathname = Astro.url.pathname;
+const selectedCategoryId = Astro.url.searchParams.get('categoria');
 const isReels = pathname === '/reels';
 const isActive = (base: string) =>
   base === '/' ? pathname === '/' : pathname === base || pathname.startsWith(`${base}/`);
@@ -43,17 +53,12 @@ const bottomNavLinkClass = (active: boolean) =>
           <button
             id="city-button"
             type="button"
-            class="flex min-w-0 shrink items-center justify-center gap-1 rounded-card px-0.5 py-1.5 text-sm font-medium transition-opacity hover:opacity-80 sm:gap-1.5 sm:px-2.5"
+            class="flex min-w-0 shrink items-center justify-center gap-1 rounded-card px-1.5 py-1.5 text-sm font-medium transition-opacity hover:opacity-80 sm:gap-1.5 sm:px-2.5"
             aria-haspopup="dialog"
           >
-            {/* Ícono propio (pin 3D) recortado a su tinta: el webp es vertical, así
-                que `h-* w-auto` + `object-contain` para que no se deforme. */}
-            <img src="/ubic.webp" alt="" width="270" height="512" class="h-6 w-auto shrink-0 object-contain" />
-            {/* La etiqueta va un toque más abajo que el centro: el pin 3D es más
-                alto que el texto y centrado se veía montado sobre la línea. */}
             <span
               id="city-button-label"
-              class="min-w-0 max-w-[9.5rem] translate-y-0.5 truncate text-left"
+              class="min-w-0 max-w-[9.5rem] truncate text-left"
             >Elegí tu ciudad</span>
             {/* Chevron hacia abajo: indica que abre un selector desplegable. */}
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true">
@@ -89,6 +94,10 @@ const bottomNavLinkClass = (active: boolean) =>
         />
       )}
     </div>
+
+    {showCategories && categories.length > 0 && (
+      <CategoryBar categories={categories} selectedId={selectedCategoryId} />
+    )}
   </div>
 </header>
 )}

@@ -1,0 +1,80 @@
+---
+import type { CategoryData } from '../lib/promos';
+import CategoryIcon from './CategoryIcon.astro';
+
+interface Props {
+  categories: CategoryData[];
+  selectedId?: string | null;
+  class?: string;
+}
+const { categories, selectedId = null, class: className = '' } = Astro.props;
+
+// "Todos" es la opción activa cuando no hay categoría seleccionada en la URL.
+const pills = [
+  { id: null as string | null, nombre: 'Todos', href: '/buscar' },
+  ...categories.map((c) => ({
+    id: c.id,
+    nombre: c.nombre,
+    href: `/buscar?categoria=${c.id}`,
+  })),
+];
+
+const isSelected = (id: string | null) => (id === null ? !selectedId : selectedId === id);
+
+const pillClass = (selected: boolean) =>
+  [
+    'inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition duration-200 active:scale-95 sm:h-12 sm:gap-2.5 sm:px-5 sm:text-[15px]',
+    selected
+      ? 'bg-[linear-gradient(135deg,#EF1619_0%,#C41214_100%)] text-white shadow-[0_6px_18px_-6px_rgba(239,22,25,0.55),0_2px_4px_rgba(239,22,25,0.18)]'
+      : 'border border-sand-200 bg-white text-brand shadow-[0_4px_16px_-4px_rgba(35,31,26,0.18),0_1px_3px_rgba(35,31,26,0.08)] hover:-translate-y-px hover:border-brand/30 hover:bg-brand/[0.04] hover:shadow-[0_6px_18px_-4px_rgba(35,31,26,0.2),0_2px_5px_rgba(35,31,26,0.08)]',
+  ].join(' ');
+---
+
+<!-- La misma barra se usa en la Home y en /buscar; `transition:name` hace que
+     se mueva junto con la barra de búsqueda al navegar entre ambas pantallas. -->
+<div
+  data-category-bar
+  transition:name="category-bar"
+  class={`overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
+>
+  <nav aria-label="Filtrar por categoría" class="mx-auto flex w-max items-center gap-2.5 px-4 pb-3 pt-1 sm:gap-3">
+    {pills.map((pill) => {
+      const selected = isSelected(pill.id);
+      return (
+        <a
+          href={pill.href}
+          title={pill.nombre}
+          aria-current={selected ? 'page' : undefined}
+          class={pillClass(selected)}
+        >
+          <CategoryIcon
+            name={pill.nombre}
+            strokeWidth={2}
+            class="h-[18px] w-[18px] shrink-0 sm:h-5 sm:w-5"
+          />
+          <span>{pill.nombre}</span>
+        </a>
+      );
+    })}
+  </nav>
+</div>
+
+<script>
+  const w = window as unknown as { __promosCategoryBarInit?: boolean };
+  if (!w.__promosCategoryBarInit) {
+    w.__promosCategoryBarInit = true;
+    document.addEventListener('astro:page-load', () => {
+      // En /buscar la categoría activa puede quedar fuera de pantalla: la
+      // centramos dentro de la barra para que se vea cuál está seleccionada.
+      document.querySelectorAll<HTMLElement>('[data-category-bar]').forEach((bar) => {
+        const active = bar.querySelector<HTMLElement>('a[aria-current="page"]');
+        if (!active) return;
+        const barRect = bar.getBoundingClientRect();
+        const activeRect = active.getBoundingClientRect();
+        const delta =
+          activeRect.left - barRect.left - (barRect.width - activeRect.width) / 2;
+        bar.scrollLeft = Math.max(0, bar.scrollLeft + delta);
+      });
+    });
+  }
+</script>

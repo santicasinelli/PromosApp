@@ -3,7 +3,6 @@ import 'leaflet/dist/leaflet.css';
 import type { CategoryData, PromoCardData } from '../lib/promos';
 import type { PromoOrigin } from '../lib/promoTransition';
 import { promoOriginFromEl } from '../lib/promoTransition';
-import { categoryIconSvg } from '../lib/categoryIcons';
 
 interface Pin {
   id: string;
@@ -13,7 +12,10 @@ interface Pin {
   business_name: string;
   lat: number;
   lon: number;
+  /** Categoría de esta promo (cada promo tiene la suya). */
   categoria?: string | null;
+  /** Logo del comercio, resuelto por `/api/map-pins` para el pin del mapa. */
+  logo_url?: string | null;
   /** Card completa (imagen, precios, descripción, logo), para que el Drawer
    * abierto desde el mapa muestre la misma vista que desde la Home. */
   promo?: PromoCardData | null;
@@ -22,15 +24,17 @@ interface Pin {
 /**
  * Un comercio con sus promos activas en esa dirección. El mapa dibuja un pin
  * por comercio —no uno por promo— para que varias promos del mismo local no
- * queden exactamente una encima de la otra: el pin lleva la cantidad y el popup
- * lista todas.
+ * queden exactamente una encima de la otra: el pin lleva el logo del comercio
+ * y la cantidad de promos, y el popup lista todas. Un comercio puede tener
+ * promos de distintas categorías: cada `Pin` conserva la categoría de su promo
+ * para el filtro, pero el pin usa siempre la imagen del comercio.
  */
 interface Grupo {
   sellerId: string;
   businessName: string;
   lat: number;
   lon: number;
-  categoria: string | null;
+  logoUrl: string | null;
   promos: Pin[];
 }
 
@@ -114,21 +118,25 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
   }, [pins, selectedCat, categories]);
 
   // Un comercio = un pin. Se agrupa lo que quedó después del filtro de
-  // categoría, así el globito con la cantidad refleja lo que se está viendo.
+  // categoría (cada promo mantiene su propia categoría), así el globito con la
+  // cantidad refleja lo que se está viendo. El pin usa el logo del comercio.
   const grupos = useMemo(() => {
     const porComercio = new Map<string, Grupo>();
     for (const pin of effectivePins) {
       let grupo = porComercio.get(pin.seller_id);
+      const logoUrl = pin.logo_url ?? pin.promo?.seller?.logo_url ?? null;
       if (!grupo) {
         grupo = {
           sellerId: pin.seller_id,
           businessName: pin.business_name,
           lat: pin.lat,
           lon: pin.lon,
-          categoria: pin.categoria ?? null,
+          logoUrl,
           promos: [],
         };
         porComercio.set(pin.seller_id, grupo);
+      } else if (!grupo.logoUrl && logoUrl) {
+        grupo.logoUrl = logoUrl;
       }
       grupo.promos.push(pin);
     }
@@ -325,25 +333,30 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
     import('leaflet').then((L) => {
       if (cancelled || !containerRef.current) return;
 
-      // Pin de la app rojo con borde blanco y el mismo ícono de línea que usa
-      // la Home para cada categoría, sin los íconos default de Leaflet. El
-      // tamaño escala con el zoom: más chico al alejar, más grande al acercar.
-      // Si el comercio tiene más de una promo activa, el pin lleva un globito
-      // blanco con la cantidad en rojo.
+      // Pin de la app rojo con borde blanco y la imagen (logo) del comercio
+      // adentro, sin los íconos default de Leaflet. El tamaño escala con el
+      // zoom: más chico al alejar, más grande al acercar. Si el comercio no
+      // tiene logo, cae a la inicial de su nombre. Si tiene más de una promo
+      // activa, el pin lleva un globito blanco con la cantidad en rojo.
       const pinSize = (zoom: number) => {
         const factor = Math.min(1.6, Math.max(0.6, Math.pow(1.13, zoom - 13)));
         return Math.round(34 * factor);
       };
 
-      const buildPin = (categoria: string | null | undefined, size: number, promos: number) => {
-        const cat = categories.find((c) => norm(c.nombre) === (categoria ?? ''));
+      const buildPin = (
+        logoUrl: string | null | undefined,
+        businessName: string,
+        size: number,
+        promos: number,
+      ) => {
         // El aro blanco escala con el pin: a tamaños chicos un borde fijo se
-        // come el ícono.
+        // come la imagen.
         const ring = Math.max(3, Math.round(size * 0.065));
-        const iconSize = Math.round(size * 0.6);
-        // Mismo ícono de línea que la Home (CategoryIcon), en blanco sobre el
-        // pin rojo; si no hay categoría conocida cae al ícono `tag`.
-        const inner = `<span style="position:absolute;left:0;top:0;width:${size}px;height:${size}px;display:grid;place-items:center;color:#fff;line-height:0;pointer-events:none;">${categoryIconSvg(cat?.nombre ?? categoria ?? '', { size: iconSize, strokeWidth: 2, color: '#fff' })}</span>`;
+        const logoSize = Math.round(size * 0.68);
+        const logoOffset = Math.round((size - logoSize) / 2);
+        const inner = logoUrl
+          ? `<span class="app-pin-logo" style="position:absolute;left:${logoOffset}px;top:${logoOffset}px;width:${logoSize}px;height:${logoSize}px;display:block;overflow:hidden;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(35,31,26,0.28);pointer-events:none;"><img src="${esc(logoUrl)}" alt="" draggable="false" style="display:block;width:100%;height:100%;object-fit:cover;" /></span>`
+          : `<span class="app-pin-logo app-pin-initial" style="position:absolute;left:${logoOffset}px;top:${logoOffset}px;width:${logoSize}px;height:${logoSize}px;display:grid;place-items:center;overflow:hidden;border-radius:999px;background:#fff;color:#EF1619;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:${Math.round(logoSize * 0.55)}px;font-weight:800;line-height:1;pointer-events:none;">${esc((businessName || '?').trim().charAt(0).toUpperCase() || '?')}</span>`;
 
         // Silueta única de pin (globo + cola en un solo path): así el borde
         // blanco recorre todo el contorno por fuera y no queda una línea
@@ -439,9 +452,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       const buildPopup = (grupo: Grupo) => {
         const el = document.createElement('div');
         const varias = grupo.promos.length > 1;
-        // El logo no viene en `map_promos`: lo trae la card de cada promo
-        // (`promosapp_card_base`), así que se toma el primero que lo tenga.
-        const logo = grupo.promos.find((p) => p.promo?.seller?.logo_url)?.promo?.seller?.logo_url ?? null;
+        const logo = grupo.logoUrl;
         const inicial = (grupo.businessName || '?').charAt(0).toUpperCase();
         el.innerHTML = `
           <a href="/comercio/${encodeURIComponent(grupo.sellerId)}" class="flex items-center gap-3 border-b border-sand-200 px-3.5 py-3 pr-9 transition-colors hover:bg-sand-50 active:bg-sand-200">
@@ -600,12 +611,13 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
 
       grupos.forEach((grupo) => {
         const marker = L.marker([grupo.lat, grupo.lon], {
-          icon: buildPin(grupo.categoria, pinSize(map.getZoom()), grupo.promos.length),
+          icon: buildPin(grupo.logoUrl, grupo.businessName, pinSize(map.getZoom()), grupo.promos.length),
           title: grupo.businessName,
         })
           .addTo(map)
           .bindPopup(buildPopup(grupo), { className: 'app-popup', maxWidth: 360, minWidth: 240, autoPanPadding: [16, 16] });
-        (marker as any).categoria = grupo.categoria;
+        (marker as any).logoUrl = grupo.logoUrl;
+        (marker as any).businessName = grupo.businessName;
         (marker as any).promos = grupo.promos.length;
         markers.push(marker);
         if (focusSellerId && grupo.sellerId === focusSellerId) {
@@ -617,7 +629,9 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       // Redimensionar los pines según el zoom actual.
       map.on('zoomend', () => {
         const z = map.getZoom();
-        markers.forEach((m) => m.setIcon(buildPin(m.categoria, pinSize(z), m.promos)));
+        markers.forEach((m) =>
+          m.setIcon(buildPin(m.logoUrl, m.businessName, pinSize(z), m.promos)),
+        );
       });
     }).catch(() => {
       // Si el chunk de Leaflet no carga (caché de Vite desactualizada, red

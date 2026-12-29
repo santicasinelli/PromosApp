@@ -5,6 +5,7 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import CityGate from '../components/CityGate.tsx';
 import PromoDrawer from '../components/PromoDrawer.tsx';
+import type { CategoryData } from '../lib/promos';
 
 interface Props {
   title?: string;
@@ -13,6 +14,9 @@ interface Props {
   showFooter?: boolean;
   showHeader?: boolean;
   showSearch?: boolean;
+  /** Muestra la barra de categorías debajo del buscador (en /buscar). */
+  showCategories?: boolean;
+  categories?: CategoryData[];
   /** Muestra el botón de filtros en el buscador y el panel de filtros. */
   showFilters?: boolean;
   /** Evita que buscadores indexen la página (ej. el panel /admin). */
@@ -27,6 +31,8 @@ const {
   showFooter = false,
   showHeader = true,
   showSearch = false,
+  showCategories = false,
+  categories = [],
   showFilters = false,
   noindex = false,
   showCityGate = true,
@@ -51,7 +57,14 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
        padding reserva su alto (+ safe area) para que el final del contenido
        no quede tapado. -->
   <body class="min-h-dvh flex flex-col pb-[calc(var(--u)*14+1px+env(safe-area-inset-bottom))]">
-    {showHeader && <Header showSearch={showSearch} showFilters={showFilters} />}
+    {showHeader && (
+      <Header
+        showSearch={showSearch}
+        showFilters={showFilters}
+        showCategories={showCategories}
+        categories={categories}
+      />
+    )}
     <div class="relative isolate flex flex-1 flex-col bg-[#F8F8F8]">
       <slot />
     </div>
