@@ -1,0 +1,343 @@
+---
+import SearchBar from './SearchBar.astro';
+import CategoryIcon from './CategoryIcon.astro';
+
+interface Props {
+  categories: { key: string; nombre: string; href: string }[];
+}
+const { categories } = Astro.props;
+const resto = categories.find(c => c.key === 'utensils');
+const cafe = categories.find(c => c.key === 'coffee');
+const slides = [
+  {
+    id: 'resto',
+    label: resto?.nombre ?? 'Resto & Bar',
+    title: '¿Pintó una burger?',
+    detail: 'Encontrá promos para salir a comer cerca tuyo.',
+    image: '/banners/burger.webp',
+    href: resto?.href ?? '/buscar?q=hamburguesa',
+  },
+  {
+    id: 'cafe',
+    label: cafe?.nombre ?? 'Café & Helado',
+    title: 'Hora de merendar',
+    detail: 'Un café, algo dulce y una promo para compartir.',
+    image: '/categoria/cafeyhelado.webp',
+    href: cafe?.href ?? '/buscar?q=caf%C3%A9',
+  },
+  {
+    id: 'exclusivas',
+    label: 'Solo en PromosApp',
+    title: 'Exclusivas',
+    detail: 'Descubrí las promos que solo conseguís en la app.',
+    image: '/mascota_rojo_fuerte_sin_fondo.png',
+    href: '/buscar?filtro=exclusivas',
+  },
+];
+---
+
+<section class="home-hero bg-brand text-white" aria-label="Promociones destacadas">
+  <div class="relative z-10 mx-auto max-w-6xl px-4 pt-1 sm:px-6">
+    <SearchBar showFilters home />
+  </div>
+  <promo-carousel class="relative mx-auto block max-w-6xl" aria-roledescription="carrusel" role="group" aria-label="Banners">
+    <div class="stage">
+      {slides.map((slide, i) => (
+        <a href={slide.href} class="slide" data-id={slide.id} data-state={i === 0 ? 'current' : 'idle'} inert={i !== 0}>
+          <div class="copy">
+            <span class="eyebrow">
+              {slide.id === 'exclusivas' ? (
+                <svg viewBox="0 0 32 22" width="24" height="18" fill="currentColor" aria-hidden="true">
+                  <path fill-rule="evenodd" d="M8 1H22Q24 1 25 3L31 10Q32 12 30 14L24 20Q23 21 21 21H4Q0 21 1 17L4 5Q5 1 8 1ZM8 3Q7 3 6 5L3 17Q3 19 5 19H14Q22 11 15 3ZM26 11a2.3 2.3 0 1 0-4.6 0 2.3 2.3 0 1 0 4.6 0Z" />
+                </svg>
+              ) : <CategoryIcon name={slide.label} size={18} strokeWidth={2.2} />}
+              {slide.label}
+            </span>
+            <strong>{slide.title}</strong>
+            <span class="detail">{slide.detail}</span>
+          </div>
+          <div class="art" aria-hidden="true">
+            <div class="arch"></div>
+            <img src={slide.image} alt="" fetchpriority={i === 0 ? 'high' : 'auto'} draggable="false" />
+            <svg class="glints" viewBox="0 0 200 160" fill="#ffdb70">
+              <path d="M20 27Q21 38 30 39Q21 40 20 51Q19 40 10 39Q19 38 20 27M7 21Q8 26 12 27Q8 28 7 33Q6 28 2 27Q6 26 7 21"/>
+              <path d="M159 14Q160 25 170 26Q160 27 159 38Q158 27 148 26Q158 25 159 14" fill="#fff2bf"/>
+              <path d="M30 138Q31 145 37 146Q31 147 30 154Q29 147 23 146Q29 145 30 138" />
+              <circle cx="141" cy="21" r="2" fill="white" />
+            </svg>
+          </div>
+        </a>
+      ))}
+    </div>
+    <div class="controls">
+      <div class="dots">
+        {slides.map((slide, i) => (
+          <button type="button" aria-label={`Ver banner ${i + 1}, ${slide.label}`} aria-current={i === 0 ? 'true' : undefined}></button>
+        ))}
+      </div>
+      <button type="button" class="pause" aria-label="Pausar carrusel">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
+          <path class="stop-icon" d="M2 1h3v10H2zM7 1h3v10H7z" />
+          <path class="play-icon" d="M2 1l9 5-9 5z" />
+        </svg>
+      </button>
+    </div>
+  </promo-carousel>
+</section>
+
+<style>
+  .home-hero {
+    overflow: clip;
+    border-radius: 0 0 clamp(64px, 18vw, 130px) clamp(18px, 5vw, 42px);
+    background-image: linear-gradient(180deg, transparent 12%, #ce0011 115%);
+  }
+  .stage {
+    position: relative;
+    height: clamp(172px, 51vw, 288px);
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+  }
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    padding: 0 calc(4 * var(--u)) 5%;
+    outline-offset: -4px;
+    outline-color: white;
+    -webkit-user-drag: none;
+  }
+  [data-state='idle'] { visibility: hidden; }
+  [data-state='leaving'] { pointer-events: none; }
+  .copy { position: relative; z-index: 1; width: 60%; }
+  .eyebrow {
+    display: flex;
+    align-items: center;
+    gap: .4em;
+    font-size: clamp(12px, 3.35vw, 17px);
+    font-weight: 700;
+    margin-bottom: .65em;
+  }
+  .copy strong {
+    display: block;
+    width: fit-content;
+    font-size: clamp(18px, 5.65vw, 54px);
+    letter-spacing: -.04em;
+    font-weight: 800;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  .detail {
+    display: block;
+    margin-top: .55em;
+    font-size: clamp(13px, 3.65vw, 21px);
+    max-width: 25ch;
+    line-height: 1.32;
+    text-wrap: pretty;
+  }
+  [data-id='exclusivas'] strong {
+    background: #ffda43;
+    color: #27190e;
+    border-radius: .32em .23em .36em .2em;
+    padding: .04em .28em .11em;
+    transform: rotate(-2deg);
+    font-size: clamp(26px, 7.8vw, 57px);
+  }
+  .art {
+    position: absolute;
+    right: -7%;
+    width: 48%;
+    height: 100%;
+    top: 0;
+    display: grid;
+    place-items: center;
+  }
+  .arch {
+    position: absolute;
+    inset: 0 -100vw 0 24%;
+    background: radial-gradient(ellipse 255px 100% at 100px 65%, #fe5940, #a7081a 87%);
+    border-top-left-radius: 110px;
+    box-shadow: inset 0 0 36px #94041555;
+  }
+  .arch::before {
+    content: '';
+    position: absolute;
+    inset: 9px 0 -1px 9px;
+    border: 1px solid #ffd378ad;
+    border-top-left-radius: inherit;
+  }
+  [data-id='resto'] .arch {
+    inset: 5% 0 8% 10%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, #ffb24a88, transparent 70%);
+    box-shadow: none;
+  }
+  [data-id='resto'] .arch::before { display: none; }
+  .art img, .glints {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+  .art img { filter: drop-shadow(0 10px 6px #70030a66); }
+  [data-id='resto'] img { height: 76%; }
+  [data-id='resto'] .glints { width: 112%; max-width: none; }
+  [data-id='cafe'] img { width: 118%; max-width: none; right: -5%; }
+  [data-id='exclusivas'] img { width: 117%; max-width: none; right: -3%; }
+  .controls, .dots, .pause { display: flex; align-items: center; }
+  .controls {
+    position: absolute;
+    left: 50%;
+    bottom: 5px;
+    transform: translateX(-50%);
+    height: 32px;
+    z-index: 2;
+  }
+  .dots {
+    height: 17px;
+    background: #ffffff29;
+    border-radius: 2rem;
+  }
+  .controls button { outline-color: white; border-radius: 50%; justify-content: center; }
+  .dots button {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 32px;
+  }
+  .dots button::after {
+    content: '';
+    height: 7px;
+    width: 7px;
+    border-radius: 8px;
+    background: #ffffff75;
+    transition: width .25s, background-color .25s;
+  }
+  .dots [aria-current]::after { width: 16px; background: white; }
+  .pause { position: absolute; right: 100%; width: 32px; height: 32px; }
+  .pause:not([data-paused]) .play-icon, .pause[data-paused] .stop-icon { display: none; }
+  @media (min-width: 640px) {
+    .slide { padding: 0 4% 26px; }
+    .copy { width: 58%; }
+    .art { right: 1%; width: 41%; }
+    .art img { height: 108%; }
+    [data-id='resto'] img { height: 84%; }
+    .arch { border-top-left-radius: 150px; }
+    .controls { bottom: 12px; }
+  }
+
+  /* El producto sale primero. El texto siguiente cruza antes de que entre
+     su imagen. Se invierte el recorrido al deslizar hacia la derecha. */
+  promo-carousel { --dir: 1; }
+  promo-carousel[data-back] { --dir: -1; }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-state='leaving'] .art { animation: exit .27s ease-in both; }
+    [data-state='leaving'] .copy { animation: exit .22s .09s ease-in both; }
+    [data-state='current'] .copy { animation: enter .35s .08s cubic-bezier(.35,.6,.25,1) both; }
+    [data-state='current'] .art { animation: enter .34s .2s cubic-bezier(.22,.65,.3,1) both; }
+  }
+  @keyframes enter {
+    from { transform: translateX(calc(154% * var(--dir))); opacity: 0; }
+    36% { opacity: .2; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+  @keyframes exit {
+    65% { opacity: .35; }
+    to { transform: translateX(calc(-115% * var(--dir))); opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-state='leaving'] { visibility: hidden; }
+    .pause { display: none; }
+    .dots button::after { transition: none; }
+  }
+</style>
+
+<script>
+  class PromoCarousel extends HTMLElement {
+    private cleanup?: () => void;
+
+    connectedCallback() {
+      const slides = this.querySelectorAll<HTMLAnchorElement>('.slide');
+      const dots = this.querySelectorAll<HTMLButtonElement>('.dots button');
+      const pause = this.querySelector<HTMLButtonElement>('.pause')!;
+      const stage = this.querySelector<HTMLElement>('.stage')!;
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+      const controller = new AbortController();
+      const { signal } = controller;
+      let index = 0;
+      let timer: number | undefined;
+      let hovered = false;
+      let start: number | null = null;
+      let swiped = false;
+
+      function schedule() {
+        clearTimeout(timer);
+        if (reduced.matches || document.hidden || hovered || start !== null ||
+            pause.hasAttribute('data-paused') || stage.matches(':focus-within')) return;
+        timer = window.setTimeout(() => show(index + 1), 3600);
+      }
+
+      const show = (target: number) => {
+        const next = (target + slides.length) % slides.length;
+        if (next !== index) {
+          this.toggleAttribute('data-back', target < index);
+          slides.forEach((slide, i) => {
+            slide.dataset.state = i === next ? 'current' : i === index ? 'leaving' : 'idle';
+            slide.inert = i !== next;
+            if (i === next) dots[i].setAttribute('aria-current', 'true');
+            else dots[i].removeAttribute('aria-current');
+          });
+          index = next;
+        }
+        schedule();
+      };
+
+      dots.forEach((dot, i) => dot.addEventListener('click', () => show(i), { signal }));
+      pause.addEventListener('click', () => {
+        const paused = pause.toggleAttribute('data-paused');
+        pause.setAttribute('aria-label', paused ? 'Reanudar carrusel' : 'Pausar carrusel');
+        schedule();
+      }, { signal });
+      this.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        show(index + (e.key === 'ArrowRight' ? 1 : -1));
+        dots[index].focus({ preventScroll: true });
+      }, { signal });
+
+      stage.addEventListener('pointerdown', e => {
+        if (!e.isPrimary || e.button !== 0) return;
+        start = e.clientX;
+        swiped = false;
+        (e.target as Element).setPointerCapture(e.pointerId);
+        schedule();
+      }, { signal });
+      stage.addEventListener('pointerup', e => {
+        if (!e.isPrimary || start === null) return;
+        const delta = e.clientX - start;
+        start = null;
+        swiped = Math.abs(delta) > 36;
+        if (swiped) show(index + (delta < 0 ? 1 : -1));
+        else schedule();
+      }, { signal });
+      stage.addEventListener('pointercancel', () => { start = null; schedule(); }, { signal });
+      stage.addEventListener('click', e => {
+        if (swiped && e.detail) e.preventDefault();
+      }, { signal });
+      stage.addEventListener('pointerenter', e => { hovered = e.pointerType === 'mouse'; schedule(); }, { signal });
+      stage.addEventListener('pointerleave', () => { hovered = false; schedule(); }, { signal });
+      stage.addEventListener('focusin', schedule, { signal });
+      stage.addEventListener('focusout', () => queueMicrotask(schedule), { signal });
+      document.addEventListener('visibilitychange', schedule, { signal });
+      reduced.addEventListener('change', schedule, { signal });
+      schedule();
+
+      this.cleanup = () => { controller.abort(); clearTimeout(timer); };
+    }
+
+    disconnectedCallback() { this.cleanup?.(); }
+  }
+
+  customElements.define('promo-carousel', PromoCarousel);
+</script>

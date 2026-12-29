@@ -20,7 +20,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const GET: APIRoute = async ({ url, locals }) => {
   const city = url.searchParams.get('ciudad');
   const q = url.searchParams.get('q')?.trim() || null;
-  // El id de categoría (uuid de la tabla `categoria`), no un slug: ver CategoryPills.astro.
+  // El id de categoría (uuid de la tabla `categoria`), no un slug: ver HomeCategories.astro.
   const categoriaId = url.searchParams.get('categoria')?.trim() || null;
   // Slugs de la tabla `filtros`, repetibles: `?filtro=nuevas&filtro=online`.
   // Una promo tiene que cumplir TODOS los seleccionados.

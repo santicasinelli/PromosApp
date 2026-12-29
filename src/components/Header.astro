@@ -23,6 +23,7 @@ const {
 // el script de abajo lo corrige en el cliente con el dato real.
 
 const pathname = Astro.url.pathname;
+const isHome = pathname === '/';
 const selectedCategoryId = Astro.url.searchParams.get('categoria');
 const isReels = pathname === '/reels';
 const isActive = (base: string) =>
@@ -40,13 +41,14 @@ const bottomNavLinkClass = (active: boolean) =>
 {/* En /reels la pantalla es inmersiva: se oculta el header superior pero se
     mantiene la barra de navegación inferior. */}
 {!isReels && (
-<header class="sticky top-0 z-30 border-b border-sand-200 bg-white text-ink mobile-gap-fix pt-[env(safe-area-inset-top)]">
+<header class:list={['sticky top-0 z-30 mobile-gap-fix pt-[env(safe-area-inset-top)]',
+  isHome ? 'home-header bg-brand text-white' : 'border-b border-sand-200 bg-white text-ink']}>
 
-  <div class="bg-white relative z-10">
+  <div class="relative z-10">
     <div class="mx-auto max-w-6xl px-4 py-2 sm:py-2.5">
       <div class="relative flex items-center gap-x-2 sm:gap-x-6">
-        <a href="/" class="shrink-0">
-          <img src="/logo.webp" alt="Promos" width="1184" height="337" class="block h-8 w-auto object-contain sm:h-11" />
+        <a href="/" class:list={['shrink-0', isHome && 'home-logo']}>
+          <img src="/logo.webp" alt="PromosApp" width="1366" height="277" class="block h-8 w-auto object-contain sm:h-11" />
         </a>
 
         <div class="ml-auto flex min-w-0 items-center gap-0.5 sm:gap-2">
@@ -73,7 +75,8 @@ const bottomNavLinkClass = (active: boolean) =>
             href="/notificaciones"
             aria-label="Notificaciones"
             title="Notificaciones"
-            class="relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-sand-100 hover:text-brand active:scale-95"
+            class:list={['relative grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors active:scale-95',
+              isHome ? 'hover:bg-white/15' : 'text-ink hover:bg-sand-100 hover:text-brand']}
           >
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-[22px] w-[22px]" aria-hidden="true">
               <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
@@ -314,8 +317,22 @@ const bottomNavLinkClass = (active: boolean) =>
     left: 0;
     right: 0;
     height: 240px;
-    background-color: #ffffff;
+    background-color: inherit;
     z-index: -1;
     pointer-events: none;
   }
+
+  /* El logo original es opaco sobre blanco. En inicio se imprime en blanco
+     sobre el rojo del encabezado, conservando el contorno de la etiqueta. */
+  .home-header > div { background: inherit; }
+  .home-logo {
+    background: #ef1619;
+    border-radius: 6px;
+  }
+  .home-logo img {
+    height: clamp(26px, 7.4vw, 38px);
+    filter: grayscale(1) invert(1) contrast(2.6);
+    mix-blend-mode: screen;
+  }
+  .home-header :focus-visible { outline-color: white; }
 </style>

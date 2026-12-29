@@ -1,9 +1,10 @@
 ---
 interface Props {
   showFilters?: boolean;
+  home?: boolean;
   class?: string;
 }
-const { showFilters = false, class: className = '' } = Astro.props;
+const { showFilters = false, home = false, class: className = '' } = Astro.props;
 
 // El botón de filtros del buscador se pinta como activo si la URL ya trae
 // algún filtro (por ejemplo al aterrizar en /buscar?filtro=nuevas).
@@ -14,6 +15,7 @@ const hasActiveFilters = showFilters && Astro.url.searchParams.getAll('filtro').
   action="/buscar"
   method="get"
   role="search"
+  data-home={home || undefined}
   transition:name="search-bar"
   class={`w-full ${className}`}
 >
@@ -33,7 +35,7 @@ const hasActiveFilters = showFilters && Astro.url.searchParams.getAll('filtro').
       <input
         type="search"
         name="q"
-        placeholder="Buscar marcas, productos o promos"
+        placeholder={home ? 'Marcas, productos o promos' : 'Buscar marcas, productos o promos'}
         aria-label="Buscar marcas, productos o promos"
         class="h-11 w-full rounded-full border border-sand-200 bg-white pl-11 pr-4 text-base text-ink shadow-[0_4px_16px_-4px_rgba(35,31,26,0.18),0_1px_3px_rgba(35,31,26,0.08)] placeholder:text-ink-soft/60 focus:border-brand-light focus:outline-none focus:ring-2 focus:ring-brand-light sm:h-12 sm:text-sm"
       />
@@ -69,6 +71,30 @@ const hasActiveFilters = showFilters && Astro.url.searchParams.getAll('filtro').
 </form>
 
 <style>
+  #search-bar[data-home] input {
+    padding-inline: 1.25rem 3rem;
+    border: 0;
+    font-size: 16px;
+  }
+  #search-bar[data-home] input::placeholder { color: #76716e; font-size: 0.92rem; }
+  @media (max-width: 359px) {
+    #search-bar[data-home] input { padding-inline: 14px 40px; }
+    #search-bar[data-home] input::placeholder { font-size: 13px; }
+  }
+  #search-bar[data-home] button[type='submit'] {
+    left: auto;
+    right: 4px;
+    background: #ef1619;
+    color: white;
+  }
+  #search-bar[data-home] [data-filter-open] {
+    background: rgb(155 0 8 / 24%);
+    border: 1px solid rgb(255 255 255 / 48%);
+    box-shadow: none;
+    outline-color: white;
+  }
+  #search-bar[data-home] button:hover { background: #bd0712; }
+
   /* Quita la decoración nativa de input[type=search] (botón ✕ azulado de WebKit) */
   #search-bar input[type='search']::-webkit-search-cancel-button,
   #search-bar input[type='search']::-webkit-search-decoration,
