@@ -1,9 +1,19 @@
 import type { PromoCardData } from '../lib/promos';
 import { promoOriginFromEl } from '../lib/promoTransition';
 
-export default function PromoCardReact({ promo }: { promo: PromoCardData }) {
+export default function PromoCardReact({
+  promo,
+  elevated = false,
+}: {
+  promo: PromoCardData;
+  /** En la Home: sin borde y con más sombra para despegar la card del fondo. */
+  elevated?: boolean;
+}) {
   const offerLabel = promo.offer_label?.trim();
   const sellerLogo = promo.seller.logo_url;
+  const cardClass = elevated
+    ? 'promo-card group w-full overflow-hidden rounded-card bg-white text-left shadow-[0_6px_20px_-6px_rgba(35,31,26,0.24),0_1px_4px_rgba(35,31,26,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-8px_rgba(35,31,26,0.3)]'
+    : 'promo-card group w-full overflow-hidden rounded-card border border-sand-300 bg-white text-left shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_28px_rgba(35,31,26,0.13)]';
 
   return (
     <div className="relative">
@@ -17,7 +27,7 @@ export default function PromoCardReact({ promo }: { promo: PromoCardData }) {
             }),
           )
         }
-        className="promo-card group w-full overflow-hidden rounded-card border border-sand-300 bg-white text-left shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_8px_28px_rgba(35,31,26,0.13)]"
+        className={cardClass}
       >
         {/* Image area 3:4 (vertical) */}
         <div className="relative aspect-[3/4] w-full overflow-hidden bg-sand-200">

@@ -26,12 +26,12 @@ export default function FavoritesSection() {
   return (
     <section className="py-5">
       <div className="mx-auto max-w-6xl px-4">
-        <h2 className="mb-3 text-lg font-semibold">Favoritas</h2>
+        <h2 className="mb-3 text-lg font-bold uppercase tracking-wide">FAVORITAS</h2>
       </div>
       <div className="carousel-track flex snap-x gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {state.favorites.map((p) => (
           <div key={p.id} className="w-40 shrink-0 snap-start sm:w-56">
-            <PromoCardReact promo={p} />
+            <PromoCardReact promo={p} elevated />
           </div>
         ))}
       </div>

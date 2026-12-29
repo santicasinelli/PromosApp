@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import PromoCardReact from './PromoCardReact';
 import type { PromoCardData } from '../lib/promos';
 
@@ -39,7 +39,7 @@ function Row({
   return (
     <section className="py-5">
       <div className="mx-auto max-w-6xl px-4">
-        <h2 className="mb-3 text-lg font-semibold">{title}</h2>
+        <h2 className="mb-3 text-lg font-bold uppercase tracking-wide">{title}</h2>
       </div>
       {items.length > 0 ? (
         <div className="flex flex-col gap-3">
@@ -50,7 +50,7 @@ function Row({
             >
               {row.map((p) => (
                 <div key={p.id} className="w-40 shrink-0 snap-start sm:w-56">
-                  <PromoCardReact promo={p} />
+                  <PromoCardReact promo={p} elevated />
                 </div>
               ))}
             </div>
@@ -137,6 +137,27 @@ export default function HomeSections() {
     };
   }, []);
 
+  // "Para vos": selección aleatoria de promos de la ciudad, sin repetir.
+  // Se arma con las promos que ya trajo la Home y se mezcla en cada carga.
+  const paraVos = useMemo(() => {
+    const seen = new Set<string>();
+    const pool = [
+      ...sections.all,
+      ...sections.nearby,
+      ...sections.featured,
+      ...sections.exclusive,
+    ].filter((p) => {
+      if (seen.has(p.id)) return false;
+      seen.add(p.id);
+      return true;
+    });
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, 10);
+  }, [sections]);
+
   useEffect(() => {
     if (!city) return;
 
@@ -182,25 +203,31 @@ export default function HomeSections() {
   return (
     <>
       <Row
-        title="Promos exclusivas de la app"
+        title="EXCLUSIVAS"
         promos={sections.exclusive}
         emptyMessage="Todavía no hay promos exclusivas en tu ciudad."
         hideWhenEmpty
       />
       <Row
-        title="Destacadas del día"
+        title="DESTACADAS"
         promos={sections.featured}
         emptyMessage="Sin destacadas por ahora."
         perRow={5}
         maxItems={10}
       />
       <Row
-        title="Más cercanas a ti"
+        title="CERCA TUYO"
         promos={sections.nearby}
         emptyMessage="Activá tu ubicación para ver promos cerca tuyo."
       />
       <Row
-        title={`Todas las promos en ${city}`}
+        title="PARA VOS"
+        promos={paraVos}
+        emptyMessage="Todavía no hay promos para vos."
+        hideWhenEmpty
+      />
+      <Row
+        title="TODAS LAS PROMOS"
         promos={sections.all}
         emptyMessage="Todavía no hay promociones activas en tu ciudad."
       />

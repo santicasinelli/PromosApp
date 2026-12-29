@@ -25,8 +25,12 @@ const faqs = [
         a: 'Las promociones marcadas como exclusivas son ofertas propias de PromosApp: solo se encuentran acá, con descuentos especiales para los usuarios de la app.',
       },
       {
-        q: '¿Qué es una promo destacada (GOLD)?',
-        a: 'Las promos destacadas llevan el sello GOLD y aparecen priorizadas en la app. Pueden incluir difusión en redes.',
+        q: '¿Qué es una promo destacada?',
+        a: 'Las promos destacadas aparecen priorizadas en la Home y en la sección Destacadas. Se contratan como adicional al publicar una promo, por los días que el comercio elija.',
+      },
+      {
+        q: '¿Qué son las promos bancarias?',
+        a: 'Son beneficios que algunos comercios ofrecen al pagar con un banco o medio de pago específico (por ejemplo, cuotas sin interés o reintegros). En el perfil del comercio, abrí "Promos bancarias" y tocá una para ver la imagen del banco, el título y las condiciones completas.',
       },
       {
         q: '¿Cómo veo los detalles de una oferta?',
@@ -44,6 +48,10 @@ const faqs = [
         q: '¿Puedo guardar promos favoritas?',
         a: 'Sí: presioná el corazón en la card de una promo y se guarda en tu lista de Favoritos, siempre que tengas una cuenta iniciada.',
       },
+      {
+        q: '¿Cómo sigo un comercio y recibo sus notificaciones?',
+        a: 'Entrá al perfil del comercio y tocá "Seguir". Cuando publique una promo nueva te va a llegar una notificación a la campana del encabezado. En Notificaciones podés verlas y marcarlas como leídas, y los comercios que seguís se administran desde Mi perfil > Acciones > Comercios que seguís.',
+      },
     ],
   },
   {
@@ -51,7 +59,7 @@ const faqs = [
     items: [
       {
         q: '¿Cómo publico una promo?',
-        a: 'Creá tu comercio (con o sin local físico) y después publicá tu primera promo desde el panel de vendedor. Podés elegir cómo se redime: en el local, online o ambas, y agregar medios de pago como efectivo o tarjeta.',
+        a: 'Creá tu comercio (con o sin local físico) y publicá tu primera promo desde el panel de vendedor. Podés elegir cómo se redime (en el local, online o ambas), los días de publicación y, si querés, sumar adicionales como Destacar en Inicio o subir a Instagram.',
       },
       {
         q: '¿Qué tipos de oferta existen?',
@@ -59,7 +67,11 @@ const faqs = [
       },
       {
         q: '¿Qué es el plan Pro?',
-        a: 'El plan Pro destaca tus promos (sello GOLD) y las prioriza frente a usuarios. Se gestiona desde el panel del vendedor.',
+        a: 'El plan Pro te permite publicar promociones básicas sin costo (hasta 10 promos activas al mismo tiempo) y te da un 80% de descuento en los adicionales de Destacar en Inicio y publicar en Instagram. Se gestiona desde el panel del vendedor.',
+      },
+      {
+        q: '¿Cómo cargo promos bancarias?',
+        a: 'En el formulario de tu comercio, entrá al paso "Promos bancarias" (también podés llegar desde "Gestionar promos bancarias" en Mi comercio). Elegí un banco o medio de pago, escribí un título y las condiciones, y guardá los cambios al finalizar. Se van a mostrar en tu perfil, arriba de Promos activas.',
       },
     ],
   },
@@ -67,7 +79,7 @@ const faqs = [
 ---
 <Layout
   title="Ayuda — PromosApp"
-  description="Preguntas frecuentes sobre cómo funciona PromosApp: promos, exclusivas, mapa, comercios y contacto."
+  description="Preguntas frecuentes sobre cómo funciona PromosApp: promos, exclusivas, promos bancarias, notificaciones, mapa, comercios y contacto."
 >
   <main class="flex-1">
     <div class="mx-auto w-full max-w-3xl px-4 py-10">
