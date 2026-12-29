@@ -46,7 +46,7 @@ export async function getOnboardingStatus(
   const [comercioRes, horariosRes, contactosRes] = await Promise.all([
     supabase
       .from('comercio')
-      .select('nombre, descripcion, logo_path, online, id_direccion, direccion:direccion ( id_ciudad, calle )')
+      .select('nombre, descripcion, logo_path, online, direcciones:comercio_direccion ( direccion:direccion ( id_ciudad, calle ) )')
       .eq('id', comercioId)
       .maybeSingle(),
     supabase.from('comercio_horario').select('id').eq('id_comercio', comercioId),
@@ -54,13 +54,17 @@ export async function getOnboardingStatus(
   ]);
 
   const comercio = comercioRes.data as any;
-  const direccion = comercio?.direccion;
+  const direcciones = Array.isArray(comercio?.direcciones)
+    ? comercio.direcciones.map((row: any) => row.direccion).filter(Boolean)
+    : [];
 
   // Un comercio online no tiene dirección ni horarios de local que completar:
   // no lo dejamos nunca en 100% por datos que no aplican.
   const ubicacionDone = comercio?.online
     ? true
-    : !!comercio?.id_direccion && !!direccion?.id_ciudad && !!String(direccion?.calle ?? '').trim();
+    : direcciones.some(
+        (dir: any) => !!dir?.id_ciudad && !!String(dir?.calle ?? '').trim(),
+      );
 
   const done: Record<OnboardingStepKey, boolean> = {
     nombre: !!String(comercio?.nombre ?? '').trim(),

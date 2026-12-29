@@ -217,6 +217,155 @@ function TurnoCell({
   );
 }
 
+interface AddressDraft {
+  key: string;
+  id: string | null;
+  calle: string;
+  nro: string;
+  cityQuery: string;
+  selectedCity: CityOption | null;
+  dirty: boolean;
+}
+
+function createEmptyAddress(): AddressDraft {
+  return {
+    key: `nueva-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    id: null,
+    calle: "",
+    nro: "",
+    cityQuery: "",
+    selectedCity: null,
+    dirty: true,
+  };
+}
+
+function AddressRowEditor({
+  draft,
+  index,
+  onChange,
+}: {
+  draft: AddressDraft;
+  index: number;
+  onChange: (patch: Partial<AddressDraft>) => void;
+}) {
+  const [cityOptions, setCityOptions] = useState<CityOption[]>([]);
+  const [cityOpen, setCityOpen] = useState(false);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    const query = draft.cityQuery.trim();
+    if (query.length < 2) {
+      setCityOptions([]);
+      return;
+    }
+    debounceRef.current = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/ciudades?q=${encodeURIComponent(query)}`);
+        const data = await res.json();
+        setCityOptions(Array.isArray(data) ? data : []);
+      } catch {
+        setCityOptions([]);
+      }
+    }, 250);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [draft.cityQuery]);
+
+  const pickCity = (option: CityOption) => {
+    onChange({ selectedCity: option, cityQuery: option.nombre });
+    setCityOptions([]);
+    setCityOpen(false);
+  };
+
+  return (
+    <div className="space-y-3">
+      <div>
+        <label
+          htmlFor={`wizardCalle-${draft.key}`}
+          className="block text-sm font-medium text-gray-700"
+        >
+          Calle
+        </label>
+        <div className="mt-1 flex gap-2">
+          <input
+            id={`wizardCalle-${draft.key}`}
+            type="text"
+            value={draft.calle}
+            onChange={(e) => onChange({ calle: e.target.value })}
+            autoFocus={index === 0}
+            maxLength={200}
+            placeholder="Ej.: Av. Corrientes"
+            className="flex-1 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+          />
+          <input
+            type="text"
+            value={draft.nro}
+            onChange={(e) => onChange({ nro: e.target.value })}
+            maxLength={20}
+            placeholder="N°"
+            aria-label="Número"
+            className="w-28 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+          />
+        </div>
+      </div>
+
+      <div className="relative">
+        <label
+          htmlFor={`wizardCity-${draft.key}`}
+          className="block text-sm font-medium text-gray-700"
+        >
+          Ciudad
+        </label>
+        <input
+          id={`wizardCity-${draft.key}`}
+          type="text"
+          value={draft.cityQuery}
+          onFocus={() => setCityOpen(true)}
+          onBlur={() => setTimeout(() => setCityOpen(false), 150)}
+          onChange={(e) => {
+            const value = e.target.value;
+            onChange({
+              cityQuery: value,
+              selectedCity:
+                draft.selectedCity && draft.selectedCity.nombre === value
+                  ? draft.selectedCity
+                  : null,
+            });
+            setCityOpen(true);
+          }}
+          placeholder="Empezá a escribir tu ciudad…"
+          autoComplete="off"
+          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+        />
+        {cityOpen && cityOptions.length > 0 && (
+          <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-md border border-gray-300 bg-white shadow-lg">
+            {cityOptions.map((c) => (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pickCity(c)}
+                  className="block w-full px-3 py-2 text-left text-sm hover:bg-gray-50"
+                >
+                  {c.nombre}{" "}
+                  <span className="text-gray-500">— {c.provincia}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {!draft.selectedCity && draft.cityQuery.trim().length >= 2 && (
+          <p className="mt-1 text-xs text-gray-500">
+            Elegí una ciudad de la lista.
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 const STEPS = [
   {
     title: "¿Cómo se llama tu comercio?",
@@ -224,7 +373,7 @@ const STEPS = [
   },
   {
     title: "¿Dónde está tu comercio?",
-    desc: "La dirección (o tu web si sos solo online) con la que te van a encontrar.",
+    desc: "Cargá las direcciones de tus locales (o tu web si sos solo online). Podés agregar más de una.",
   },
   {
     title: "Subí tu logo",
@@ -272,14 +421,12 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
   // Paso 0: Nombre
   const [nombre, setNombre] = useState("");
 
-  // Paso 1: Ubicación (dirección + ciudad). Los datos del comercio ya no se
-  // piden en el registro (ver AuthForm): se cargan o se editan acá.
-  const [calle, setCalle] = useState("");
-  const [nro, setNro] = useState("");
-  const [cityQuery, setCityQuery] = useState("");
-  const [cityOptions, setCityOptions] = useState<CityOption[]>([]);
-  const [selectedCity, setSelectedCity] = useState<CityOption | null>(null);
-  const cityDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Paso 1: Ubicación (una o más direcciones, o web si es solo online). Los
+  // datos del comercio ya no se piden en el registro (ver AuthForm): se cargan
+  // o se editan acá.
+  const [addresses, setAddresses] = useState<AddressDraft[]>(() => [
+    createEmptyAddress(),
+  ]);
   // Un comercio solo online no tiene dirección: el paso Ubicación no la exige.
   const [esOnline, setEsOnline] = useState(false);
   // Para un comercio online, su web es el análogo a la dirección: se guarda en
@@ -327,7 +474,7 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
       const { data: comercio } = await supabase
         .from("comercio")
         .select(
-          "nombre, descripcion, logo_path, online, web, id_direccion, direccion:direccion ( calle, nro, ciudad:ciudad ( id, nombre ) )",
+          "nombre, descripcion, logo_path, online, web, direcciones:comercio_direccion ( es_principal, orden, direccion:direccion ( id, calle, nro, ciudad:ciudad ( id, nombre ) ) )",
         )
         .eq("id", comercioId)
         .single();
@@ -339,20 +486,43 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
         setEsOnline(comercio.online === true);
         setWebUrl((comercio as any).web ?? "");
 
-        const dir = (comercio as any).direccion;
-        if (dir) {
-          setCalle(dir.calle ?? "");
-          setNro(dir.nro ?? "");
-          if (dir.ciudad) {
-            setSelectedCity({
-              id: dir.ciudad.id,
-              nombre: dir.ciudad.nombre,
-              provincia: "",
-              pais: "",
-            });
-            setCityQuery(dir.ciudad.nombre);
-          }
-        }
+        const filasDireccion = Array.isArray((comercio as any).direcciones)
+          ? [...(comercio as any).direcciones].sort(
+              (a: any, b: any) =>
+                Number(!!b.es_principal) - Number(!!a.es_principal) ||
+                (a.orden ?? 0) - (b.orden ?? 0),
+            )
+          : [];
+        const direccionesCargadas: AddressDraft[] = filasDireccion.flatMap(
+          (row: any) => {
+            const dir = row.direccion;
+            if (!dir?.id) return [];
+            const ciudad = dir.ciudad;
+            return [
+              {
+                key: dir.id as string,
+                id: dir.id as string,
+                calle: (dir.calle as string) ?? "",
+                nro: (dir.nro as string) ?? "",
+                cityQuery: (ciudad?.nombre as string) ?? "",
+                selectedCity: ciudad
+                  ? {
+                      id: ciudad.id,
+                      nombre: ciudad.nombre,
+                      provincia: "",
+                      pais: "",
+                    }
+                  : null,
+                dirty: false,
+              },
+            ];
+          },
+        );
+        setAddresses(
+          direccionesCargadas.length > 0
+            ? direccionesCargadas
+            : [createEmptyAddress()],
+        );
       }
 
       const { data: contactosData } = await supabase
@@ -414,35 +584,20 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
     loadData();
   }, [comercioId]);
 
-  // Autocomplete de ciudad: hace falta el id real de `ciudad` para la dirección,
-  // así que la selección tiene que salir de la lista, no de un texto libre.
-  useEffect(() => {
-    setSelectedCity((prev) =>
-      prev && prev.nombre === cityQuery ? prev : null,
+  const updateAddress = (key: string, patch: Partial<AddressDraft>) => {
+    setAddresses((prev) =>
+      prev.map((a) => (a.key === key ? { ...a, ...patch, dirty: true } : a)),
     );
+  };
 
-    if (cityDebounceRef.current) clearTimeout(cityDebounceRef.current);
-    if (cityQuery.trim().length < 2) {
-      setCityOptions([]);
-      return;
-    }
-    cityDebounceRef.current = setTimeout(async () => {
-      try {
-        const res = await fetch(
-          `/api/ciudades?q=${encodeURIComponent(cityQuery.trim())}`,
-        );
-        const data = await res.json();
-        setCityOptions(Array.isArray(data) ? data : []);
-      } catch {
-        setCityOptions([]);
-      }
-    }, 250);
-  }, [cityQuery]);
+  const addAddress = () => {
+    setAddresses((prev) => [...prev, createEmptyAddress()]);
+  };
 
-  const pickCity = (option: CityOption) => {
-    setSelectedCity(option);
-    setCityQuery(option.nombre);
-    setCityOptions([]);
+  const removeAddress = (key: string) => {
+    setAddresses((prev) =>
+      prev.length <= 1 ? prev : prev.filter((a) => a.key !== key),
+    );
   };
 
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -611,8 +766,11 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
   const validarPaso = (): string | null => {
     if (step === 0 && !nombre.trim()) return "El nombre es obligatorio.";
     if (step === 1 && !esOnline) {
-      if (!calle.trim()) return "Completá la calle.";
-      if (!selectedCity) return "Elegí la ciudad de la lista.";
+      if (addresses.length === 0) return "Agregá al menos una dirección.";
+      if (addresses.some((a) => !a.calle.trim()))
+        return "Completá la calle de todas las direcciones.";
+      if (addresses.some((a) => !a.selectedCity))
+        return "Elegí la ciudad de todas las direcciones de la lista.";
     }
     if (step === 1 && esOnline) {
       if (!normalizeUrl(webUrl))
@@ -635,61 +793,110 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
     return null;
   };
 
-  const guardarUbicacion = async () => {
+  const geocodificarDireccion = async (dir: AddressDraft, index: number) => {
+    const texto = `${dir.calle.trim()} ${dir.nro.trim()}`.trim();
     const geoRes = await fetch(
-      `/api/geocode-forward?address=${encodeURIComponent(`${calle} ${nro}`.trim())}&city=${encodeURIComponent(selectedCity!.nombre)}`,
+      `/api/geocode-forward?address=${encodeURIComponent(texto)}&city=${encodeURIComponent(dir.selectedCity!.nombre)}`,
     );
     const geo = await geoRes.json();
     if (geo.lat == null || geo.lon == null) {
       throw new Error(
-        "No pudimos ubicar esa dirección en el mapa. Revisá que esté bien escrita e incluya la ciudad.",
+        `No pudimos ubicar la dirección ${index + 1} (${texto}) en el mapa. Revisá que esté bien escrita e incluya la ciudad.`,
       );
     }
-
-    const datos = {
-      id_ciudad: selectedCity!.id,
-      calle: calle.trim(),
-      nro: nro.trim() || null,
+    return {
+      id_ciudad: dir.selectedCity!.id,
+      calle: dir.calle.trim(),
+      nro: dir.nro.trim() || null,
       localizacion: `SRID=4326;POINT(${geo.lon} ${geo.lat})`,
     };
+  };
 
-    const { data: comercio, error: comercioError } = await supabase
-      .from("comercio")
+  const guardarDirecciones = async () => {
+    const { data: actuales, error: actualesError } = await supabase
+      .from("comercio_direccion")
       .select("id_direccion")
-      .eq("id", comercioId)
-      .single();
-    if (comercioError || !comercio)
-      throw comercioError ?? new Error("No encontramos tu comercio.");
+      .eq("id_comercio", comercioId);
+    if (actualesError) throw actualesError;
 
-    // Un comercio sin dirección (online, o creado sin ella) recibe una nueva;
-    // si ya tenía, se editó la existente para no dejar huérfana la anterior.
-    if (!comercio.id_direccion) {
-      const { data: nueva, error: insertError } = await supabase
-        .from("direccion")
-        .insert(datos)
-        .select("id")
-        .single();
-      if (insertError) throw insertError;
-
-      const { error } = await supabase
-        .from("comercio")
-        .update({ id_direccion: nueva.id })
-        .eq("id", comercioId);
-      if (error) throw error;
-      return;
+    const idsConservados = new Set(
+      addresses.map((a) => a.id).filter(Boolean) as string[],
+    );
+    // Borrar las direcciones que se quitaron del formulario. Al borrar
+    // `direccion`, el ON DELETE CASCADE limpia el enlace en comercio_direccion.
+    for (const row of actuales ?? []) {
+      const id = (row as any).id_direccion as string;
+      if (!idsConservados.has(id)) {
+        const { error } = await supabase.from("direccion").delete().eq("id", id);
+        if (error) throw error;
+      }
     }
 
-    const { data: actualizada, error } = await supabase
-      .from("direccion")
-      .update(datos)
-      .eq("id", comercio.id_direccion)
-      .select("id")
-      .maybeSingle();
+    const resultados: AddressDraft[] = [];
+    for (let i = 0; i < addresses.length; i++) {
+      const dir = addresses[i];
+      let direccionId = dir.id;
+
+      if (!direccionId || dir.dirty) {
+        const datos = await geocodificarDireccion(dir, i);
+        if (direccionId) {
+          const { data: actualizada, error } = await supabase
+            .from("direccion")
+            .update(datos)
+            .eq("id", direccionId)
+            .select("id")
+            .maybeSingle();
+          if (error) throw error;
+          if (!actualizada)
+            throw new Error(
+              "No encontramos una de las direcciones de tu comercio. Probá de nuevo.",
+            );
+        } else {
+          const { data: nueva, error } = await supabase
+            .from("direccion")
+            .insert(datos)
+            .select("id")
+            .single();
+          if (error) throw error;
+          direccionId = nueva.id as string;
+        }
+      }
+
+      if (dir.id) {
+        const { error } = await supabase
+          .from("comercio_direccion")
+          .update({ es_principal: i === 0, orden: i })
+          .eq("id_comercio", comercioId)
+          .eq("id_direccion", direccionId as string);
+        if (error) throw error;
+      } else {
+        const { error } = await supabase.from("comercio_direccion").insert({
+          id_comercio: comercioId,
+          id_direccion: direccionId,
+          es_principal: i === 0,
+          orden: i,
+        });
+        if (error) throw error;
+      }
+
+      resultados.push({ ...dir, id: direccionId, dirty: false });
+    }
+    setAddresses(resultados);
+  };
+
+  const eliminarDirecciones = async () => {
+    const { data: actuales, error } = await supabase
+      .from("comercio_direccion")
+      .select("id_direccion")
+      .eq("id_comercio", comercioId);
     if (error) throw error;
-    if (!actualizada)
-      throw new Error(
-        "No encontramos la dirección de tu comercio. Probá de nuevo.",
-      );
+    for (const row of actuales ?? []) {
+      const { error: deleteError } = await supabase
+        .from("direccion")
+        .delete()
+        .eq("id", (row as any).id_direccion);
+      if (deleteError) throw deleteError;
+    }
   };
 
   // La web de un comercio online es un dato del comercio: se guarda en
@@ -726,21 +933,23 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
         }
         case 1: {
           if (esOnline) {
-            // Solo cambia la bandera y la web: el comercio queda sin dirección.
+            // Solo cambia la bandera y la web: el comercio queda sin direcciones.
             await guardarWeb(webUrl.trim() ? normalizeUrl(webUrl) : null);
             const { error } = await supabase
               .from("comercio")
               .update({ online: true })
               .eq("id", comercioId);
             if (error) throw error;
+            await eliminarDirecciones();
+            setAddresses([createEmptyAddress()]);
           } else {
-            // Pasó de online a físico: la dirección vuelve a contar.
+            // Pasó de online a físico (o sigue físico): guarda todas las direcciones.
             const { error } = await supabase
               .from("comercio")
               .update({ online: false })
               .eq("id", comercioId);
             if (error) throw error;
-            await guardarUbicacion();
+            await guardarDirecciones();
           }
           break;
         }
@@ -986,81 +1195,49 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
               </p>
             </>
           ) : (
-            <>
-              <div>
-                <label
-                  htmlFor="wizardCalle"
-                  className="block text-sm font-medium text-gray-700"
+            <div className="space-y-3">
+              {addresses.map((direccion, index) => (
+                <div
+                  key={direccion.key}
+                  className="rounded-lg border border-gray-200 bg-white p-3"
                 >
-                  Calle
-                </label>
-                <div className="mt-1 flex gap-2">
-                  <input
-                    id="wizardCalle"
-                    type="text"
-                    value={calle}
-                    onChange={(e) => setCalle(e.target.value)}
-                    autoFocus
-                    maxLength={200}
-                    placeholder="Ej.: Av. Corrientes"
-                    className="flex-1 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-                  />
-                  <input
-                    type="text"
-                    value={nro}
-                    onChange={(e) => setNro(e.target.value)}
-                    maxLength={20}
-                    placeholder="N°"
-                    aria-label="Número"
-                    className="w-28 rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                      Dirección {index + 1}
+                      {index === 0 ? " (principal)" : ""}
+                    </span>
+                    {addresses.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeAddress(direccion.key)}
+                        className="text-xs font-medium text-red-600 hover:text-red-700"
+                      >
+                        Quitar
+                      </button>
+                    )}
+                  </div>
+                  <AddressRowEditor
+                    draft={direccion}
+                    index={index}
+                    onChange={(patch) => updateAddress(direccion.key, patch)}
                   />
                 </div>
-              </div>
+              ))}
 
-              <div className="relative">
-                <label
-                  htmlFor="wizardCity"
-                  className="block text-sm font-medium text-gray-700"
-                >
-                  Ciudad
-                </label>
-                <input
-                  id="wizardCity"
-                  type="text"
-                  value={cityQuery}
-                  onChange={(e) => setCityQuery(e.target.value)}
-                  placeholder="Empezá a escribir tu ciudad…"
-                  autoComplete="off"
-                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500"
-                />
-                {cityOptions.length > 0 && (
-                  <ul className="absolute z-10 mt-1 max-h-48 w-full overflow-y-auto rounded-md border border-gray-300 bg-white shadow-lg">
-                    {cityOptions.map((c) => (
-                      <li key={c.id}>
-                        <button
-                          type="button"
-                          onClick={() => pickCity(c)}
-                          className="block w-full px-3 py-2 text-left text-sm hover:bg-gray-50"
-                        >
-                          {c.nombre}{" "}
-                          <span className="text-gray-500">— {c.provincia}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {!selectedCity && cityQuery.trim().length >= 2 && (
-                  <p className="mt-1 text-xs text-gray-500">
-                    Elegí una ciudad de la lista.
-                  </p>
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={addAddress}
+                className="text-sm font-medium text-blue-600 hover:text-blue-700"
+              >
+                + Agregar otra dirección
+              </button>
 
               <p className="text-xs text-gray-500">
-                La dirección se usa para mostrarte en el mapa y para que los
-                clientes te encuentren.
+                Podés cargar todas las sucursales de tu comercio. Las promos se
+                muestran en cada dirección y el comercio aparece en el mapa en
+                cada una.
               </p>
-            </>
+            </div>
           )}
         </div>
       );

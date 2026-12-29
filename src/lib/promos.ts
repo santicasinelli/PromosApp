@@ -1,4 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  addressLine,
+  mapComercioDirecciones,
+  type ComercioDireccionRow,
+  type SellerAddress,
+} from './commerceAddresses';
 
 /**
  * Días en que vale una promo (opcional).
@@ -110,6 +116,8 @@ export interface PromoCardData {
     business_name: string;
     city: string;
     address?: string;
+    /** Todas las direcciones del comercio (la primera es la principal). */
+    addresses?: SellerAddress[];
     /** El comercio es solo online (no tiene local físico ni dirección). No debe
      * mostrar distancia ni links al mapa. Viene de `comercio.online` (ver
      * `promosapp_card_base` y `mapEmbeddedPromo`). */
@@ -249,7 +257,7 @@ export interface EmbeddedPromoRow {
     nombre: string;
     logo_path?: string | null;
     online?: boolean;
-    direccion?: { ciudad?: { nombre: string } | null } | null;
+    direcciones?: ComercioDireccionRow[] | null;
   };
   promo_imagen?: { path: string; orden: number }[] | null;
   promo_publicacion?: { destacar: boolean; publicar_instagram: boolean }[] | null;
@@ -262,6 +270,8 @@ export function mapEmbeddedPromo(row: EmbeddedPromoRow, supabase: SupabaseClient
   const images = [...(row.promo_imagen ?? [])].sort((a, b) => a.orden - b.orden);
   const publicacion = row.promo_publicacion?.[0];
   const offerLabel = row.oferta_personalizada?.trim() || row.oferta?.nombre?.trim() || null;
+  const addresses = mapComercioDirecciones(row.comercio.direcciones);
+  const primaryAddress = addresses[0];
 
   return {
     id: row.id,
@@ -277,7 +287,9 @@ export function mapEmbeddedPromo(row: EmbeddedPromoRow, supabase: SupabaseClient
     seller: {
       id: row.comercio.id,
       business_name: row.comercio.nombre,
-      city: row.comercio.direccion?.ciudad?.nombre ?? '',
+      city: primaryAddress?.ciudad ?? '',
+      address: primaryAddress ? addressLine(primaryAddress) : undefined,
+      addresses,
       online: !!row.comercio.online,
       logo_path: row.comercio.logo_path ?? null,
       logo_url: logoUrl(supabase, row.comercio.logo_path),

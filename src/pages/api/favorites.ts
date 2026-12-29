@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { NO_CACHE_HEADERS } from '../../lib/cache';
 import { mapEmbeddedPromo, type EmbeddedPromoRow } from '../../lib/promos';
+import { COMERCIO_DIRECCIONES_SELECT } from '../../lib/commerceAddresses';
 
 const FAVORITE_FIELDS = `
   promo:promo (
@@ -8,7 +9,7 @@ const FAVORITE_FIELDS = `
     dias_modo, dias_semana, dias_fechas,
     oferta_personalizada,
     oferta:oferta ( nombre ),
-    comercio:comercio ( id, nombre, online, logo_path, direccion:direccion ( ciudad:ciudad ( nombre ) ) ),
+    comercio:comercio ( id, nombre, online, logo_path, direcciones:comercio_direccion ( ${COMERCIO_DIRECCIONES_SELECT} ) ),
     promo_imagen ( path, orden ),
     promo_publicacion ( destacar, publicar_instagram )
   )

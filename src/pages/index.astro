@@ -2,9 +2,10 @@
 import Layout from '../layouts/Layout.astro';
 import CategoryPills from '../components/CategoryPills.astro';
 import BannerSlider from '../components/BannerSlider.astro';
+import CommerceLogos from '../components/CommerceLogos.astro';
 import HomeSections from '../components/HomeSections.tsx';
 import FavoritesSection from '../components/FavoritesSection.tsx';
-import { getCategories } from '../lib/promos';
+import { getCategories, logoUrl } from '../lib/promos';
 import { publicCacheHeaders } from '../lib/cache';
 
 // Esta página NO lee cookies de usuario ni de ciudad: es un shell público
@@ -13,6 +14,22 @@ import { publicCacheHeaders } from '../lib/cache';
 // (FavoritesSection) se piden desde el cliente a sus propios endpoints,
 // cada uno con su propia política de caché (ver src/pages/api/*.ts).
 const categories = await getCategories(Astro.locals.supabase);
+
+// Logos de los comercios asociados: es data pública y global (no depende de la
+// ciudad ni de la sesión), así que se puede renderizar en el shell cacheado.
+const { data: comerciosRows } = await Astro.locals.supabase
+  .from('comercio')
+  .select('id, nombre, logo_path')
+  .not('logo_path', 'is', null)
+  .order('nombre', { ascending: true });
+const comerciosLogos = (comerciosRows ?? [])
+  .map((c: any) => ({
+    id: c.id as string,
+    nombre: (c.nombre as string) || 'Comercio',
+    logo_url: logoUrl(Astro.locals.supabase, c.logo_path as string | null),
+  }))
+  .filter((c): c is { id: string; nombre: string; logo_url: string } => !!c.logo_url);
+
 Astro.response.headers.set('Cache-Control', publicCacheHeaders(3600, 86400)['Cache-Control']);
 
 // Solo para mostrar un valor inicial sin parpadeo en el botón de ciudad; el
@@ -25,6 +42,7 @@ const cityHint = Astro.cookies.get('promosapp_city')?.value ?? null;
     <div class="pt-2">
       <BannerSlider />
     </div>
+    <CommerceLogos comercios={comerciosLogos} />
     <FavoritesSection client:load />
     <HomeSections client:load />
   </main>

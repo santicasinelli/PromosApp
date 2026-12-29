@@ -7,6 +7,11 @@ import ContactLogos from '../../components/ContactLogos.astro';
 import { mapEmbeddedPromo, type EmbeddedPromoRow } from '../../lib/promos';
 import { BANK_PROMO_SELECT, mapBankPromoRows } from '../../lib/bankPromos';
 import { publicCacheHeaders } from '../../lib/cache';
+import {
+  COMERCIO_DIRECCIONES_SELECT,
+  fullAddress,
+  mapComercioDirecciones,
+} from '../../lib/commerceAddresses';
 
 const { id } = Astro.params;
 const { supabase } = Astro.locals;
@@ -16,7 +21,7 @@ const { supabase } = Astro.locals;
 // (contactos, horarios, mapa) es visible para cualquiera vía RLS.
 const { data: comercio } = await supabase
   .from('comercio')
-  .select('id, nombre, descripcion, logo_path, online, web, fecha_creacion, id_direccion, direccion:direccion ( calle, nro, codigo_postal, ciudad:ciudad ( nombre ) )')
+  .select(`id, nombre, descripcion, logo_path, online, web, fecha_creacion, direcciones:comercio_direccion ( ${COMERCIO_DIRECCIONES_SELECT} )`)
   .eq('id', id)
   .maybeSingle();
 
@@ -42,9 +47,7 @@ const { data: bankPromoRows } = await supabase
   .order('created_at', { ascending: true });
 const bankPromos = mapBankPromoRows(bankPromoRows);
 
-const dir = (comercio as any)?.direccion;
-const addressLine = dir ? `${dir.calle} ${dir.nro ?? ''}`.trim() : null;
-const cityName = dir?.ciudad?.nombre ?? null;
+const addresses = mapComercioDirecciones((comercio as any)?.direcciones);
 
 type ContactRow = { tipo: string; valor: string };
 
@@ -84,7 +87,7 @@ const { data: promoRows } = await supabase
     id, nombre, descripcion, precio, precio_anterior, exclusiva, oferta_personalizada,
     dias_modo, dias_semana, dias_fechas,
     oferta:oferta ( nombre ),
-    comercio:comercio ( id, nombre, online, logo_path, direccion:direccion ( ciudad:ciudad ( nombre ) ) ),
+    comercio:comercio ( id, nombre, online, logo_path, direcciones:comercio_direccion ( ${COMERCIO_DIRECCIONES_SELECT} ) ),
     promo_imagen ( path, orden ),
     promo_publicacion!inner ( destacar, publicar_instagram, estado )
   `)
@@ -176,14 +179,16 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
                 <span class="h-1.5 w-1.5 rounded-full bg-moss"></span>
                 Online
               </span>
-            ) : addressLine ? (
-              <span class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-ink-soft">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4 shrink-0 text-brand">
-                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3" fill="#fff"/>
-                </svg>
-                {cityName ? `${cityName}, ${addressLine}` : addressLine}
-              </span>
-            ) : null}
+            ) : (
+              addresses.map((dir) => (
+                <span key={dir.id} class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-ink-soft">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4 shrink-0 text-brand">
+                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3" fill="#fff"/>
+                  </svg>
+                  {fullAddress(dir)}
+                </span>
+              ))
+            )}
           </div>
 
           {comercio.descripcion && (

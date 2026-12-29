@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { NO_CACHE_HEADERS } from '../../lib/cache';
 import { logoUrl } from '../../lib/promos';
+import { COMERCIO_DIRECCIONES_SELECT, mapComercioDirecciones } from '../../lib/commerceAddresses';
 import { getSupabaseServiceClient } from '../../lib/supabaseServer';
 
 const json = (body: unknown, status = 200) =>
@@ -55,7 +56,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
     .from('comercio_seguidor')
     .select(`
       id_comercio, created_at,
-      comercio:comercio ( id, nombre, descripcion, logo_path, direccion:direccion ( ciudad:ciudad ( nombre ) ) )
+      comercio:comercio ( id, nombre, descripcion, logo_path, direcciones:comercio_direccion ( ${COMERCIO_DIRECCIONES_SELECT} ) )
     `)
     .eq('id_usuario', user.id)
     .order('created_at', { ascending: false });
@@ -65,13 +66,15 @@ export const GET: APIRoute = async ({ url, locals }) => {
   const following = (data ?? []).flatMap((row: any) => {
     const c = row.comercio;
     if (!c) return [];
+    const addresses = mapComercioDirecciones(c.direcciones);
+    const ciudades = [...new Set(addresses.map((a) => a.ciudad).filter(Boolean))];
     return [
       {
         id: row.id_comercio,
         nombre: c.nombre,
         descripcion: c.descripcion ?? null,
         logo_url: logoUrl(supabase, c.logo_path),
-        ciudad: c.direccion?.ciudad?.nombre ?? null,
+        ciudad: ciudades.length > 0 ? ciudades.join(', ') : null,
         followed_at: row.created_at,
       },
     ];

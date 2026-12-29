@@ -1,0 +1,37 @@
+---
+export interface CommerceLogo {
+  id: string;
+  nombre: string;
+  logo_url: string;
+}
+
+interface Props {
+  comercios: CommerceLogo[];
+}
+
+const { comercios } = Astro.props;
+---
+
+{comercios.length > 0 && (
+  <section class="pt-5 sm:pt-6" aria-label="Comercios asociados">
+    <div class="carousel-track flex snap-x gap-3 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {comercios.map((comercio) => (
+        <a
+          href={`/comercio/${comercio.id}`}
+          title={comercio.nombre}
+          aria-label={`Ver el comercio ${comercio.nombre}`}
+          class="group block h-14 w-14 shrink-0 snap-start overflow-hidden rounded-2xl bg-white shadow-[0_2px_10px_rgba(35,31,26,0.1),0_1px_2px_rgba(35,31,26,0.06)] ring-1 ring-black/[0.04] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(35,31,26,0.14)] active:scale-95 sm:h-16 sm:w-16"
+        >
+          <img
+            src={comercio.logo_url}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            draggable="false"
+            class="h-full w-full object-cover"
+          />
+        </a>
+      ))}
+    </div>
+  </section>
+)}

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logoUrl } from './promos';
+import { mapComercioDirecciones } from './commerceAddresses';
 
 export interface SellerRecord {
   id: string;
@@ -64,7 +65,7 @@ export async function getOwnSeller(
 ): Promise<SellerRecord | null> {
   const { data: comercio, error: comercioError } = await supabase
     .from('comercio')
-    .select('id, id_vendedor, nombre, online, logo_path, direccion:direccion ( ciudad:ciudad ( nombre ) )')
+    .select('id, id_vendedor, nombre, online, logo_path, direcciones:comercio_direccion ( es_principal, orden, direccion:direccion ( id, calle, nro, ciudad:ciudad ( id, nombre ) ) )')
     .eq('id_vendedor', userId)
     .order('fecha_creacion', { ascending: true })
     .limit(1)
@@ -86,8 +87,8 @@ export async function getOwnSeller(
 
   const activeSub = (subs ?? []).find((s: any) => s.fin == null || new Date(s.fin) > new Date());
 
-  const direccion = (comercio as any).direccion;
-  const city = direccion?.ciudad?.nombre ?? null;
+  const addresses = mapComercioDirecciones((comercio as any).direcciones);
+  const city = addresses[0]?.ciudad ?? null;
 
   return {
     id: comercio.id,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatDiasValidos, type PromoCardData } from '../lib/promos';
+import { sellerAddressLabels } from '../lib/commerceAddresses';
 import { subscribeFavorites, toggleFavorite, type FavoriteState } from '../lib/favoriteStore';
 import LoginPromptModal from './LoginPromptModal';
 
@@ -432,11 +433,14 @@ export default function Reels() {
               promo.original_price > promo.promo_price;
             const isFav = favState.ids.has(promo.id);
             const detailsOpen = !!expandedDetails[promo.id];
-            const locationLabel = promo.seller.online
-              ? 'Online'
-              : promo.seller.address
-                ? `${promo.seller.address}${promo.seller.city ? `, ${promo.seller.city}` : ''}`
-                : promo.seller.city || null;
+            const addressLabels = sellerAddressLabels(promo.seller);
+            const locationLabels = promo.seller.online
+              ? ['Online']
+              : addressLabels.length > 0
+                ? addressLabels
+                : promo.seller.city
+                  ? [promo.seller.city]
+                  : [];
 
             return (
               <article
@@ -544,7 +548,7 @@ export default function Reels() {
                             {description}
                           </p>
                         )}
-                        {locationLabel && (
+                        {locationLabels.length > 0 && (
                           <span className="flex items-start gap-1">
                             <svg
                               xmlns="http://www.w3.org/2000/svg"
@@ -560,7 +564,11 @@ export default function Reels() {
                               <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
                               <circle cx="12" cy="10" r="3" />
                             </svg>
-                            <span className="min-w-0">{locationLabel}</span>
+                            <span className="flex min-w-0 flex-col gap-0.5">
+                              {locationLabels.map((label) => (
+                                <span key={label}>{label}</span>
+                              ))}
+                            </span>
                           </span>
                         )}
                         <span>Días válidos: {formatDiasValidos(promo.dias_validos)}</span>

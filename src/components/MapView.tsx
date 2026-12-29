@@ -16,22 +16,26 @@ interface Pin {
   categoria?: string | null;
   /** Logo del comercio, resuelto por `/api/map-pins` para el pin del mapa. */
   logo_url?: string | null;
+  /** Dirección concreta de este pin (un comercio puede tener varias). */
+  direccion_id?: string | null;
+  direccion?: string | null;
   /** Card completa (imagen, precios, descripción, logo), para que el Drawer
    * abierto desde el mapa muestre la misma vista que desde la Home. */
   promo?: PromoCardData | null;
 }
 
 /**
- * Un comercio con sus promos activas en esa dirección. El mapa dibuja un pin
- * por comercio —no uno por promo— para que varias promos del mismo local no
- * queden exactamente una encima de la otra: el pin lleva el logo del comercio
- * y la cantidad de promos, y el popup lista todas. Un comercio puede tener
- * promos de distintas categorías: cada `Pin` conserva la categoría de su promo
- * para el filtro, pero el pin usa siempre la imagen del comercio.
+ * Un comercio en UNA de sus direcciones. El mapa dibuja un pin por comercio y
+ * dirección: si el comercio tiene varias sucursales aparece en cada una (con
+ * las mismas promos, porque las promos no dependen de la dirección). Si varias
+ * promos comparten la misma dirección, se agrupan en un solo pin con la
+ * cantidad. Cada `Pin` conserva la categoría de su promo para el filtro.
  */
 interface Grupo {
   sellerId: string;
+  direccionId: string;
   businessName: string;
+  direccion: string | null;
   lat: number;
   lon: number;
   logoUrl: string | null;
@@ -117,24 +121,29 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
     return pins.filter((p) => (p.categoria ?? '') === normCat);
   }, [pins, selectedCat, categories]);
 
-  // Un comercio = un pin. Se agrupa lo que quedó después del filtro de
-  // categoría (cada promo mantiene su propia categoría), así el globito con la
-  // cantidad refleja lo que se está viendo. El pin usa el logo del comercio.
+  // Un comercio = un pin por dirección. Se agrupa lo que quedó después del
+  // filtro de categoría (cada promo mantiene su propia categoría), así el
+  // globito con la cantidad refleja lo que se está viendo en esa dirección.
+  // El pin usa el logo del comercio.
   const grupos = useMemo(() => {
     const porComercio = new Map<string, Grupo>();
     for (const pin of effectivePins) {
-      let grupo = porComercio.get(pin.seller_id);
+      const direccionId = pin.direccion_id ?? `${pin.lat},${pin.lon}`;
+      const key = `${pin.seller_id}:${direccionId}`;
+      let grupo = porComercio.get(key);
       const logoUrl = pin.logo_url ?? pin.promo?.seller?.logo_url ?? null;
       if (!grupo) {
         grupo = {
           sellerId: pin.seller_id,
+          direccionId,
           businessName: pin.business_name,
+          direccion: pin.direccion ?? null,
           lat: pin.lat,
           lon: pin.lon,
           logoUrl,
           promos: [],
         };
-        porComercio.set(pin.seller_id, grupo);
+        porComercio.set(key, grupo);
       } else if (!grupo.logoUrl && logoUrl) {
         grupo.logoUrl = logoUrl;
       }
@@ -452,6 +461,12 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
       const buildPopup = (grupo: Grupo) => {
         const el = document.createElement('div');
         const varias = grupo.promos.length > 1;
+        const detalle = [
+          grupo.direccion,
+          varias ? `${grupo.promos.length} promos activas` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ');
         const logo = grupo.logoUrl;
         const inicial = (grupo.businessName || '?').charAt(0).toUpperCase();
         el.innerHTML = `
@@ -463,7 +478,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
             </span>
             <span class="flex min-w-0 flex-col gap-0.5">
               <p class="truncate text-[15px] font-bold leading-tight text-ink">${esc(grupo.businessName)}</p>
-              ${varias ? `<p class="text-[11px] leading-tight text-ink-soft">${grupo.promos.length} promos activas</p>` : ''}
+              ${detalle ? `<p class="text-[11px] leading-tight text-ink-soft">${esc(detalle)}</p>` : ''}
             </span>
           </a>
           <ul class="max-h-[18rem] divide-y divide-sand-200 overflow-y-auto">

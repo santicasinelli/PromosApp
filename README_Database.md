@@ -236,43 +236,37 @@ Un vendedor puede tener múltiples comercios.
 | `descripcion` | `text` | Nullable | Descripción |
 | `logo_path` | `text` | Nullable | Referencia al logo en Storage |
 | `fecha_creacion` | `timestamptz` | NOT NULL | Fecha de creación |
-| `id_direccion` | `uuid` | FK → `direccion.id`, Nullable | Ubicación física |
 | `online` | `bool` | NOT NULL | Indica si es exclusivamente online |
+| `web` | `text` | Nullable | Web del comercio online |
+
+## 6.1.1 `comercio_direccion`
+
+Un comercio puede tener **varias direcciones** (sucursales). La relación vive en esta tabla puente; cada dirección pertenece a un solo comercio.
+
+| Campo | Tipo | Restricciones | Descripción |
+|---|---|---|---|
+| `id_comercio` | `uuid` | PK, FK → `comercio.id` ON DELETE CASCADE | Comercio |
+| `id_direccion` | `uuid` | PK, UNIQUE, FK → `direccion.id` ON DELETE CASCADE | Dirección |
+| `es_principal` | `bool` | NOT NULL | Dirección principal (se muestra primero) |
+| `orden` | `int` | NOT NULL | Orden de visualización |
+| `created_at` | `timestamptz` | NOT NULL | Fecha de creación |
 
 ### Regla de negocio
 
-Si:
-
-```text
-online = true
-```
-
-entonces:
-
-```text
-id_direccion = NULL
-```
-
-Si:
-
-```text
-online = false
-```
-
-entonces:
-
-```text
-id_direccion IS NOT NULL
-```
+- Comercio físico (`online = false`): tiene una o más direcciones en `comercio_direccion`.
+- Comercio online (`online = true`): no tiene direcciones; guarda su web en `comercio.web`.
+- Las promos cuelgan de `comercio` (no de la dirección): son las mismas en todas las sucursales. En el mapa el comercio aparece una vez por cada dirección, con las mismas promos en cada pin.
+- La ciudad de una promo se determina por **cualquiera** de las direcciones del comercio; la promo se muestra una sola vez en listados/Home aunque el comercio tenga varias direcciones en la misma ciudad.
 
 Esto permite diferenciar:
 
 ```text
 Comercio físico
-    └── dirección
+    ├── dirección principal
+    └── dirección secundaria (opcional)
 
 Comercio online
-    └── sin dirección física
+    └── sin dirección física + web
 ```
 
 Un vendedor puede tener:

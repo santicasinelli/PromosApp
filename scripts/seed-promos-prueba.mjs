@@ -872,7 +872,7 @@ async function ensureTestComercios(sellerId) {
   for (const c of testComercios) {
     const { data: existing, error: existingError } = await sb
       .from('comercio')
-      .select('id,id_direccion,logo_path')
+      .select('id,logo_path')
       .eq('id_vendedor', sellerId)
       .eq('nombre', c.nombre)
       .maybeSingle();
@@ -902,7 +902,6 @@ async function ensureTestComercios(sellerId) {
           nombre: c.nombre,
           descripcion: c.descripcion,
           logo_path: logoPath,
-          id_direccion: direccion.id,
           online: false,
           web: null,
         })
@@ -910,6 +909,14 @@ async function ensureTestComercios(sellerId) {
         .single();
       if (comError) throw comError;
       comercioId = comercio.id;
+
+      const { error: linkError } = await sb.from('comercio_direccion').insert({
+        id_comercio: comercioId,
+        id_direccion: direccion.id,
+        es_principal: true,
+        orden: 0,
+      });
+      if (linkError) throw linkError;
     } else if (!logoPath) {
       logoPath = await uploadTestLogo(c.slug);
       if (logoPath) {
@@ -944,14 +951,14 @@ async function getTestCommerces(sellerId) {
   if (sellerId) {
     const { data, error } = await sb
       .from('comercio')
-      .select('id,nombre,id_direccion,logo_path')
+      .select('id,nombre,logo_path')
       .eq('id_vendedor', sellerId);
     if (error) throw error;
     for (const c of data ?? []) found.set(c.id, c);
   }
   const { data: byName, error: byNameError } = await sb
     .from('comercio')
-    .select('id,nombre,id_direccion,logo_path')
+    .select('id,nombre,logo_path')
     .like('nombre', `${PREFIX}%`);
   if (byNameError) throw byNameError;
   for (const c of byName ?? []) found.set(c.id, c);
@@ -999,7 +1006,11 @@ async function clean() {
   const dirIds = [];
   const logoPaths = [];
   for (const c of testComs) {
-    if (c.id_direccion) dirIds.push(c.id_direccion);
+    const { data: links } = await sb
+      .from('comercio_direccion')
+      .select('id_direccion')
+      .eq('id_comercio', c.id);
+    for (const row of links ?? []) dirIds.push(row.id_direccion);
     if (c.logo_path) logoPaths.push(c.logo_path);
     const { error: contError } = await sb.from('comercio_contacto').delete().eq('id_comercio', c.id);
     if (contError) throw contError;

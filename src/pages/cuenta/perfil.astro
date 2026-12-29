@@ -2,6 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import { getOwnSeller } from '../../lib/sellerAuth';
 import { logoUrl } from '../../lib/promos';
+import { COMERCIO_DIRECCIONES_SELECT, mapComercioDirecciones } from '../../lib/commerceAddresses';
 
 const { user, supabase } = Astro.locals;
 
@@ -29,7 +30,7 @@ const { data: followRows } = await supabase
   .from('comercio_seguidor')
   .select(`
     id_comercio, created_at,
-    comercio:comercio ( id, nombre, descripcion, logo_path, direccion:direccion ( ciudad:ciudad ( nombre ) ) )
+    comercio:comercio ( id, nombre, descripcion, logo_path, direcciones:comercio_direccion ( ${COMERCIO_DIRECCIONES_SELECT} ) )
   `)
   .eq('id_usuario', user!.id)
   .order('created_at', { ascending: false });
@@ -37,12 +38,14 @@ const { data: followRows } = await supabase
 const following = (followRows ?? []).flatMap((row: any) => {
   const c = row.comercio;
   if (!c) return [];
+  const addresses = mapComercioDirecciones(c.direcciones);
+  const ciudades = [...new Set(addresses.map((a) => a.ciudad).filter(Boolean))];
   return [
     {
       id: row.id_comercio as string,
       nombre: (c.nombre as string) || 'Comercio',
       descripcion: (c.descripcion as string | null) ?? null,
-      ciudad: (c.direccion?.ciudad?.nombre as string | null) ?? null,
+      ciudad: ciudades.length > 0 ? ciudades.join(', ') : null,
       logo_url: logoUrl(supabase, c.logo_path as string | null),
     },
   ];

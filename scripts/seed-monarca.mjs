@@ -478,12 +478,23 @@ async function uploadLogo(bankEntries) {
 async function ensureCommerce(sellerId, logoPath) {
   const { data: existing, error: existingError } = await sb
     .from('comercio')
-    .select('id,id_direccion')
+    .select('id')
     .eq('id_vendedor', sellerId)
     .order('fecha_creacion', { ascending: true })
     .limit(1)
     .maybeSingle();
   if (existingError) throw existingError;
+
+  const { data: existingLink } = existing
+    ? await sb
+        .from('comercio_direccion')
+        .select('id_direccion')
+        .eq('id_comercio', existing.id)
+        .order('es_principal', { ascending: false })
+        .order('orden', { ascending: true })
+        .limit(1)
+        .maybeSingle()
+    : { data: null };
 
   const { data: ciudad, error: ciudadError } = await sb
     .from('ciudad')
@@ -501,7 +512,7 @@ async function ensureCommerce(sellerId, logoPath) {
     localizacion: `SRID=4326;POINT(${COMERCIO.lon} ${COMERCIO.lat})`,
   };
 
-  let direccionId = existing?.id_direccion ?? null;
+  let direccionId = existingLink?.id_direccion ?? null;
   if (direccionId) {
     const { error } = await sb.from('direccion').update(direccionDatos).eq('id', direccionId);
     if (error) throw error;
@@ -515,7 +526,6 @@ async function ensureCommerce(sellerId, logoPath) {
     nombre: COMERCIO.nombre,
     descripcion: COMERCIO.descripcion,
     logo_path: logoPath,
-    id_direccion: direccionId,
     online: false,
     web: COMERCIO.web,
   };
@@ -532,6 +542,16 @@ async function ensureCommerce(sellerId, logoPath) {
       .single();
     if (error) throw error;
     comercioId = nuevo.id;
+  }
+
+  if (!existingLink) {
+    const { error: linkError } = await sb.from('comercio_direccion').insert({
+      id_comercio: comercioId,
+      id_direccion: direccionId,
+      es_principal: true,
+      orden: 0,
+    });
+    if (linkError) throw linkError;
   }
 
   const { error: contactosDeleteError } = await sb

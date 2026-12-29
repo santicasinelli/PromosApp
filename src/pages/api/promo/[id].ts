@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { mapEmbeddedPromo, type EmbeddedPromoRow } from '../../../lib/promos';
+import { COMERCIO_DIRECCIONES_SELECT } from '../../../lib/commerceAddresses';
 import { publicCacheHeaders } from '../../../lib/cache';
 
 /**
@@ -23,7 +24,7 @@ export const GET: APIRoute = async ({ params, locals }) => {
       id, nombre, descripcion, precio, precio_anterior, exclusiva, oferta_personalizada,
       dias_modo, dias_semana, dias_fechas,
       oferta:oferta ( nombre ),
-      comercio:comercio ( id, nombre, online, logo_path, direccion:direccion ( ciudad:ciudad ( nombre ) ) ),
+      comercio:comercio ( id, nombre, online, logo_path, direcciones:comercio_direccion ( ${COMERCIO_DIRECCIONES_SELECT} ) ),
       promo_imagen ( path, orden ),
       promo_publicacion!inner ( destacar, publicar_instagram, estado )
     `)
