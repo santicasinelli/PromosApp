@@ -9,24 +9,21 @@ interface Props {
 }
 const { categories, selectedId = null, class: className = '' } = Astro.props;
 
-// "Todos" es la opción activa cuando no hay categoría seleccionada en la URL.
-const pills = [
-  { id: null as string | null, nombre: 'Todos', href: '/buscar' },
-  ...categories.map((c) => ({
-    id: c.id,
-    nombre: c.nombre,
-    href: `/buscar?categoria=${c.id}`,
-  })),
-];
+const pills = categories.map((c) => ({
+  id: c.id,
+  nombre: c.nombre,
+  href: `/buscar?categoria=${c.id}`,
+}));
 
-const isSelected = (id: string | null) => (id === null ? !selectedId : selectedId === id);
+// Sin "Todos": si no hay categoría elegida en la URL, ninguna pill va en rojo.
+const isSelected = (id: string) => selectedId === id;
 
 const pillClass = (selected: boolean) =>
   [
     'inline-flex h-12 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full px-5 text-sm font-semibold transition duration-200 active:scale-95 sm:h-14 sm:gap-3 sm:px-6 sm:text-base',
     selected
       ? 'bg-[linear-gradient(135deg,#EF1619_0%,#C41214_100%)] text-white shadow-[0_6px_18px_-6px_rgba(239,22,25,0.55),0_2px_4px_rgba(239,22,25,0.18)]'
-      : 'border border-sand-200 bg-white text-brand shadow-[0_4px_16px_-4px_rgba(35,31,26,0.18),0_1px_3px_rgba(35,31,26,0.08)] hover:-translate-y-px hover:border-brand/30 hover:bg-brand/[0.04] hover:shadow-[0_6px_18px_-4px_rgba(35,31,26,0.2),0_2px_5px_rgba(35,31,26,0.08)]',
+      : 'border border-sand-200 bg-white text-ink shadow-[0_4px_16px_-4px_rgba(35,31,26,0.18),0_1px_3px_rgba(35,31,26,0.08)] hover:-translate-y-px hover:border-sand-300 hover:bg-sand-50 hover:shadow-[0_6px_18px_-4px_rgba(35,31,26,0.2),0_2px_5px_rgba(35,31,26,0.08)]',
   ].join(' ');
 ---
 
