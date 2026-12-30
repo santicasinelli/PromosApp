@@ -3,17 +3,25 @@ import Layout from '../layouts/Layout.astro';
 import SearchResults from '../components/SearchResults.tsx';
 import { getCategories } from '../lib/promos';
 
-// La barra de categorías se mantiene visible en /buscar, debajo del buscador
-// del header, para poder cambiar de categoría sin volver a la Home.
-const categories = await getCategories(Astro.locals.supabase);
+import { groupForName } from '../lib/productCatalog';
+
+// Los enlaces compartidos antes del rediseño usaban el UUID de Supabase.
+const id = Astro.url.searchParams.get('categoria');
+if (id && /^[a-f0-9-]{36}$/i.test(id)) {
+  const legacy = (await getCategories(Astro.locals.supabase)).find(c => c.id === id);
+  if (legacy) {
+    const url = new URL(Astro.url);
+    url.searchParams.set('categoria', groupForName(legacy.nombre));
+    return Astro.redirect(url.pathname + url.search);
+  }
+}
 ---
 <Layout
   title="Buscar promociones — PromosApp"
   showSearch
   showCategories
-  categories={categories}
 >
   <main class="flex-1 bg-[#F8F8F8]">
-    <SearchResults client:load />
+    <SearchResults client:load search={Astro.url.search} />
   </main>
 </Layout>

@@ -5,7 +5,6 @@ import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import CityGate from '../components/CityGate.tsx';
 import PromoDrawer from '../components/PromoDrawer.tsx';
-import type { CategoryData } from '../lib/promos';
 
 interface Props {
   title?: string;
@@ -16,7 +15,6 @@ interface Props {
   showSearch?: boolean;
   /** Muestra la barra de categorías debajo del buscador (en /buscar). */
   showCategories?: boolean;
-  categories?: CategoryData[];
   /** Evita que buscadores indexen la página (ej. el panel /admin). */
   noindex?: boolean;
   /** Desactiva el modal obligatorio de ciudad (ej. en /admin, que no depende de ubicación). */
@@ -30,7 +28,6 @@ const {
   showHeader = true,
   showSearch = false,
   showCategories = false,
-  categories = [],
   noindex = false,
   showCityGate = true,
 } = Astro.props;
@@ -58,7 +55,6 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
       <Header
         showSearch={showSearch}
         showCategories={showCategories}
-        categories={categories}
       />
     )}
     <div class="relative isolate flex flex-1 flex-col bg-[#F8F8F8]">

@@ -1,77 +1,118 @@
 ---
-import type { CategoryData } from '../lib/promos';
-import CategoryIcon from './CategoryIcon.astro';
+import { catalog, catalogLink, photoPosition } from '../lib/productCatalog';
 
 interface Props {
-  categories: CategoryData[];
+  home?: boolean;
   selectedId?: string | null;
-  class?: string;
 }
-const { categories, selectedId = null, class: className = '' } = Astro.props;
-
-const pills = categories.map((c) => ({
-  id: c.id,
-  nombre: c.nombre,
-  href: `/buscar?categoria=${c.id}`,
-}));
-
-// Sin "Todos": si no hay categoría elegida en la URL, ninguna pill va en rojo.
-const isSelected = (id: string) => selectedId === id;
-
-const pillClass = (selected: boolean) =>
-  [
-    'inline-flex h-12 shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full px-5 text-sm font-semibold transition duration-200 active:scale-95 sm:h-14 sm:gap-3 sm:px-6 sm:text-base',
-    selected
-      ? 'bg-[linear-gradient(135deg,#EF1619_0%,#C41214_100%)] text-white shadow-[0_6px_18px_-6px_rgba(239,22,25,0.55),0_2px_4px_rgba(239,22,25,0.18)]'
-      : 'border border-sand-200 bg-white text-ink shadow-[0_4px_16px_-4px_rgba(35,31,26,0.18),0_1px_3px_rgba(35,31,26,0.08)] hover:-translate-y-px hover:border-sand-300 hover:bg-sand-50 hover:shadow-[0_6px_18px_-4px_rgba(35,31,26,0.2),0_2px_5px_rgba(35,31,26,0.08)]',
-  ].join(' ');
+const { home = false, selectedId } = Astro.props;
 ---
-
-<!-- La misma barra se usa en la Home y en /buscar; `transition:name` hace que
-     se mueva junto con la barra de búsqueda al navegar entre ambas pantallas. -->
-<div
-  data-category-bar
-  transition:name="category-bar"
-  class={`overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${className}`}
->
-  <nav aria-label="Filtrar por categoría" class="mx-auto flex w-max items-center gap-2.5 px-4 pb-3 pt-1 sm:gap-3">
-    {pills.map((pill) => {
-      const selected = isSelected(pill.id);
-      return (
-        <a
-          href={pill.href}
-          title={pill.nombre}
-          aria-current={selected ? 'page' : undefined}
-          class={pillClass(selected)}
-        >
-          <CategoryIcon
-            name={pill.nombre}
-            strokeWidth={2}
-            class="h-5 w-5 shrink-0 sm:h-6 sm:w-6"
-          />
-          <span>{pill.nombre}</span>
-        </a>
-      );
-    })}
+<section class="mx-auto max-w-6xl" data-categories>
+  {home && (
+    <div class="flex items-center justify-between px-4 pb-2 pt-1 md:hidden">
+      <h2 class="text-lg font-bold tracking-tight">Categorías</h2>
+      <button type="button" aria-controls="category-list" aria-expanded="false"
+        class="flex items-center gap-1 py-2 pl-2 text-sm font-semibold text-brand">
+        <span>Ver todas</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+    </div>
+  )}
+  <nav id="category-list" aria-label="Filtrar por categoría" class={home ? 'gallery' : 'compact'}>
+    {catalog.map(group => (
+      <a href={catalogLink(group.slug)} aria-current={selectedId === group.slug ? 'page' : undefined}>
+        <span aria-hidden="true" class="catalog-photo" style={{ '--photo': photoPosition(group.photo) }}></span>
+        <span>{group.name}</span>
+      </a>
+    ))}
   </nav>
-</div>
+</section>
+
+<style>
+  nav a {
+    display: flex;
+    align-items: center;
+    font-weight: 600;
+    transition: color .18s, background .18s, transform .18s;
+  }
+  nav a:active { transform: scale(.97); }
+  nav a:hover { color: #d01015; }
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    row-gap: 14px;
+    padding-inline: 8px;
+  }
+  .gallery a {
+    flex-direction: column;
+    gap: 7px;
+    text-align: center;
+    font-size: clamp(12px, 3.3vw, 14px);
+    line-height: 1.15;
+    text-wrap: balance;
+    letter-spacing: -.022em;
+  }
+  .gallery .catalog-photo {
+    width: min(18vw, 82px);
+    box-shadow: 0 3px 10px #3313000d, 0 0 0 1px #30150009;
+    transition: box-shadow .2s, transform .2s;
+  }
+  .gallery a:hover .catalog-photo {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 16px #ef161920, 0 0 0 2px #ef1619;
+  }
+  button[aria-expanded=true] svg { transform: rotate(180deg); }
+  @media (max-width: 767px) {
+    section:has(button[aria-expanded=false]) .gallery a:nth-child(n+9) { display: none; }
+  }
+  @media (min-width: 768px) {
+    .gallery { grid-template-columns: repeat(6, minmax(0, 1fr)); padding-top: 10px; }
+  }
+  @media (min-width: 1080px) {
+    .gallery { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+    .gallery a { font-size: 13px; }
+    .gallery .catalog-photo { width: 74px; }
+  }
+  .compact {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 10px;
+    padding: 3px 16px 12px;
+  }
+  @media (pointer: fine) {
+    .compact { scrollbar-width: thin; scrollbar-color: #dbcfca transparent; }
+  }
+  .compact a {
+    flex: none;
+    gap: 8px;
+    font-size: 14px;
+    border-radius: 999px;
+    padding: 4px 16px 4px 5px;
+    box-shadow: 0 2px 8px #231f1a12, 0 0 0 1px #231f1a0d;
+  }
+  .compact .catalog-photo { width: 36px; }
+  .compact a[aria-current] {
+    color: white;
+    background: linear-gradient(135deg,#ef1619,#cc0b13);
+    box-shadow: 0 4px 12px #ef161935;
+  }
+</style>
 
 <script>
-  const w = window as unknown as { __promosCategoryBarInit?: boolean };
-  if (!w.__promosCategoryBarInit) {
-    w.__promosCategoryBarInit = true;
-    document.addEventListener('astro:page-load', () => {
-      // En /buscar la categoría activa puede quedar fuera de pantalla: la
-      // centramos dentro de la barra para que se vea cuál está seleccionada.
-      document.querySelectorAll<HTMLElement>('[data-category-bar]').forEach((bar) => {
-        const active = bar.querySelector<HTMLElement>('a[aria-current="page"]');
-        if (!active) return;
-        const barRect = bar.getBoundingClientRect();
-        const activeRect = active.getBoundingClientRect();
-        const delta =
-          activeRect.left - barRect.left - (barRect.width - activeRect.width) / 2;
-        bar.scrollLeft = Math.max(0, bar.scrollLeft + delta);
-      });
+  document.addEventListener('astro:page-load', () => {
+    const section = document.querySelector('[data-categories]');
+    const button = section?.querySelector('button');
+    button?.addEventListener('click', () => {
+      const expanded = button.getAttribute('aria-expanded') === 'true';
+      button.setAttribute('aria-expanded', String(!expanded));
+      button.querySelector('span')!.textContent = expanded ? 'Ver todas' : 'Ver menos';
     });
-  }
+    const nav = section?.querySelector('nav');
+    const active = nav?.querySelector<HTMLElement>('a[aria-current]');
+    if (nav && active) {
+      nav.scrollLeft += active.getBoundingClientRect().left - nav.getBoundingClientRect().left
+        - (nav.clientWidth - active.offsetWidth) / 2;
+    }
+  });
 </script>

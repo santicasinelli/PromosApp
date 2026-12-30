@@ -2,12 +2,8 @@
 import SearchBar from './SearchBar.astro';
 import CategoryIcon from './CategoryIcon.astro';
 
-interface Props {
-  categories: { key: string; nombre: string; href: string }[];
-}
-const { categories } = Astro.props;
-const resto = categories.find(c => c.key === 'utensils');
-const cafe = categories.find(c => c.key === 'coffee');
+import { catalogLink } from '../lib/productCatalog';
+
 const slides = [
   {
     id: 'exclusivas',
@@ -19,21 +15,21 @@ const slides = [
   },
   {
     id: 'resto',
-    label: resto?.nombre ?? 'Resto & Bar',
+    label: 'Resto & Bar',
     lead: '¿Pintó una',
     title: 'burger?',
     detail: 'Encontrá promos para salir a comer cerca tuyo.',
     image: '/banners/burger.webp',
-    href: resto?.href ?? '/buscar?q=hamburguesa',
+    href: catalogLink('comidas'),
   },
   {
     id: 'cafe',
-    label: cafe?.nombre ?? 'Café & Helado',
+    label: 'Café & Helado',
     lead: 'Hora de',
     title: 'merendar',
     detail: 'Un café, algo dulce y una promo para compartir.',
     image: '/categoria/cafeyhelado.webp',
-    href: cafe?.href ?? '/buscar?q=caf%C3%A9',
+    href: catalogLink('cafe'),
   },
 ];
 ---

@@ -1,17 +1,14 @@
 ---
 import SearchBar from './SearchBar.astro';
 import CategoryBar from './CategoryBar.astro';
-import type { CategoryData } from '../lib/promos';
 
 interface Props {
   showSearch?: boolean;
   showCategories?: boolean;
-  categories?: CategoryData[];
 }
 const {
   showSearch = false,
   showCategories = false,
-  categories = [],
 } = Astro.props;
 
 // Nota: esta página se cachea públicamente, así que el label de ciudad NO
@@ -90,8 +87,8 @@ const bottomNavLinkClass = (active: boolean) =>
       {showSearch && <SearchBar class="mt-2" />}
     </div>
 
-    {showCategories && categories.length > 0 && (
-      <CategoryBar categories={categories} selectedId={selectedCategoryId} />
+    {showCategories && (
+      <CategoryBar selectedId={selectedCategoryId} />
     )}
   </div>
 </header>

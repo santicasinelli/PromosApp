@@ -7,16 +7,15 @@ import CommerceLogos from '../components/CommerceLogos.astro';
 import HomeCommerces from '../components/HomeCommerces.tsx';
 import HomeSections from '../components/HomeSections.tsx';
 import FavoritesSection from '../components/FavoritesSection.tsx';
-import { getCategories, logoUrl } from '../lib/promos';
+import { logoUrl } from '../lib/promos';
 import { publicCacheHeaders } from '../lib/cache';
-import { getCategoryIconKey } from '../lib/categoryIcons';
+import { catalogLink } from '../lib/productCatalog';
 
 // Esta página NO lee cookies de usuario ni de ciudad: es un shell público
 // (categorías + layout), 100% seguro de cachear igual para cualquier
 // visitante. Los datos que sí varían por ciudad (HomeSections) o por sesión
 // (FavoritesSection) se piden desde el cliente a sus propios endpoints,
 // cada uno con su propia política de caché (ver src/pages/api/*.ts).
-const categories = await getCategories(Astro.locals.supabase);
 
 // Logos de los comercios asociados: es data pública y global (no depende de la
 // ciudad ni de la sesión), así que se puede renderizar en el shell cacheado.
@@ -35,29 +34,16 @@ const comerciosLogos = (comerciosRows ?? [])
 
 Astro.response.headers.set('Cache-Control', publicCacheHeaders(3600, 86400)['Cache-Control']);
 
-const homeCategories = categories.map((category) => ({
-  ...category,
-  key: getCategoryIconKey(category.nombre),
-  href: `/buscar?categoria=${category.id}`,
-}));
-
-const categoryHref = (key: string) =>
-  homeCategories.find((c) => c.key === key)?.href ?? '/buscar';
-
 const promoBannerLinks = {
-  burger: categoryHref('utensils'),
-  cafe: categoryHref('coffee'),
-  sneakers: categoryHref('shirt'),
+  burger: catalogLink('comidas', 'hamburguesas'),
+  cafe: catalogLink('cafe'),
+  sneakers: catalogLink('moda', 'calzado'),
 };
 ---
 <Layout title="PromosApp — Promociones cerca tuyo" showFooter>
   <main class="flex-1 bg-[#F8F8F8]">
-    <HomeHero categories={homeCategories} />
-    <CategoryBar
-      categories={categories}
-      selectedId={Astro.url.searchParams.get('categoria')}
-      class="-mb-3"
-    />
+    <HomeHero />
+    <CategoryBar home />
     <CommerceLogos comercios={comerciosLogos} />
     <PromoBanners client:load links={promoBannerLinks} />
     <HomeCommerces client:load />

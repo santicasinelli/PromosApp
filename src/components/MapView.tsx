@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
-import type { CategoryData, PromoCardData } from '../lib/promos';
+import { catalog, classifyProduct, groupForName, photoPosition } from '../lib/productCatalog';
+import type { PromoCardData } from '../lib/promos';
 import type { PromoOrigin } from '../lib/promoTransition';
 import { promoOriginFromEl } from '../lib/promoTransition';
 
@@ -68,21 +69,6 @@ function esc(s: string): string {
     .replace(/'/g, '&#39;');
 }
 
-// Mismo normalizador que promosapp_normalize (minúscula, sin acentos, ñ->n,
-// ç->c) para comparar el nombre de la categoría con el campo `categoria` de
-// los pins que devuelve map_promos.
-function norm(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[áàäâã]/g, 'a')
-    .replace(/[éèëê]/g, 'e')
-    .replace(/[íìïî]/g, 'i')
-    .replace(/[óòöôõ]/g, 'o')
-    .replace(/[úùüû]/g, 'u')
-    .replace(/ñ/g, 'n')
-    .replace(/ç/g, 'c');
-}
-
 /**
  * MapScreen (flujo 5): accesible desde la Home o desde "Ver en mapa" de una
  * promo. Un pin por comercio: al tocar se abre un popup con la lista de todas
@@ -90,7 +76,7 @@ function norm(s: string): string {
  * la cantidad cuando hay más de una, así varias promos del mismo local no
  * quedan apiladas en el mismo punto.
  */
-export default function MapView({ focusSellerId, categories = [] }: { focusSellerId?: string; categories?: CategoryData[] }) {
+export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const userMarkerRef = useRef<any>(null);
@@ -116,10 +102,9 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
   // Filtrar por categoría (una por vez). `null` = mostrar todas.
   const effectivePins = useMemo(() => {
     if (!selectedCat) return pins;
-    const catName = categories.find((c) => c.id === selectedCat)?.nombre ?? '';
-    const normCat = norm(catName);
-    return pins.filter((p) => (p.categoria ?? '') === normCat);
-  }, [pins, selectedCat, categories]);
+    return pins.filter(pin =>
+      classifyProduct(pin.title, groupForName(pin.categoria ?? '')).group === selectedCat);
+  }, [pins, selectedCat]);
 
   // Un comercio = un pin por dirección. Se agrupa lo que quedó después del
   // filtro de categoría (cada promo mantiene su propia categoría), así el
@@ -161,7 +146,7 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
   // Cerrado es un botón circular suelto; al abrir, el botón pasa a formar
   // parte de la barra (pill blanca) y su ícono se transforma en una X. La
   // barra se expande de izquierda a derecha.
-  const categoryControls = categories.length > 0 && (
+  const categoryControls = (
     <div className={`pointer-events-none absolute inset-x-3 top-3 flex items-center ${catOpen ? 'z-[1010]' : 'z-[1000]'}`}>
       <div
         className={`map-bar pointer-events-auto flex max-w-full items-center rounded-full transition-all duration-200 ease-out ${
@@ -212,18 +197,17 @@ export default function MapView({ focusSellerId, categories = [] }: { focusSelle
               <img src="/filtros/todas.webp" alt="" className="h-5 w-auto shrink-0 object-contain" loading="lazy" />
               <span>Todas</span>
             </button>
-            {categories.map((c) => (
+            {catalog.map(c => (
               <button
-                key={c.id}
+                key={c.slug}
                 type="button"
-                onClick={() => setSelectedCat(c.id)}
-                className={chipCls(c.id)}
+                onClick={() => setSelectedCat(c.slug)}
+                className={chipCls(c.slug)}
                 tabIndex={catOpen ? undefined : -1}
               >
-                {c.image_url && (
-                  <img src={c.image_url} alt="" className="h-5 w-5 shrink-0 rounded-full object-cover" loading="lazy" />
-                )}
-                <span>{c.nombre}</span>
+                <span className="catalog-photo w-6" aria-hidden="true"
+                  style={{ '--photo': photoPosition(c.photo) } as React.CSSProperties} />
+                <span>{c.name}</span>
               </button>
             ))}
           </div>

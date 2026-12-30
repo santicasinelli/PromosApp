@@ -154,3 +154,20 @@
     font-size: 16px;
   }
 }
+
+/* Fotos originales del catálogo, compartidas por inicio, búsqueda y mapa. */
+.catalog-photo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: white;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.catalog-photo::before {
+  content: "";
+  width: 86%;
+  height: 86%;
+  background: url('/categoria/catalogo.webp') var(--photo) / 400% 300% no-repeat;
+}

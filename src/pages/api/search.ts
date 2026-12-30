@@ -1,92 +1,86 @@
 import type { APIRoute } from 'astro';
+import { createClient } from '@supabase/supabase-js';
 import { publicCacheHeaders, NO_CACHE_HEADERS } from '../../lib/cache';
-import { RADIO_CERCA_TUYO_M, withSellerLogo, type PromoCardData } from '../../lib/promos';
+import { getCategories, RADIO_CERCA_TUYO_M, withSellerLogo } from '../../lib/promos';
+import { catalog, groupForName } from '../../lib/productCatalog';
+import { indexProduct, searchCatalog, type CatalogRow } from '../../lib/catalogSearch';
 
-// El id de categoría (y de cualquier otra cosa que sea uuid) tiene que tener
-// forma de uuid: si no, Postgres responde "invalid input syntax for type
-// uuid" y la API devuelve un 500 por un error del cliente.
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Índice público y efímero por ciudad. Nunca comparte sesión ni coordenadas.
+async function loadIndex(city: string, lat: number | null, lon: number | null) {
+  const db = createClient(import.meta.env.PUBLIC_SUPABASE_URL, import.meta.env.PUBLIC_SUPABASE_ANON_KEY,
+    { auth: { persistSession: false, autoRefreshToken: false } });
+  const categories = getCategories(db);
+  const page = (from: number) => db.rpc('promosapp_card_base', {
+    p_ciudad: city, p_lat: lat, p_lon: lon,
+  }).order('id').range(from, from + 999);
+  const [groups, first] = await Promise.all([categories, page(0)]);
+  const legacy = new Map(groups.map(c => [c.id, groupForName(c.nombre)]));
+  const entries = [];
+  // PostgREST limita cada respuesta a 1000. Orden único para no perder filas.
+  for (let batch = first; ; batch = await page(entries.length)) {
+    if (batch.error) throw batch.error;
+    const rows = (batch.data ?? []) as CatalogRow[];
+    for (const row of rows) entries.push(indexProduct(row, legacy.get(row.id_categoria) ?? 'otros'));
+    if (rows.length < 1000) break;
+  }
+  return { legacy, entries };
+}
 
-/**
- * Búsqueda de promos (flujo 6). Delega todo el trabajo pesado (joins +
- * normalización de texto sin acentos) al RPC `buscar_promos`, que ya filtra
- * por ciudad, categoría (por id, tabla `categoria`), texto libre y filtros
- * (slugs de la tabla `filtros`, combinables: todos deben cumplirse).
- *
- * "Cerca tuyo" es el único filtro que necesita coordenadas: no se materializa
- * en `promo_filtro` porque depende de dónde esté el usuario, no de la promo.
- * Por eso lat/lon/radio viajan siempre y el RPC decide.
- */
+const indexes = new Map<string, { expires: number; data: ReturnType<typeof loadIndex> }>();
+function publicIndex(city: string) {
+  const hit = indexes.get(city);
+  if (hit && hit.expires > Date.now()) return hit.data;
+  indexes.delete(city);
+  if (indexes.size >= 4) indexes.delete(indexes.keys().next().value!);
+  const data = loadIndex(city, null, null).catch(error => {
+    if (indexes.get(city)?.data === data) indexes.delete(city);
+    throw error;
+  });
+  indexes.set(city, { expires: Date.now() + 30000, data });
+  return data;
+}
+
 export const GET: APIRoute = async ({ url, locals }) => {
-  const city = url.searchParams.get('ciudad');
-  const q = url.searchParams.get('q')?.trim() || null;
-  // El id de categoría (uuid de la tabla `categoria`), no un slug: ver CategoryBar.astro.
-  const categoriaId = url.searchParams.get('categoria')?.trim() || null;
-  // Slugs de la tabla `filtros`, repetibles: `?filtro=nuevas&filtro=online`.
-  // Una promo tiene que cumplir TODOS los seleccionados.
-  const filtros = [...new Set((url.searchParams.getAll('filtro') as string[]).map((s) => s.trim()).filter(Boolean))];
+  const p = url.searchParams;
+  const city = p.get('ciudad')?.trim();
+  const q = p.get('q')?.trim() ?? '';
+  const category = p.get('categoria')?.trim();
+  const item = p.get('tipo');
+  const filters = [...new Set(p.getAll('filtro').map(f => f.trim()).filter(Boolean))];
+  const badRequest = (error: string) => Response.json({ error }, { status: 400 });
+  if (!city || city.length > 120 || q.length > 150) return badRequest('Revisá la ciudad y la búsqueda.');
+  const lat = parseFloat(p.get('lat') ?? '');
+  const lon = parseFloat(p.get('lon') ?? '');
+  const geo = Number.isFinite(lat) && Number.isFinite(lon);
+  const radius = parseInt(p.get('radio') ?? '', 10) || RADIO_CERCA_TUYO_M;
+  const limit = Math.min(100, Math.max(1, parseInt(p.get('limite') ?? '', 10) || 40));
+  const offset = Math.max(0, parseInt(p.get('desde') ?? '', 10) || 0);
+  const headers = geo ? NO_CACHE_HEADERS : publicCacheHeaders(30, 120);
 
-  if (!city) {
-    return new Response(JSON.stringify({ error: 'Falta el parámetro ciudad' }), { status: 400 });
-  }
+  try {
+    // Las recomendaciones del detalle siguen usando el RPC liviano y su orden.
+    if (!p.has('catalogo') && !category && !item && !q && !offset && !filters.length && !p.has('comercio') && !p.has('orden')) {
+      const { data, error } = await locals.supabase.rpc('buscar_promos', {
+        p_ciudad: city, p_limite: limit, p_q: null, p_categoria_id: null, p_filtros: null,
+        p_lat: geo ? lat : null, p_lon: geo ? lon : null, p_radius_m: radius,
+      });
+      if (error) throw error;
+      return Response.json(withSellerLogo(locals.supabase, data ?? []), { headers });
+    }
 
-  // Si la categoría no es un uuid, Postgres revienta la consulta y el error
-  // llega como 500. Se corta acá con un 400 y un mensaje que se entienda.
-  if (categoriaId && !UUID_RE.test(categoriaId)) {
-    return new Response(JSON.stringify({ error: 'El parámetro categoria no es un id válido' }), {
-      status: 400,
-      headers: { 'Content-Type': 'application/json' },
+    const { entries, legacy } = await (geo ? loadIndex(city, lat, lon) : publicIndex(city));
+    const group = category ? legacy.get(category) ?? category : null;
+    const selected = catalog.find(g => g.slug === group);
+    if ((group && !selected) || (item && !selected?.types.some(t => t.slug === item))) {
+      return badRequest('La categoría o el tipo de producto no existe.');
+    }
+    const result = searchCatalog(entries, {
+      q, group, item, filters, radius, limit, offset,
+      shop: p.get('comercio'), order: p.get('orden'),
     });
+    const rows = withSellerLogo(locals.supabase, result.rows);
+    return Response.json(p.has('catalogo') ? { ...result, rows } : rows, { headers });
+  } catch {
+    return Response.json({ error: 'No se pudieron cargar las promociones.' }, { status: 500 });
   }
-
-  const lat = Number.parseFloat(url.searchParams.get('lat') ?? '');
-  const lon = Number.parseFloat(url.searchParams.get('lon') ?? '');
-  const hasCoords = Number.isFinite(lat) && Number.isFinite(lon);
-  const radiusM = Number.parseInt(url.searchParams.get('radio') ?? '', 10);
-  // Límite configurable (1..100) para usos que necesitan todas las promos de
-  // la ciudad, como las recomendaciones del detalle de promo.
-  const limiteRaw = Number.parseInt(url.searchParams.get('limite') ?? '', 10);
-  const limite = Number.isFinite(limiteRaw) ? Math.min(100, Math.max(1, limiteRaw)) : 40;
-
-  const { data, error } = await locals.supabase.rpc('buscar_promos', {
-    p_ciudad: city,
-    p_q: q,
-    p_categoria_id: categoriaId,
-    p_limite: limite,
-    p_filtros: filtros.length > 0 ? filtros : null,
-    p_lat: hasCoords ? lat : null,
-    p_lon: hasCoords ? lon : null,
-    p_radius_m: Number.isFinite(radiusM) ? radiusM : RADIO_CERCA_TUYO_M,
-  });
-
-  if (error) {
-    // 22P02 = invalid_text_representation: algún parámetro llegó a una
-    // columna uuid con un valor que no lo es. Es un error del cliente, no
-    // del servidor, así que se responde 400 y no 500.
-    const entradaInvalida = (error as { code?: string }).code === '22P02';
-    return new Response(
-      JSON.stringify({ error: entradaInvalida ? 'Alguno de los parámetros no es válido' : error.message }),
-      {
-        status: entradaInvalida ? 400 : 500,
-        headers: { 'Content-Type': 'application/json' },
-      }
-    );
-  }
-
-  // El RPC `buscar_promos` solo devuelve `seller.logo_path`; la URL pública la
-  // resuelve el front con la key del proyecto (ver withSellerLogo). Sin esto la
-  // card de búsqueda/categoría no puede mostrar el logo del comercio.
-  const rows = withSellerLogo(locals.supabase, (data ?? []) as PromoCardData[]);
-
-  // Con coordenadas la respuesta deja de ser contenido público: depende de
-  // dónde está el usuario. Cachearla en el CDN compartido dejaría la lat/lon
-  // precisa en la clave y serviría un resultado por ubicación desde un cache
-  // que todos leen (ver la nota de src/lib/cache.ts). Sin geo es la búsqueda
-  // por texto normal y sí se cachea.
-  const headers = hasCoords ? NO_CACHE_HEADERS : publicCacheHeaders(30, 120);
-
-  return new Response(JSON.stringify(rows), {
-    status: 200,
-    headers: { 'Content-Type': 'application/json', ...headers },
-  });
 };

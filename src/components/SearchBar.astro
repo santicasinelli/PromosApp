@@ -27,6 +27,8 @@ const { home = false, class: className = '' } = Astro.props;
   <input
     type="search"
     name="q"
+    maxlength="150"
+    value={home ? '' : Astro.url.searchParams.get('q') ?? ''}
     placeholder={home ? 'Marcas, productos o promos' : 'Buscar marcas, productos o promos'}
     aria-label="Buscar marcas, productos o promos"
     class="h-11 w-full rounded-full border border-sand-200 bg-white pl-11 pr-4 text-base text-ink shadow-[0_4px_16px_-4px_rgba(35,31,26,0.18),0_1px_3px_rgba(35,31,26,0.08)] placeholder:text-ink-soft/60 focus:border-brand-light focus:outline-none focus:ring-2 focus:ring-brand-light sm:h-12 sm:text-sm"

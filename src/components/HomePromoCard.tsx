@@ -18,7 +18,7 @@ const formatDistance = (m: number) => {
  * Card de promo para la Home: logo + comercio + distancia arriba, foto con
  * descuentos, y abajo título + precio.
  */
-export default function HomePromoCard({ promo }: { promo: PromoCardData }) {
+export default function HomePromoCard({ promo, showProduct = false }: { promo: PromoCardData; showProduct?: boolean }) {
   const sellerLogo = promo.seller.logo_url;
   const hasDiscount =
     promo.original_price != null &&
@@ -31,6 +31,13 @@ export default function HomePromoCard({ promo }: { promo: PromoCardData }) {
       : 0;
   const offerLabel =
     promo.offer_label?.trim() || (discountPct > 0 ? `${discountPct}% OFF` : null);
+
+  // En resultados dejamos el descuento en la etiqueta y priorizamos nombre
+  // y presentación para comparar el mismo producto en distintos comercios.
+  const title = showProduct && offerLabel
+    ? promo.title.replace(/^(?:\d+(?:da unidad al \d+)?% OFF|\dx\d) en /i, '')
+    : promo.title;
+  const size = showProduct && promo.description?.match(/·\s*(\d+(?:[.,]\d+)?\s*(?:kgs?|grs?|ml|lts?|cc|unidades?))\b/i)?.[1];
 
   const distanceLabel =
     promo.distance_m != null ? `A ${formatDistance(promo.distance_m)}` : null;
@@ -52,10 +59,10 @@ export default function HomePromoCard({ promo }: { promo: PromoCardData }) {
           }),
         )
       }
-      className={cardClass}
+      className={showProduct ? cardClass + ' flex flex-col' : cardClass}
     >
       {/* Comercio + distancia */}
-      <div className="flex items-center gap-2.5 px-3 pb-2.5 pt-3 sm:gap-3 sm:px-3.5 sm:pb-3 sm:pt-3.5">
+      <div className="flex w-full items-center gap-2.5 px-3 pb-2.5 pt-3 sm:gap-3 sm:px-3.5 sm:pb-3 sm:pt-3.5">
         <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg border border-sand-200 bg-white shadow-[0_1px_3px_rgba(35,31,26,0.08)] sm:h-11 sm:w-11 sm:rounded-xl">
           {sellerLogo ? (
             <img
@@ -133,9 +140,12 @@ export default function HomePromoCard({ promo }: { promo: PromoCardData }) {
       {/* Título + precio */}
       <div className="px-3 pb-3 pt-2.5 sm:px-3.5 sm:pb-3.5 sm:pt-3">
         <p className="line-clamp-2 min-h-[2.4em] text-[13px] font-medium leading-[1.2] text-ink sm:text-[15px]">
-          {promo.title}
+          {title}
         </p>
 
+        {size && !title.toLowerCase().includes(size.toLowerCase()) && (
+          <p className="mt-1 text-xs text-ink-soft">{size}</p>
+        )}
         {(promo.promo_price != null || hasDiscount) && (
           <div className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
             {promo.promo_price != null && (

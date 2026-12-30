@@ -1,54 +1,40 @@
 import { useEffect, useMemo, useState } from 'react';
-import PromoCardReact from './PromoCardReact';
-import type { PromoCardData } from '../lib/promos';
+import HomePromoCard from './HomePromoCard';
+import { catalog } from '../lib/productCatalog';
+import type { CatalogResults } from '../lib/catalogSearch';
 import { FILTROS_GEOLOCALIZADOS, RADIO_CERCA_TUYO_M } from '../lib/promos';
 
-interface SearchParams {
-  q: string | null;
-  categoria: string | null;
-  filtros: string[];
+export default function SearchResults({ search }: { search: string }) {
+  return <Results key={search} search={search} />;
 }
 
-export default function SearchResults() {
-  const [city, setCity] = useState<string | null>(null);
+function Results({ search }: { search: string }) {
+  const params = useMemo(() => new URLSearchParams(search), [search]);
+  const q = params.get('q')?.trim();
+  const group = catalog.find(g => g.slug === params.get('categoria'));
+  const item = group?.types.find(t => t.slug === params.get('tipo'));
+  const [city, setCity] = useState<string | null>();
   const [filtrosNombres, setFiltrosNombres] = useState<string[]>([]);
-  const [results, setResults] = useState<PromoCardData[]>([]);
+  const [data, setData] = useState<CatalogResults>();
   const [loading, setLoading] = useState(true);
-  const [params, setParams] = useState<SearchParams>({ q: null, categoria: null, filtros: [] });
+  const [error, setError] = useState(false);
+  const [shop, setShop] = useState('');
+  const [order, setOrder] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [retry, setRetry] = useState(0);
+  const necesitaGeo = params.getAll('filtro').some(f => FILTROS_GEOLOCALIZADOS.has(f));
 
   useEffect(() => {
-    const url = new URL(window.location.href);
-    setParams({
-      q: url.searchParams.get('q'),
-      categoria: url.searchParams.get('categoria'),
-      filtros: url.searchParams.getAll('filtro'),
-    });
-
-    const cookieMatch = document.cookie.match(/(?:^|; )promosapp_city=([^;]+)/);
-    setCity(cookieMatch ? decodeURIComponent(cookieMatch[1]) : localStorage.getItem('promosapp_city'));
-
-    // Los nombres de los filtros activos se resuelven aparte (el catálogo viene
-    // de la base); el geolocalizador y la búsqueda arrancan igual con lo que haya.
-    fetch('/api/filtros')
-      .then((r) => r.json())
-      .then((data: { filtros?: { slug: string; nombre: string }[] }) => {
-        const active = new URL(window.location.href).searchParams.getAll('filtro');
-        // "hoy" no vive en el catálogo (depende del día, no de la promo), así
-        // que su nombre se resuelve acá para que el título lo muestre.
-        const ESPECIALES: Record<string, string> = { hoy: 'Hoy' };
-        const porSlug = new Map((data.filtros ?? []).map((f) => [f.slug, f.nombre]));
-        const names = active
-          .map((slug) => porSlug.get(slug) ?? ESPECIALES[slug])
-          .filter((n): n is string => Boolean(n));
-        setFiltrosNombres(names);
-      })
-      .catch(() => {});
-  }, []);
-
-  const necesitaGeo = useMemo(
-    () => params.filtros.some((f) => FILTROS_GEOLOCALIZADOS.has(f)),
-    [params.filtros]
-  );
+    const cookie = document.cookie.match(/(?:^|; )promosapp_city=([^;]+)/);
+    setCity(cookie ? decodeURIComponent(cookie[1]) : localStorage.getItem('promosapp_city'));
+    const active = params.getAll('filtro');
+    if (!active.length) return;
+    fetch('/api/filtros').then(r => r.json()).then(({ filtros }: { filtros: { slug: string; nombre: string }[] }) => {
+      const names = new Map(filtros.map(f => [f.slug, f.nombre]));
+      names.set('hoy', 'Hoy');
+      setFiltrosNombres(active.map(f => names.get(f) ?? f));
+    }).catch(() => setFiltrosNombres(active));
+  }, [params]);
 
   const [geo, setGeo] = useState<{ lat: number; lon: number } | null>(null);
   // El geolocalizador siempre "termina", para bien o para mal. Si se marca
@@ -74,65 +60,107 @@ export default function SearchResults() {
   }, [necesitaGeo, geoResuelto]);
 
   useEffect(() => {
-    if (!city) return;
-    if (necesitaGeo && !geoResuelto) return; // esperar la ubicación: sin ella "Cerca tuyo" no significa nada
-    const qs = new URLSearchParams({ ciudad: city });
-    if (params.q) qs.set('q', params.q);
-    if (params.categoria) qs.set('categoria', params.categoria);
-    for (const f of params.filtros) qs.append('filtro', f);
+    if (!city || (necesitaGeo && !geoResuelto)) return;
+    const controller = new AbortController();
+    const qs = new URLSearchParams({ ciudad: city, catalogo: '1', limite: '24', desde: String(offset) });
+    for (const key of ['q', 'categoria', 'tipo', 'filtro']) {
+      for (const value of params.getAll(key)) qs.append(key, value);
+    }
+    if (order) qs.set('orden', order);
+    if (shop) qs.set('comercio', shop);
     if (necesitaGeo && geo) {
       qs.set('lat', String(geo.lat));
       qs.set('lon', String(geo.lon));
       qs.set('radio', String(RADIO_CERCA_TUYO_M));
     }
-
     setLoading(true);
-    fetch(`/api/search?${qs.toString()}`)
-      .then((r) => r.json())
-      .then((data) => setResults(Array.isArray(data) ? data : []))
-      .catch(() => setResults([]))
-      .finally(() => setLoading(false));
-  }, [city, params, geo, geoResuelto, necesitaGeo]);
+    setError(false);
+    fetch('/api/search?' + qs, { signal: controller.signal })
+      .then(r => {
+        if (!r.ok) throw new Error();
+        return r.json();
+      })
+      .then((next: CatalogResults) => {
+        if (controller.signal.aborted) return;
+        setData(prev => offset && prev ? { ...next, rows: [...prev.rows, ...next.rows] } : next);
+      })
+      .catch(() => { if (!controller.signal.aborted) setError(true); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [city, params, geo, geoResuelto, necesitaGeo, order, shop, offset, retry]);
 
-  if (!city) {
-    return (
-      <div className="grid min-h-[40vh] place-items-center px-4 text-center text-ink-soft">
-        Elegí tu ciudad para poder buscar promociones.
-      </div>
-    );
-  }
-
-  const titulo = params.q
-    ? `Resultados para "${params.q}"`
-    : filtrosNombres.length > 0
-      ? filtrosNombres.join(' · ')
-      : params.categoria
-        ? 'Resultados por categoría'
-        : 'Todas las promos';
+  const title = q ? 'Resultados para “' + q + '”' : group?.name || filtrosNombres.join(' · ') || 'Todas las promos';
+  const href = (slug?: string) => {
+    const next = new URLSearchParams(params);
+    if (slug) next.set('tipo', slug);
+    else next.delete('tipo');
+    return '/buscar?' + next;
+  };
+  const types = group?.types.filter(t => data?.counts[t.slug] || t === item) ?? [];
+  const selectClass = 'min-w-0 truncate rounded-full border-sand-200 bg-white py-2.5 pl-3 pr-8 text-sm font-medium focus:border-brand focus:ring-brand';
+  const chip = (active: boolean) => 'rounded-full border px-3 py-2 text-[13px] font-semibold transition ' +
+    (active ? 'border-brand bg-brand text-white' : 'border-sand-200 bg-white hover:border-brand/50');
+  if (city === null) return <p className="p-8 text-center">Elegí tu ciudad para buscar promociones.</p>;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
-      <h1 className="mb-4 text-lg font-semibold">{titulo}</h1>
-
-      {loading ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-52 animate-pulse rounded-card bg-sand-200" />
+    <div className="mx-auto max-w-6xl px-4 py-5">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="min-w-0 break-words text-xl font-bold tracking-tight sm:text-2xl">{title}</h1>
+        {(q || group || params.has('filtro')) && <a href="/buscar" className="shrink-0 text-sm font-semibold text-brand">Ver todo</a>}
+      </div>
+      {group && types.length > 0 && (
+        <nav aria-label="Tipos de producto" className="mt-3 flex flex-wrap gap-2">
+          <a href={href()} className={chip(!item)} aria-current={!item ? 'page' : undefined}>Todo <span className="font-normal opacity-80">{data?.groupTotal}</span></a>
+          {types.map(t => (
+            <a key={t.slug} href={href(t.slug)} className={chip(t === item)}
+              aria-current={t === item ? 'page' : undefined} title={t.examples || undefined}>
+              {t.name} <span className="ml-1 font-normal opacity-80">{data?.counts[t.slug] ?? 0}</span>
+            </a>
           ))}
-        </div>
-      ) : results.length > 0 ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {results.map((p) => (
-            <PromoCardReact key={p.id} promo={p} />
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-ink-soft">
-          {necesitaGeo
-            ? 'No encontramos promociones cerca tuyo.'
-            : 'No encontramos promociones que coincidan con tu búsqueda.'}
-        </p>
+        </nav>
       )}
+      {data && data.shops.length > 0 && (
+        <>
+          <p className="mt-3 text-sm text-ink-soft" aria-live="polite">
+            {data.total} {data.total === 1 ? 'promo' : 'promos'} en {shop || data.shops.length === 1 ? '1 comercio' : data.shops.length + ' comercios'}
+          </p>
+          <div className="mt-3 flex gap-2">
+            {data.shops.length > 1 && (
+              <select aria-label="Comercio" className={selectClass + ' flex-1 sm:max-w-xs'} value={shop}
+                onChange={e => { setShop(e.target.value); setOffset(0); }}>
+                <option value="">Todos los comercios</option>
+                {data.shops.map(s => <option key={s.id} value={s.id}>{s.name} ({s.count})</option>)}
+              </select>
+            )}
+            <select aria-label="Ordenar por" className={selectClass} value={order}
+              onChange={e => { setOrder(e.target.value); setOffset(0); }}>
+              <option value="">Relevancia</option>
+              <option value="precio">Menor precio</option>
+              <option value="recientes">Más recientes</option>
+            </select>
+          </div>
+        </>
+      )}
+      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-busy={loading}>
+        {(!loading || offset > 0) && data?.rows.map(p => <HomePromoCard key={p.id} promo={p} showProduct />)}
+        {loading && [1,2,3,4].map(i => <div key={i} className="h-52 animate-pulse rounded-card bg-sand-200" />)}
+      </div>
+      {error ? (
+        <div className="py-6 text-center" role="alert">
+          <p>No pudimos cargar las promociones.</p>
+          <button className="mt-2 font-semibold text-brand" onClick={() => setRetry(retry + 1)}>Reintentar</button>
+        </div>
+      ) : !loading && data && (data.total === 0 ? (
+        <div className="py-8 text-center text-ink-soft">
+          <p>{necesitaGeo && !geo ? 'Activá la ubicación para ver promos cerca tuyo.' : 'No encontramos promos para esta búsqueda.'}</p>
+          <a className="mt-3 inline-block font-semibold text-brand" href={item ? href() : '/buscar'}>
+            {item ? 'Ver toda la categoría' : 'Explorar todas las promos'}
+          </a>
+        </div>
+      ) : data.rows.length < data.total && (
+        <button className="mx-auto my-6 block rounded-full bg-brand px-6 py-3 font-semibold text-white"
+          onClick={() => setOffset(data.rows.length)}>Ver más promos</button>
+      ))}
     </div>
   );
 }

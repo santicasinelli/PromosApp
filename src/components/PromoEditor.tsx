@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { catalog, classifyProduct, groupForName, sellerCategoryName } from '../lib/productCatalog';
 import PromoCardReact from './PromoCardReact';
 import ImageCropper from './ImageCropper';
 import { getSupabaseBrowserClient } from '../lib/supabaseBrowser';
@@ -75,6 +76,10 @@ export default function PromoEditor({
   const [promoId, setPromoId] = useState<string | undefined>(initialId);
   const [form, setForm] = useState<PromoForm>(EMPTY_FORM);
   const [categories, setCategories] = useState<Category[]>([]);
+  const category = categories.find(c => c.id === form.id_categoria);
+  const product = classifyProduct(form.nombre, groupForName(category?.nombre ?? ''));
+  const group = catalog.find(g => g.slug === product.group);
+  const productType = group?.types.find(t => t.slug === product.item);
   const [ofertas, setOfertas] = useState<Oferta[]>([]);
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [ready, setReady] = useState(false);
@@ -516,10 +521,15 @@ export default function PromoEditor({
                 <option value="">Elegí una categoría</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.nombre}
+                    {sellerCategoryName(c.nombre)}
                   </option>
                 ))}
               </select>
+              {category && group && (
+                <p className="mt-2 text-center text-sm text-ink-soft">
+                  En el buscador se muestra en <strong>{group.name}{productType && ' › ' + productType.name}</strong>
+                </p>
+              )}
               {!form.id_categoria && (
                 <p className="mt-1 text-xs text-red-600">
                   Elegí una categoría para publicar la promo.
