@@ -1,15 +1,10 @@
 ---
 import SearchBar from './SearchBar.astro';
-import CategoryBar from './CategoryBar.astro';
 
 interface Props {
   showSearch?: boolean;
-  showCategories?: boolean;
 }
-const {
-  showSearch = false,
-  showCategories = false,
-} = Astro.props;
+const { showSearch = false } = Astro.props;
 
 // Nota: esta página se cachea públicamente, así que el label de ciudad NO
 // se resuelve server-side (quedaría "pegado" para todos los visitantes
@@ -18,7 +13,6 @@ const {
 
 const pathname = Astro.url.pathname;
 const isHome = pathname === '/';
-const selectedCategoryId = Astro.url.searchParams.get('categoria');
 const isReels = pathname === '/reels';
 const isActive = (base: string) =>
   base === '/' ? pathname === '/' : pathname === base || pathname.startsWith(`${base}/`);
@@ -35,13 +29,12 @@ const bottomNavLinkClass = (active: boolean) =>
 {/* En /reels la pantalla es inmersiva: se oculta el header superior pero se
     mantiene la barra de navegación inferior. */}
 {!isReels && (
-<header class:list={['sticky top-0 z-30 mobile-gap-fix pt-[env(safe-area-inset-top)]',
-  isHome ? 'home-header bg-brand text-white' : 'border-b border-sand-200 bg-white text-ink']}>
+<header class="home-header sticky top-0 z-30 mobile-gap-fix bg-brand pt-[env(safe-area-inset-top)] text-white">
 
   <div class="relative z-10">
     <div class:list={['mx-auto max-w-6xl px-4 sm:py-2.5', isHome ? 'py-1 sm:px-6' : 'py-2']}>
       <div class="relative flex items-center gap-x-2 sm:gap-x-6">
-        <a href="/" class:list={['shrink-0', isHome && 'home-logo']}>
+        <a href="/" class="home-logo shrink-0">
           <img src="/logo.webp" alt="PromosApp" width="1366" height="277" class="block h-8 w-auto object-contain sm:h-11" />
         </a>
 
@@ -69,8 +62,7 @@ const bottomNavLinkClass = (active: boolean) =>
             href="/notificaciones"
             aria-label="Notificaciones"
             title="Notificaciones"
-            class:list={['relative grid h-10 w-10 shrink-0 place-items-center rounded-full transition-colors active:scale-95',
-              isHome ? 'hover:bg-white/15' : 'text-ink hover:bg-sand-100 hover:text-brand']}
+            class="relative grid h-10 w-10 shrink-0 place-items-center rounded-full text-white transition-colors hover:bg-white/15 active:scale-95"
           >
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-[22px] w-[22px]" aria-hidden="true">
               <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
@@ -86,10 +78,6 @@ const bottomNavLinkClass = (active: boolean) =>
 
       {showSearch && <SearchBar class="mt-2" />}
     </div>
-
-    {showCategories && (
-      <CategoryBar selectedId={selectedCategoryId} />
-    )}
   </div>
 </header>
 )}

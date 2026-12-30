@@ -66,6 +66,16 @@ test('Compara todos los comercios antes de paginar y deja los precios desconocid
   assert.equal(search({ group: 'hogar', item: 'limpieza' }).counts.plantas, 1);
 });
 
+test('Ordena por vencimiento y por cercanía, dejando los datos faltantes al final', () => {
+  const source = [
+    product('a', 'Detergente', 'Uno', 1500, { vence: '2027-01-10T03:00:00Z', distance_m: 3000 }),
+    product('b', 'Detergente', 'Dos', 1100, { vence: '2027-01-02T03:00:00Z', distance_m: 500 }),
+    product('c', 'Detergente', 'Tres', null, { vence: null, distance_m: null }),
+  ];
+  assert.deepEqual(search({ order: 'vencimiento' }, source).rows.map(r => r.id), ['b', 'a', 'c']);
+  assert.deepEqual(search({ order: 'cercanos' }, source).rows.map(r => r.id), ['b', 'a', 'c']);
+});
+
 test('Hoy respeta la fecha argentina y se combina con distancia y otras condiciones', () => {
   const source = [3, 4].map(d => product(String(d), 'Queso', 'Uno', 800, {
     filtros: ['online'], distance_m: 700, dias_validos: { modo: 'semana', dias: [d] },

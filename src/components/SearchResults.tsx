@@ -23,6 +23,7 @@ function Results({ search }: { search: string }) {
   const [offset, setOffset] = useState(0);
   const [retry, setRetry] = useState(0);
   const necesitaGeo = params.getAll('filtro').some(f => FILTROS_GEOLOCALIZADOS.has(f));
+  const necesitaCoords = necesitaGeo || order === 'cercanos';
 
   useEffect(() => {
     const cookie = document.cookie.match(/(?:^|; )promosapp_city=([^;]+)/);
@@ -44,7 +45,22 @@ function Results({ search }: { search: string }) {
   const [geoResuelto, setGeoResuelto] = useState(false);
 
   useEffect(() => {
-    if (!necesitaGeo || geoResuelto) return;
+    if (!necesitaCoords || geoResuelto) return;
+    // Reutilizamos la ubicación ya guardada al elegir ciudad o abrir el mapa
+    // para no volver a pedir permiso solo por ordenar por cercanía.
+    try {
+      const raw = localStorage.getItem('promosapp_coords');
+      if (raw) {
+        const cached = JSON.parse(raw);
+        if (typeof cached?.lat === 'number' && typeof cached?.lon === 'number') {
+          setGeo({ lat: cached.lat, lon: cached.lon });
+          setGeoResuelto(true);
+          return;
+        }
+      }
+    } catch {
+      /* ignore */
+    }
     if (!navigator.geolocation) {
       setGeoResuelto(true);
       return;
@@ -57,10 +73,10 @@ function Results({ search }: { search: string }) {
       () => setGeoResuelto(true),
       { timeout: 8000, maximumAge: 300_000 }
     );
-  }, [necesitaGeo, geoResuelto]);
+  }, [necesitaCoords, geoResuelto]);
 
   useEffect(() => {
-    if (!city || (necesitaGeo && !geoResuelto)) return;
+    if (!city || (necesitaCoords && !geoResuelto)) return;
     const controller = new AbortController();
     const qs = new URLSearchParams({ ciudad: city, catalogo: '1', limite: '24', desde: String(offset) });
     for (const key of ['q', 'categoria', 'tipo', 'filtro']) {
@@ -68,10 +84,10 @@ function Results({ search }: { search: string }) {
     }
     if (order) qs.set('orden', order);
     if (shop) qs.set('comercio', shop);
-    if (necesitaGeo && geo) {
+    if (necesitaCoords && geo) {
       qs.set('lat', String(geo.lat));
       qs.set('lon', String(geo.lon));
-      qs.set('radio', String(RADIO_CERCA_TUYO_M));
+      if (necesitaGeo) qs.set('radio', String(RADIO_CERCA_TUYO_M));
     }
     setLoading(true);
     setError(false);
@@ -87,7 +103,7 @@ function Results({ search }: { search: string }) {
       .catch(() => { if (!controller.signal.aborted) setError(true); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [city, params, geo, geoResuelto, necesitaGeo, order, shop, offset, retry]);
+  }, [city, params, geo, geoResuelto, necesitaGeo, necesitaCoords, order, shop, offset, retry]);
 
   const title = q ? 'Resultados para “' + q + '”' : group?.name || filtrosNombres.join(' · ') || 'Todas las promos';
   const href = (slug?: string) => {
@@ -137,8 +153,15 @@ function Results({ search }: { search: string }) {
               <option value="">Relevancia</option>
               <option value="precio">Menor precio</option>
               <option value="recientes">Más recientes</option>
+              <option value="vencimiento">Por vencimiento</option>
+              <option value="cercanos">Más cercanos</option>
             </select>
           </div>
+          {order === 'cercanos' && geoResuelto && !geo && (
+            <p className="mt-2 text-xs text-ink-soft">
+              Activá tu ubicación para ordenar por cercanía.
+            </p>
+          )}
         </>
       )}
       <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-busy={loading}>

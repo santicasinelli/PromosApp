@@ -75,7 +75,7 @@ export const catalog = [
     type('deportivo', 'Equipamiento deportivo', /\b(pelotas?|raquetas?|pesas?|mancuernas?|deport\w*)\b/),
     type('suplementos', 'Suplementos', /\b(suplementos?|proteinas?|creatina)\b/),
   ] },
-  { slug: 'salidas', name: 'Salidas y ocio', photo: 10, types: [
+  { slug: 'salidas', name: 'Entretenimiento', photo: 10, types: [
     type('cine', 'Cine y espectáculos', /\b(cine|teatro|entradas?|recital\w*|shows?|pochoclos)\b/),
     type('actividades', 'Juegos y actividades', /\b(bowling|escape room|juegos?|parques?|excursiones?)\b/),
   ] },

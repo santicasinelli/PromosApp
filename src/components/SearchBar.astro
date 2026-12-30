@@ -14,16 +14,6 @@ const { home = false, class: className = '' } = Astro.props;
   transition:name="search-bar"
   class={`relative w-full ${className}`}
 >
-  <button
-    type="submit"
-    aria-label="Buscar"
-    class="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-soft transition-colors hover:text-brand"
-  >
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" class="h-5 w-5" aria-hidden="true">
-      <circle cx="11" cy="11" r="7"/>
-      <path d="m21 21-4.3-4.3"/>
-    </svg>
-  </button>
   <input
     type="search"
     name="q"
@@ -31,28 +21,30 @@ const { home = false, class: className = '' } = Astro.props;
     value={home ? '' : Astro.url.searchParams.get('q') ?? ''}
     placeholder={home ? 'Marcas, productos o promos' : 'Buscar marcas, productos o promos'}
     aria-label="Buscar marcas, productos o promos"
-    class="h-11 w-full rounded-full border border-sand-200 bg-white pl-11 pr-4 text-base text-ink shadow-[0_4px_16px_-4px_rgba(35,31,26,0.18),0_1px_3px_rgba(35,31,26,0.08)] placeholder:text-ink-soft/60 focus:border-brand-light focus:outline-none focus:ring-2 focus:ring-brand-light sm:h-12 sm:text-sm"
+    class="h-11 w-full rounded-full border-0 bg-white text-base text-ink shadow-[0_4px_16px_-4px_rgba(35,31,26,0.18),0_1px_3px_rgba(35,31,26,0.08)] focus:outline-none focus:ring-2 focus:ring-brand-light sm:h-12"
   />
+  <button
+    type="submit"
+    aria-label="Buscar"
+    class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-[#ef1619] text-white transition-colors hover:bg-[#bd0712]"
+  >
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" class="h-5 w-5" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"/>
+      <path d="m21 21-4.3-4.3"/>
+    </svg>
+  </button>
 </form>
 
 <style>
-  #search-bar[data-home] input {
+  #search-bar input {
     padding-inline: 1.25rem 3rem;
-    border: 0;
     font-size: 16px;
   }
-  #search-bar[data-home] input::placeholder { color: #76716e; font-size: 0.92rem; }
+  #search-bar input::placeholder { color: #76716e; font-size: 0.92rem; }
   @media (max-width: 359px) {
-    #search-bar[data-home] input { padding-inline: 14px 40px; }
-    #search-bar[data-home] input::placeholder { font-size: 13px; }
+    #search-bar input { padding-inline: 14px 40px; }
+    #search-bar input::placeholder { font-size: 13px; }
   }
-  #search-bar[data-home] button[type='submit'] {
-    left: auto;
-    right: 4px;
-    background: #ef1619;
-    color: white;
-  }
-  #search-bar[data-home] button:hover { background: #bd0712; }
 
   /* Quita la decoración nativa de input[type=search] (botón ✕ azulado de WebKit) */
   #search-bar input[type='search']::-webkit-search-cancel-button,

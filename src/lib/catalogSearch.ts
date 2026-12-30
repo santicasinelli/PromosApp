@@ -113,6 +113,14 @@ export function searchCatalog(entries: Entry[], query: Query, now = Date.now()) 
     const price = (x.card.promo_price ?? Infinity) - (y.card.promo_price ?? Infinity);
     if (query.order === 'precio' && price) return price;
     if (query.order === 'recientes' && x.created !== y.created) return y.created - x.created;
+    if (query.order === 'vencimiento' && x.end !== y.end) {
+      return x.end === Infinity ? 1 : y.end === Infinity ? -1 : x.end - y.end;
+    }
+    if (query.order === 'cercanos') {
+      const dx = x.card.distance_m ?? Infinity;
+      const dy = y.card.distance_m ?? Infinity;
+      if (dx !== dy) return dx === Infinity ? 1 : dy === Infinity ? -1 : dx - dy;
+    }
     if (!terms.length && !query.group) {
       const featured = Number(y.card.is_gold) - Number(x.card.is_gold);
       if (featured) return featured;

@@ -2,6 +2,7 @@
 import { ClientRouter } from 'astro:transitions';
 import '../styles/global.css';
 import Header from '../components/Header.astro';
+import CategoryBar from '../components/CategoryBar.astro';
 import Footer from '../components/Footer.astro';
 import CityGate from '../components/CityGate.tsx';
 import PromoDrawer from '../components/PromoDrawer.tsx';
@@ -51,13 +52,11 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
        padding reserva su alto (+ safe area) para que el final del contenido
        no quede tapado. -->
   <body class="min-h-dvh flex flex-col pb-[calc(var(--u)*14+1px+env(safe-area-inset-bottom))]">
-    {showHeader && (
-      <Header
-        showSearch={showSearch}
-        showCategories={showCategories}
-      />
-    )}
+    {showHeader && <Header showSearch={showSearch} />}
     <div class="relative isolate flex flex-1 flex-col bg-[#F8F8F8]">
+      {showHeader && showCategories && (
+        <CategoryBar selectedId={Astro.url.searchParams.get('categoria')} />
+      )}
       <slot />
     </div>
     {showFooter && <Footer />}
