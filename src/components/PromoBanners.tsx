@@ -1,4 +1,10 @@
-import { useEffect, useState } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 
 const banners = [
   {
@@ -39,13 +45,17 @@ interface Props {
 export default function PromoBanners({ links }: Props) {
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [failedImages, setFailedImages] = useState<PromoId[]>([]);
+  const dragRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const swipedRef = useRef(false);
   const banner = banners[active];
 
   // Sin flechas visibles, las promociones rotan solas. Se pausa al pasar el
-  // mouse o al enfocar un link, y respeta prefers-reduced-motion.
+  // mouse, al enfocar un link o mientras se desliza, y respeta
+  // prefers-reduced-motion.
   useEffect(() => {
-    if (paused) return;
+    if (paused || dragging) return;
     if (typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       return;
     }
@@ -53,7 +63,58 @@ export default function PromoBanners({ links }: Props) {
       setActive((index) => (index + 1) % banners.length);
     }, 5500);
     return () => window.clearInterval(timer);
-  }, [paused]);
+  }, [paused, dragging]);
+
+  const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!e.isPrimary) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const target = e.target as Element;
+    try {
+      target.setPointerCapture(e.pointerId);
+    } catch {
+      // Si el navegador no permite capturar el puntero, seguimos igual.
+    }
+    dragRef.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    swipedRef.current = false;
+    setDragging(true);
+  };
+
+  const handlePointerUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== e.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
+
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    // Solo cambia de banner con un gesto claramente horizontal.
+    if (Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy)) return;
+
+    swipedRef.current = true;
+    setActive(
+      (index) => (index + (dx < 0 ? 1 : -1) + banners.length) % banners.length,
+    );
+  };
+
+  const handlePointerCancel = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (dragRef.current?.id !== e.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
+  };
+
+  const handleLostPointerCapture = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (dragRef.current?.id !== e.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
+  };
+
+  // Evita que el enlace se abra al terminar un deslizamiento sobre él.
+  const handleClickCapture = (e: ReactMouseEvent<HTMLDivElement>) => {
+    if (!swipedRef.current) return;
+    e.preventDefault();
+    e.stopPropagation();
+    swipedRef.current = false;
+  };
 
   return (
     <section
@@ -61,12 +122,17 @@ export default function PromoBanners({ links }: Props) {
       className="mx-auto w-full max-w-4xl px-4 py-2"
     >
       <div
-        className="relative isolate flex min-h-[210px] items-center overflow-hidden rounded-[22px] px-4 py-4 sm:min-h-[360px] sm:rounded-[26px] sm:px-9 sm:py-7"
+        className={`relative isolate flex min-h-[210px] touch-pan-y items-center overflow-hidden rounded-[22px] px-4 py-4 sm:min-h-[360px] sm:rounded-[26px] sm:px-9 sm:py-7 ${dragging ? 'select-none' : ''}`}
         style={{ background: banner.background }}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         onFocusCapture={() => setPaused(true)}
         onBlurCapture={() => setPaused(false)}
+        onPointerDown={handlePointerDown}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onLostPointerCapture={handleLostPointerCapture}
+        onClickCapture={handleClickCapture}
       >
         {!failedImages.includes(banner.id) && (
           <img

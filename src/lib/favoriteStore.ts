@@ -17,9 +17,30 @@ function notify() {
   for (const cb of listeners) cb(state);
 }
 
+function readCoords(): { lat: number; lon: number } | null {
+  try {
+    const raw = localStorage.getItem('promosapp_coords');
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed?.lat === 'number' && typeof parsed?.lon === 'number') {
+      return { lat: parsed.lat, lon: parsed.lon };
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
 async function loadFavorites() {
   try {
-    const res = await fetch('/api/favorites');
+    const coords = readCoords();
+    const params = new URLSearchParams();
+    if (coords) {
+      params.set('lat', String(coords.lat));
+      params.set('lon', String(coords.lon));
+    }
+    const query = params.toString();
+    const res = await fetch(`/api/favorites${query ? `?${query}` : ''}`);
     const data = await res.json();
     const favorites: PromoCardData[] = Array.isArray(data.favorites) ? data.favorites : [];
     state = {

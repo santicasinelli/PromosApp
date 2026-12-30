@@ -5,6 +5,7 @@ import CategoryBar from '../components/CategoryBar.astro';
 import HomeFilters from '../components/HomeFilters.astro';
 import PromoBanners from '../components/PromoBanners.tsx';
 import CommerceLogos from '../components/CommerceLogos.astro';
+import HomeCommerces from '../components/HomeCommerces.tsx';
 import HomeSections from '../components/HomeSections.tsx';
 import FavoritesSection from '../components/FavoritesSection.tsx';
 import { getCategories, getFilters, filterIconUrl, logoUrl } from '../lib/promos';
@@ -75,6 +76,7 @@ const promoBannerLinks = {
     <HomeFilters filters={homeFilters} />
     <CommerceLogos comercios={comerciosLogos} />
     <PromoBanners client:load links={promoBannerLinks} />
+    <HomeCommerces client:load />
     <FavoritesSection client:load />
     <HomeSections client:load />
   </main>

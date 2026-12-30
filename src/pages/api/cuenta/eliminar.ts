@@ -34,7 +34,7 @@ export const POST: APIRoute = async ({ cookies }) => {
   // los archivos (logos y fotos de promos) también.
   const { data: comercios } = await admin
     .from('comercio')
-    .select('id, logo_path')
+    .select('id, logo_path, banner_path')
     .eq('id_vendedor', user.id);
   const comercioIds = (comercios ?? []).map((c) => c.id);
 
@@ -63,6 +63,20 @@ export const POST: APIRoute = async ({ cookies }) => {
   const logoPaths = (comercios ?? []).map((c) => c.logo_path).filter(Boolean) as string[];
   if (logoPaths.length > 0) {
     await admin.storage.from('logos').remove(logoPaths.map((p) => storagePathFromUrl(p, 'logos')));
+  }
+  const bannerPaths = (comercios ?? [])
+    .map((c) => c.banner_path)
+    .filter(
+      (p): p is string =>
+        typeof p === 'string' &&
+        p.length > 0 &&
+        !/^https?:\/\//i.test(p) &&
+        !p.startsWith('/'),
+    );
+  if (bannerPaths.length > 0) {
+    await admin.storage
+      .from('comercio-banners')
+      .remove(bannerPaths.map((p) => storagePathFromUrl(p, 'comercio-banners')));
   }
 
   // Eliminamos el auth user: ya no hay forma de iniciar sesión.

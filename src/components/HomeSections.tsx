@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import PromoCardReact from './PromoCardReact';
+import HomePromoCard from './HomePromoCard';
 import type { PromoCardData } from '../lib/promos';
 
 interface Sections {
@@ -49,8 +49,8 @@ function Row({
               className="carousel-track flex snap-x gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {row.map((p) => (
-                <div key={p.id} className="w-40 shrink-0 snap-start sm:w-56">
-                  <PromoCardReact promo={p} elevated />
+                <div key={p.id} className="w-44 shrink-0 snap-start sm:w-60">
+                  <HomePromoCard promo={p} />
                 </div>
               ))}
             </div>
@@ -75,7 +75,7 @@ function SkeletonRow() {
         {[0, 1].map((r) => (
           <div key={r} className="carousel-track flex gap-3 overflow-hidden">
             {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-56 w-40 shrink-0 animate-pulse rounded-card bg-sand-200 sm:h-72 sm:w-56" />
+              <div key={i} className="h-80 w-44 shrink-0 animate-pulse rounded-2xl bg-sand-200 sm:h-[25rem] sm:w-60" />
             ))}
           </div>
         ))}

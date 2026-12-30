@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import PromoCardReact from './PromoCardReact';
+import HomePromoCard from './HomePromoCard';
 import type { PromoCardData } from '../lib/promos';
 import { subscribeFavorites } from '../lib/favoriteStore';
 
@@ -30,8 +30,8 @@ export default function FavoritesSection() {
       </div>
       <div className="carousel-track flex snap-x gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {state.favorites.map((p) => (
-          <div key={p.id} className="w-40 shrink-0 snap-start sm:w-56">
-            <PromoCardReact promo={p} elevated />
+          <div key={p.id} className="w-44 shrink-0 snap-start sm:w-60">
+            <HomePromoCard promo={p} />
           </div>
         ))}
       </div>

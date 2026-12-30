@@ -15,7 +15,7 @@ const FAVORITE_FIELDS = `
   )
 `;
 
-export const GET: APIRoute = async ({ locals }) => {
+export const GET: APIRoute = async ({ locals, url }) => {
   const { user, supabase } = locals;
 
   if (!user) {
@@ -38,10 +38,36 @@ export const GET: APIRoute = async ({ locals }) => {
     });
   }
 
-  const favorites = (data ?? [])
+  let favorites = (data ?? [])
     .map((f: any) => f.promo as EmbeddedPromoRow | null)
     .filter((p): p is EmbeddedPromoRow => !!p)
     .map((p) => mapEmbeddedPromo(p, supabase));
+
+  // Distancia desde la ubicación del usuario (si la compartió) a la dirección
+  // más cercana de cada comercio, sin importar la ciudad de la promo.
+  const lat = Number.parseFloat(url.searchParams.get('lat') ?? '');
+  const lon = Number.parseFloat(url.searchParams.get('lon') ?? '');
+  const hasCoords = Number.isFinite(lat) && Number.isFinite(lon);
+
+  if (hasCoords && favorites.length > 0) {
+    const { data: distances } = await supabase.rpc('promosapp_distancias_promos', {
+      p_ids: favorites.map((f) => f.id),
+      p_lat: lat,
+      p_lon: lon,
+    });
+
+    if (Array.isArray(distances)) {
+      const byId = new Map<string, number>(
+        distances
+          .filter((row: any) => typeof row?.distance_m === 'number')
+          .map((row: any) => [row.id as string, row.distance_m as number]),
+      );
+      favorites = favorites.map((f) => {
+        const distance_m = byId.get(f.id);
+        return distance_m != null ? { ...f, distance_m } : f;
+      });
+    }
+  }
 
   return new Response(JSON.stringify({ authenticated: true, favorites }), {
     status: 200,

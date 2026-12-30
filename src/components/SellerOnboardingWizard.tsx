@@ -376,8 +376,8 @@ const STEPS = [
     desc: "Cargá las direcciones de tus locales (o tu web si sos solo online). Podés agregar más de una.",
   },
   {
-    title: "Subí tu logo",
-    desc: "Un logo atractivo hace que tu comercio sea más memorable.",
+    title: "Subí tu logo y banner",
+    desc: "El logo y un banner atractivo hacen que tu comercio se destaque en la Home.",
   },
   {
     title: "Describí tu comercio",
@@ -410,6 +410,20 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
     return data.publicUrl;
   };
 
+  const getBannerUrl = (path: string | null | undefined): string | null => {
+    if (!path) return null;
+    if (
+      path.startsWith("http") ||
+      path.startsWith("/") ||
+      path.startsWith("data:") ||
+      path.startsWith("blob:")
+    ) {
+      return path;
+    }
+    const { data } = supabase.storage.from("comercio-banners").getPublicUrl(path);
+    return data.publicUrl;
+  };
+
   // Pasos 0..TOTAL_STEPS-1 + pantalla final (paso TOTAL_STEPS)
   const [step, setStep] = useState(
     initialSection === "promos-bancarias" ? BANK_PROMOS_STEP : 0,
@@ -433,10 +447,12 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
   // `comercio.web` (no es un canal de contacto) y la muestra la ficha.
   const [webUrl, setWebUrl] = useState("");
 
-  // Paso 2: Logo
+  // Paso 2: Logo y banner
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const [cropLogoFile, setCropLogoFile] = useState<File | null>(null);
+  const [bannerFile, setBannerFile] = useState<File | null>(null);
+  const [bannerPreview, setBannerPreview] = useState<string | null>(null);
 
   // Paso 3: Descripción
   const [descripcion, setDescripcion] = useState("");
@@ -474,7 +490,7 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
       const { data: comercio } = await supabase
         .from("comercio")
         .select(
-          "nombre, descripcion, logo_path, online, web, direcciones:comercio_direccion ( es_principal, orden, direccion:direccion ( id, calle, nro, ciudad:ciudad ( id, nombre ) ) )",
+          "nombre, descripcion, logo_path, banner_path, online, web, direcciones:comercio_direccion ( es_principal, orden, direccion:direccion ( id, calle, nro, ciudad:ciudad ( id, nombre ) ) )",
         )
         .eq("id", comercioId)
         .single();
@@ -483,6 +499,9 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
         if (comercio.nombre) setNombre(comercio.nombre);
         setDescripcion(comercio.descripcion || "");
         if (comercio.logo_path) setLogoPreview(getLogoUrl(comercio.logo_path));
+        if ((comercio as any).banner_path) {
+          setBannerPreview(getBannerUrl((comercio as any).banner_path));
+        }
         setEsOnline(comercio.online === true);
         setWebUrl((comercio as any).web ?? "");
 
@@ -625,6 +644,23 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
     });
     setLogoFile(file);
     setLogoPreview(URL.createObjectURL(blob));
+  };
+
+  const handleBannerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!LOGO_ALLOWED_TYPES.includes(file.type)) {
+      setError("Formato no permitido. Usá JPG, PNG o WebP.");
+      return;
+    }
+    if (file.size > LOGO_MAX_FILE_SIZE) {
+      setError("El banner supera los 5 MB.");
+      return;
+    }
+    setError(null);
+    setBannerFile(file);
+    setBannerPreview(URL.createObjectURL(file));
   };
 
   const addContacto = () => {
@@ -975,6 +1011,29 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
             if (updateError) throw updateError;
             setLogoFile(null);
           }
+          if (bannerFile) {
+            const blob = await toWebpBlob(bannerFile, {
+              maxSize: 1200,
+              quality: 0.85,
+            });
+            const isWebp = blob.type === "image/webp";
+            const fileExt = isWebp ? "webp" : bannerFile.name.split(".").pop();
+            const fileName = `banner-${comercioId}-${Date.now()}.${fileExt}`;
+            const { error: uploadError } = await supabase.storage
+              .from("comercio-banners")
+              .upload(fileName, blob, {
+                contentType: blob.type || "image/webp",
+                upsert: true,
+              });
+            if (uploadError) throw uploadError;
+            const { error: updateError } = await supabase
+              .from("comercio")
+              .update({ banner_path: fileName })
+              .eq("id", comercioId);
+            if (updateError) throw updateError;
+            setBannerFile(null);
+            setBannerPreview(getBannerUrl(fileName));
+          }
           break;
         }
         case 3: {
@@ -1243,49 +1302,85 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
       );
     }
 
-    // Paso 2: Logo
+    // Paso 2: Logo y banner
     if (step === 2) {
       return (
-        <div>
-          <label className="block text-sm font-medium text-gray-700">
-            Logo de tu comercio
-          </label>
-          <div className="mt-1 flex items-center space-x-4">
-            {logoPreview ? (
+        <div className="space-y-6">
+          <div>
+            <label className="block text-sm font-medium text-gray-700">
+              Logo de tu comercio
+            </label>
+            <div className="mt-1 flex items-center space-x-4">
+              {logoPreview ? (
+                <img
+                  src={getLogoUrl(logoPreview) ?? logoPreview}
+                  alt="Logo preview"
+                  className="h-20 w-20 rounded-lg object-cover"
+                />
+              ) : (
+                <div className="h-20 w-20 rounded-lg bg-gray-100 flex items-center justify-center">
+                  <svg
+                    className="h-8 w-8 text-gray-400"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                    />
+                  </svg>
+                </div>
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleLogoChange}
+                className="hidden"
+                id="logo-upload"
+              />
+              <label
+                htmlFor="logo-upload"
+                className="cursor-pointer rounded-md bg-white px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50"
+              >
+                {logoPreview ? "Cambiar logo" : "Subir logo"}
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700">
+              Banner de tu comercio
+            </label>
+            <p className="mt-1 text-xs text-gray-500">
+              Se muestra en la parte superior de tu tarjeta en la Home. Formato
+              recomendado: horizontal (1200 × 540 px).
+            </p>
+            {bannerPreview ? (
               <img
-                src={getLogoUrl(logoPreview) ?? logoPreview}
-                alt="Logo preview"
-                className="h-20 w-20 rounded-lg object-cover"
+                src={getBannerUrl(bannerPreview) ?? bannerPreview}
+                alt="Banner preview"
+                className="mt-2 aspect-[2.2/1] w-full max-w-md rounded-lg object-cover"
               />
             ) : (
-              <div className="h-20 w-20 rounded-lg bg-gray-100 flex items-center justify-center">
-                <svg
-                  className="h-8 w-8 text-gray-400"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                  />
-                </svg>
+              <div className="mt-2 grid aspect-[2.2/1] w-full max-w-md place-items-center rounded-lg border border-dashed border-gray-300 bg-gray-50 text-xs text-gray-400">
+                Sin banner
               </div>
             )}
             <input
               type="file"
-              accept="image/*"
-              onChange={handleLogoChange}
+              accept="image/jpeg,image/png,image/webp"
+              onChange={handleBannerChange}
               className="hidden"
-              id="logo-upload"
+              id="banner-upload"
             />
             <label
-              htmlFor="logo-upload"
-              className="cursor-pointer rounded-md bg-white px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50"
+              htmlFor="banner-upload"
+              className="mt-2 inline-block cursor-pointer rounded-md bg-white px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 hover:bg-gray-50"
             >
-              {logoPreview ? "Cambiar logo" : "Subir logo"}
+              {bannerPreview ? "Cambiar banner" : "Subir banner"}
             </label>
           </div>
         </div>

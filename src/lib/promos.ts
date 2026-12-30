@@ -218,6 +218,16 @@ export function logoUrl(supabase: SupabaseClient, path: string | null | undefine
   return supabase.storage.from(LOGOS_BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
+/** Bucket de Storage con los banners de los comercios para la Home. */
+export const COMMERCE_BANNERS_BUCKET = 'comercio-banners';
+
+/** Path de un banner -> URL pública. Acepta URLs absolutas y paths locales `/...`. */
+export function bannerUrl(supabase: SupabaseClient, path: string | null | undefined): string | null {
+  if (!path) return null;
+  if (/^(https?:)?\/\//i.test(path) || path.startsWith('/')) return path;
+  return supabase.storage.from(COMMERCE_BANNERS_BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
 /** Le resuelve `seller.logo_url` a las filas que vienen de un RPC, que solo
  * traen el path. Devuelve filas nuevas, no muta las originales. */
 export function withSellerLogo<T extends PromoCardData>(supabase: SupabaseClient, rows: T[]): T[] {

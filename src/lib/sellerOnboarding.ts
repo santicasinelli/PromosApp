@@ -33,7 +33,7 @@ export interface OnboardingStatus {
 const STEP_LABELS: Record<OnboardingStepKey, string> = {
   nombre: 'el nombre',
   ubicacion: 'la dirección',
-  logo: 'el logo',
+  logo: 'el logo y el banner',
   descripcion: 'la descripción',
   horarios: 'los horarios',
   contactos: 'un contacto',
@@ -46,7 +46,7 @@ export async function getOnboardingStatus(
   const [comercioRes, horariosRes, contactosRes] = await Promise.all([
     supabase
       .from('comercio')
-      .select('nombre, descripcion, logo_path, online, direcciones:comercio_direccion ( direccion:direccion ( id_ciudad, calle ) )')
+      .select('nombre, descripcion, logo_path, banner_path, online, direcciones:comercio_direccion ( direccion:direccion ( id_ciudad, calle ) )')
       .eq('id', comercioId)
       .maybeSingle(),
     supabase.from('comercio_horario').select('id').eq('id_comercio', comercioId),
@@ -69,7 +69,10 @@ export async function getOnboardingStatus(
   const done: Record<OnboardingStepKey, boolean> = {
     nombre: !!String(comercio?.nombre ?? '').trim(),
     ubicacion: ubicacionDone,
-    logo: !!String(comercio?.logo_path ?? '').trim(),
+    logo: Boolean(
+      String(comercio?.logo_path ?? '').trim() &&
+        String(comercio?.banner_path ?? '').trim(),
+    ),
     descripcion: !!String(comercio?.descripcion ?? '').trim(),
     horarios: comercio?.online ? true : (horariosRes.data?.length ?? 0) > 0,
     contactos: (contactosRes.data?.length ?? 0) > 0,
