@@ -1,18 +1,15 @@
 ---
-import FilterBar from './FilterBar.astro';
 import SearchBar from './SearchBar.astro';
 import CategoryBar from './CategoryBar.astro';
 import type { CategoryData } from '../lib/promos';
 
 interface Props {
   showSearch?: boolean;
-  showFilters?: boolean;
   showCategories?: boolean;
   categories?: CategoryData[];
 }
 const {
   showSearch = false,
-  showFilters = false,
   showCategories = false,
   categories = [],
 } = Astro.props;
@@ -90,12 +87,7 @@ const bottomNavLinkClass = (active: boolean) =>
         </div>
       </div>
 
-      {showSearch && (
-        <SearchBar
-          showFilters={showFilters}
-          class="mt-2 sm:mx-auto sm:max-w-md"
-        />
-      )}
+      {showSearch && <SearchBar class="mt-2" />}
     </div>
 
     {showCategories && categories.length > 0 && (
@@ -172,8 +164,6 @@ const bottomNavLinkClass = (active: boolean) =>
     </a>
   </div>
 </nav>
-
-{showFilters && <FilterBar />}
 
 <script>
   // El header se reemplaza en cada navegación del ClientRouter, pero este

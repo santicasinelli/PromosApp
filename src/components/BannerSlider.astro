@@ -19,149 +19,34 @@ const BANNERS: BannerSlide[] = [
 ];
 ---
 
-<div class="banner-slider mx-auto max-w-md px-4 sm:max-w-lg md:max-w-2xl" data-banner-slider>
-  <div class="relative overflow-hidden rounded-card bg-sand-100 shadow-card" style="touch-action: pan-y" data-banner-viewport>
-    <div
-      class="banner-slider__track flex transition-transform duration-500 ease-out"
-      data-banner-track
-    >
-      {BANNERS.map((b, i) => (
-        <div class="banner-slider__slide w-full shrink-0">
-          {b.type === 'reels' ? (
-            <BannerReels />
-          ) : b.type === 'exclusivas' ? (
-            <BannerExclusivas />
-          ) : b.href ? (
-            <a href={b.href} class="block">
-              <img src={b.src} alt={b.alt} loading="lazy" class="block h-auto w-full" />
-            </a>
-          ) : (
-            <img src={b.src} alt={b.alt} loading="lazy" class="block h-auto w-full" />
-          )}
-        </div>
-      ))}
+<section
+  aria-label="Banners de PromosApp"
+  tabindex="0"
+  class="mx-auto flex max-w-[2280px] snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 py-2 focus-visible:outline-offset-[-2px]"
+  data-banner-slider
+>
+  {BANNERS.map((b) => (
+    <div class="banner-slider__slide shrink-0 snap-start overflow-hidden rounded-card bg-white shadow-card">
+      {b.type === 'reels' ? (
+        <BannerReels />
+      ) : b.type === 'exclusivas' ? (
+        <BannerExclusivas />
+      ) : b.href ? (
+        <a href={b.href} class="block h-full">
+          <img src={b.src} alt={b.alt} loading="lazy" class="h-full w-full object-cover" />
+        </a>
+      ) : (
+        <img src={b.src} alt={b.alt} loading="lazy" class="h-full w-full object-cover" />
+      )}
     </div>
-
-    </div>
-
-  {BANNERS.length > 1 && (
-    <div class="mt-2 flex justify-center gap-1.5">
-      {BANNERS.map((_, i) => (
-        <button
-          type="button"
-          class="banner-slider__dot h-1.5 w-4 rounded-full bg-sand-300 transition-colors hover:bg-sand-200"
-          data-banner-dot={i}
-          aria-label={`Banner ${i + 1}`}
-        />
-      ))}
-    </div>
-  )}
-</div>
+  ))}
+</section>
 
 <style>
-  /* El punto activo tiene que seguir rojo aunque el mouse quede encima después
-     de hacer clic (el `hover:bg-sand-200` le ganaba por especificidad). */
-  .banner-slider__dot.bg-brand,
-  .banner-slider__dot.bg-brand:hover {
-    background-color: #EF1619;
+  .banner-slider__slide {
+    /* En celulares se asoma el siguiente banner para indicar que hay más. */
+    width: min(83vw, 360px);
+    aspect-ratio: 1366 / 357;
+    flex-grow: 1;
   }
 </style>
-
-<script>
-  document.addEventListener('astro:page-load', () => {
-    const root = document.querySelector('[data-banner-slider]');
-    if (!root) return;
-
-    const track = root.querySelector<HTMLElement>('[data-banner-track]');
-    const slides = root.querySelectorAll<HTMLElement>('.banner-slider__slide');
-    if (!track || slides.length < 2) return;
-
-    const dots = root.querySelectorAll<HTMLElement>('[data-banner-dot]');
-
-    let index = 0;
-    let timer: ReturnType<typeof setInterval> | null = null;
-
-    function goTo(i: number) {
-      index = (i + slides.length) % slides.length;
-      track.style.transform = `translateX(-${index * 100}%)`;
-      dots.forEach((d, j) => d.classList.toggle('bg-brand', j === index));
-      dots.forEach((d, j) => d.classList.toggle('bg-sand-300', j !== index));
-    }
-
-    function startAuto() {
-      stopAuto();
-      timer = setInterval(() => goTo(index + 1), 4500);
-    }
-    function stopAuto() {
-      if (timer) clearInterval(timer);
-      timer = null;
-    }
-
-    dots.forEach((d, i) =>
-      d.addEventListener('click', () => { goTo(i); startAuto(); }),
-    );
-
-    root.addEventListener('mouseenter', stopAuto);
-    root.addEventListener('mouseleave', startAuto);
-
-    // Deslizar con el dedo para pasar de banner (solo pantallas táctiles;
-    // en desktop el mouse/trackpad no debe agarrar la imagen ni romper el
-    // scroll de la página).
-    let dragStartX = 0;
-    let dragStartY = 0;
-    let dragDelta = 0;
-    let dragging = false;
-    let horizontal: boolean | null = null;
-
-    const viewport = root.querySelector<HTMLElement>('[data-banner-viewport]');
-
-    function onDown(e: PointerEvent) {
-      if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return;
-      dragging = true;
-      dragStartX = e.clientX;
-      dragStartY = e.clientY;
-      dragDelta = 0;
-      horizontal = null;
-      track.classList.add('transition-none');
-      stopAuto();
-    }
-    function onMove(e: PointerEvent) {
-      if (!dragging) return;
-      const dx = e.clientX - dragStartX;
-      const dy = e.clientY - dragStartY;
-
-      // Esperamos unos px para decidir el eje: si el dedo va en vertical
-      // (scroll de la página), no tocamos el carrusel.
-      if (horizontal === null) {
-        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-        horizontal = Math.abs(dx) > Math.abs(dy);
-        if (!horizontal) {
-          dragging = false;
-          track.classList.remove('transition-none');
-          track.style.transform = `translateX(-${index * 100}%)`;
-          return;
-        }
-      }
-      if (!horizontal) return;
-      dragDelta = dx;
-      track.style.transform = `translateX(calc(-${index * 100}% + ${dragDelta}px))`;
-    }
-    function onUp() {
-      if (!dragging) return;
-      dragging = false;
-      track.classList.remove('transition-none');
-      const threshold = viewport ? viewport.offsetWidth * 0.25 : 50;
-      if (dragDelta <= -threshold) goTo(index + 1);
-      else if (dragDelta >= threshold) goTo(index - 1);
-      else track.style.transform = `translateX(-${index * 100}%)`;
-      startAuto();
-    }
-
-    viewport?.addEventListener('pointerdown', onDown);
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-
-    startAuto();
-  });
-</script>

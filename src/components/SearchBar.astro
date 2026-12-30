@@ -1,14 +1,9 @@
 ---
 interface Props {
-  showFilters?: boolean;
   home?: boolean;
   class?: string;
 }
-const { showFilters = false, home = false, class: className = '' } = Astro.props;
-
-// El botón de filtros del buscador se pinta como activo si la URL ya trae
-// algún filtro (por ejemplo al aterrizar en /buscar?filtro=nuevas).
-const hasActiveFilters = showFilters && Astro.url.searchParams.getAll('filtro').length > 0;
+const { home = false, class: className = '' } = Astro.props;
 ---
 <form
   id="search-bar"
@@ -17,57 +12,25 @@ const hasActiveFilters = showFilters && Astro.url.searchParams.getAll('filtro').
   role="search"
   data-home={home || undefined}
   transition:name="search-bar"
-  class={`w-full ${className}`}
+  class={`relative w-full ${className}`}
 >
-  <div class="flex items-center gap-2.5 sm:gap-3">
-    {/* Campo pill: la lupa a la izquierda sigue siendo el botón de envío. */}
-    <div class="relative min-w-0 flex-1">
-      <button
-        type="submit"
-        aria-label="Buscar"
-        class="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-soft transition-colors hover:text-brand"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" class="h-5 w-5" aria-hidden="true">
-          <circle cx="11" cy="11" r="7"/>
-          <path d="m21 21-4.3-4.3"/>
-        </svg>
-      </button>
-      <input
-        type="search"
-        name="q"
-        placeholder={home ? 'Marcas, productos o promos' : 'Buscar marcas, productos o promos'}
-        aria-label="Buscar marcas, productos o promos"
-        class="h-11 w-full rounded-full border border-sand-200 bg-white pl-11 pr-4 text-base text-ink shadow-[0_4px_16px_-4px_rgba(35,31,26,0.18),0_1px_3px_rgba(35,31,26,0.08)] placeholder:text-ink-soft/60 focus:border-brand-light focus:outline-none focus:ring-2 focus:ring-brand-light sm:h-12 sm:text-sm"
-      />
-    </div>
-
-    {/* Botón de filtros: círculo rojo de marca, separado del campo. */}
-    {showFilters && (
-      <button
-        type="button"
-        data-filter-open
-        aria-label="Abrir filtros"
-        aria-haspopup="dialog"
-        aria-expanded="false"
-        aria-controls="filter-panel"
-        class={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white shadow-[0_4px_12px_-2px_rgba(239,22,25,0.45)] transition-all hover:bg-brand-dark active:scale-95 sm:h-12 sm:w-12 ${
-          hasActiveFilters ? 'ring-2 ring-brand/35 ring-offset-2' : ''
-        }`}
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5" aria-hidden="true">
-          <line x1="21" x2="14" y1="4" y2="4"/>
-          <line x1="10" x2="3" y1="4" y2="4"/>
-          <line x1="21" x2="12" y1="12" y2="12"/>
-          <line x1="8" x2="3" y1="12" y2="12"/>
-          <line x1="21" x2="16" y1="20" y2="20"/>
-          <line x1="12" x2="3" y1="20" y2="20"/>
-          <line x1="14" x2="14" y1="2" y2="6"/>
-          <line x1="8" x2="8" y1="10" y2="14"/>
-          <line x1="16" x2="16" y1="18" y2="22"/>
-        </svg>
-      </button>
-    )}
-  </div>
+  <button
+    type="submit"
+    aria-label="Buscar"
+    class="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-soft transition-colors hover:text-brand"
+  >
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" class="h-5 w-5" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"/>
+      <path d="m21 21-4.3-4.3"/>
+    </svg>
+  </button>
+  <input
+    type="search"
+    name="q"
+    placeholder={home ? 'Marcas, productos o promos' : 'Buscar marcas, productos o promos'}
+    aria-label="Buscar marcas, productos o promos"
+    class="h-11 w-full rounded-full border border-sand-200 bg-white pl-11 pr-4 text-base text-ink shadow-[0_4px_16px_-4px_rgba(35,31,26,0.18),0_1px_3px_rgba(35,31,26,0.08)] placeholder:text-ink-soft/60 focus:border-brand-light focus:outline-none focus:ring-2 focus:ring-brand-light sm:h-12 sm:text-sm"
+  />
 </form>
 
 <style>
@@ -86,12 +49,6 @@ const hasActiveFilters = showFilters && Astro.url.searchParams.getAll('filtro').
     right: 4px;
     background: #ef1619;
     color: white;
-  }
-  #search-bar[data-home] [data-filter-open] {
-    background: rgb(155 0 8 / 24%);
-    border: 1px solid rgb(255 255 255 / 48%);
-    box-shadow: none;
-    outline-color: white;
   }
   #search-bar[data-home] button:hover { background: #bd0712; }
 

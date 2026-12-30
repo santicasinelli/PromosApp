@@ -17,8 +17,6 @@ interface Props {
   /** Muestra la barra de categorías debajo del buscador (en /buscar). */
   showCategories?: boolean;
   categories?: CategoryData[];
-  /** Muestra el botón de filtros en el buscador y el panel de filtros. */
-  showFilters?: boolean;
   /** Evita que buscadores indexen la página (ej. el panel /admin). */
   noindex?: boolean;
   /** Desactiva el modal obligatorio de ciudad (ej. en /admin, que no depende de ubicación). */
@@ -33,7 +31,6 @@ const {
   showSearch = false,
   showCategories = false,
   categories = [],
-  showFilters = false,
   noindex = false,
   showCityGate = true,
 } = Astro.props;
@@ -60,7 +57,6 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
     {showHeader && (
       <Header
         showSearch={showSearch}
-        showFilters={showFilters}
         showCategories={showCategories}
         categories={categories}
       />

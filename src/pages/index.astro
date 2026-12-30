@@ -1,7 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import HomeHero from '../components/HomeHero.astro';
-import HomeCategories from '../components/HomeCategories.astro';
+import CategoryBar from '../components/CategoryBar.astro';
 import BannerSlider from '../components/BannerSlider.astro';
 import CommerceLogos from '../components/CommerceLogos.astro';
 import HomeSections from '../components/HomeSections.tsx';
@@ -40,14 +40,16 @@ const homeCategories = categories.map((category) => ({
   href: `/buscar?categoria=${category.id}`,
 }));
 ---
-<Layout title="PromosApp — Promociones cerca tuyo" showFilters showFooter>
+<Layout title="PromosApp — Promociones cerca tuyo" showFooter>
   <main class="flex-1 bg-[#F8F8F8]">
     <HomeHero categories={homeCategories} />
-    <HomeCategories categories={homeCategories} comercios={comerciosLogos} />
+    <CategoryBar
+      categories={categories}
+      selectedId={Astro.url.searchParams.get('categoria')}
+      class="pt-3 -mb-3"
+    />
     <CommerceLogos comercios={comerciosLogos} />
-    <div class="pt-4">
-      <BannerSlider />
-    </div>
+    <BannerSlider />
     <FavoritesSection client:load />
     <HomeSections client:load />
   </main>

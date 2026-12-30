@@ -38,7 +38,7 @@ const slides = [
 
 <section class="home-hero bg-brand text-white" aria-label="Promociones destacadas">
   <div class="relative z-10 mx-auto max-w-6xl px-4 pt-1 sm:px-6">
-    <SearchBar showFilters home />
+    <SearchBar home />
   </div>
   <promo-carousel class="relative mx-auto block max-w-6xl" aria-roledescription="carrusel" role="group" aria-label="Banners">
     <div class="stage">
@@ -75,12 +75,6 @@ const slides = [
           <button type="button" aria-label={`Ver banner ${i + 1}, ${slide.label}`} aria-current={i === 0 ? 'true' : undefined}></button>
         ))}
       </div>
-      <button type="button" class="pause" aria-label="Pausar carrusel">
-        <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true">
-          <path class="stop-icon" d="M2 1h3v10H2zM7 1h3v10H7z" />
-          <path class="play-icon" d="M2 1l9 5-9 5z" />
-        </svg>
-      </button>
     </div>
   </promo-carousel>
 </section>
@@ -185,7 +179,7 @@ const slides = [
   [data-id='resto'] .glints { width: 112%; max-width: none; }
   [data-id='cafe'] img { width: 118%; max-width: none; right: -5%; }
   [data-id='exclusivas'] img { width: 117%; max-width: none; right: -3%; }
-  .controls, .dots, .pause { display: flex; align-items: center; }
+  .controls, .dots { display: flex; align-items: center; }
   .controls {
     position: absolute;
     left: 50%;
@@ -215,8 +209,6 @@ const slides = [
     transition: width .25s, background-color .25s;
   }
   .dots [aria-current]::after { width: 16px; background: white; }
-  .pause { position: absolute; right: 100%; width: 32px; height: 32px; }
-  .pause:not([data-paused]) .play-icon, .pause[data-paused] .stop-icon { display: none; }
   @media (min-width: 640px) {
     .slide { padding: 0 4% 26px; }
     .copy { width: 58%; }
@@ -248,7 +240,6 @@ const slides = [
   }
   @media (prefers-reduced-motion: reduce) {
     [data-state='leaving'] { visibility: hidden; }
-    .pause { display: none; }
     .dots button::after { transition: none; }
   }
 </style>
@@ -260,7 +251,6 @@ const slides = [
     connectedCallback() {
       const slides = this.querySelectorAll<HTMLAnchorElement>('.slide');
       const dots = this.querySelectorAll<HTMLButtonElement>('.dots button');
-      const pause = this.querySelector<HTMLButtonElement>('.pause')!;
       const stage = this.querySelector<HTMLElement>('.stage')!;
       const reduced = matchMedia('(prefers-reduced-motion: reduce)');
       const controller = new AbortController();
@@ -274,7 +264,7 @@ const slides = [
       function schedule() {
         clearTimeout(timer);
         if (reduced.matches || document.hidden || hovered || start !== null ||
-            pause.hasAttribute('data-paused') || stage.matches(':focus-within')) return;
+            stage.matches(':focus-within')) return;
         timer = window.setTimeout(() => show(index + 1), 3600);
       }
 
@@ -294,11 +284,6 @@ const slides = [
       };
 
       dots.forEach((dot, i) => dot.addEventListener('click', () => show(i), { signal }));
-      pause.addEventListener('click', () => {
-        const paused = pause.toggleAttribute('data-paused');
-        pause.setAttribute('aria-label', paused ? 'Reanudar carrusel' : 'Pausar carrusel');
-        schedule();
-      }, { signal });
       this.addEventListener('keydown', e => {
         if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
         e.preventDefault();
