@@ -42,7 +42,7 @@ const bottomNavLinkClass = (active: boolean) =>
   isHome ? 'home-header bg-brand text-white' : 'border-b border-sand-200 bg-white text-ink']}>
 
   <div class="relative z-10">
-    <div class="mx-auto max-w-6xl px-4 py-2 sm:py-2.5">
+    <div class:list={['mx-auto max-w-6xl px-4 sm:py-2.5', isHome ? 'py-1 sm:px-6' : 'py-2']}>
       <div class="relative flex items-center gap-x-2 sm:gap-x-6">
         <a href="/" class:list={['shrink-0', isHome && 'home-logo']}>
           <img src="/logo.webp" alt="PromosApp" width="1366" height="277" class="block h-8 w-auto object-contain sm:h-11" />

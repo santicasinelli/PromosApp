@@ -10,9 +10,18 @@ const resto = categories.find(c => c.key === 'utensils');
 const cafe = categories.find(c => c.key === 'coffee');
 const slides = [
   {
+    id: 'exclusivas',
+    label: 'Solo en PromosApp',
+    title: 'Exclusivas',
+    detail: 'Descubrí las promos que solo conseguís en la app.',
+    image: '/mascota_rojo_fuerte_sin_fondo.png',
+    href: '/buscar?filtro=exclusivas',
+  },
+  {
     id: 'resto',
     label: resto?.nombre ?? 'Resto & Bar',
-    title: '¿Pintó una burger?',
+    lead: '¿Pintó una',
+    title: 'burger?',
     detail: 'Encontrá promos para salir a comer cerca tuyo.',
     image: '/banners/burger.webp',
     href: resto?.href ?? '/buscar?q=hamburguesa',
@@ -20,18 +29,11 @@ const slides = [
   {
     id: 'cafe',
     label: cafe?.nombre ?? 'Café & Helado',
-    title: 'Hora de merendar',
+    lead: 'Hora de',
+    title: 'merendar',
     detail: 'Un café, algo dulce y una promo para compartir.',
     image: '/categoria/cafeyhelado.webp',
     href: cafe?.href ?? '/buscar?q=caf%C3%A9',
-  },
-  {
-    id: 'exclusivas',
-    label: 'Solo en PromosApp',
-    title: 'Exclusivas',
-    detail: 'Descubrí las promos que solo conseguís en la app.',
-    image: '/mascota_rojo_fuerte_sin_fondo.png',
-    href: '/buscar?filtro=exclusivas',
   },
 ];
 ---
@@ -40,6 +42,9 @@ const slides = [
   <div class="relative z-10 mx-auto max-w-6xl px-4 pt-1 sm:px-6">
     <SearchBar home />
   </div>
+  <svg class="wave" viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M-100 89 C12 146 94 195 220 195 C442 195 636 22 850 22 C980 22 1050 66 1100 78 V220 H-100Z" fill="#f8f8f8" />
+  </svg>
   <promo-carousel class="relative mx-auto block max-w-6xl" aria-roledescription="carrusel" role="group" aria-label="Banners">
     <div class="stage">
       {slides.map((slide, i) => (
@@ -53,17 +58,29 @@ const slides = [
               ) : <CategoryIcon name={slide.label} size={18} strokeWidth={2.2} />}
               {slide.label}
             </span>
-            <strong>{slide.title}</strong>
+            <strong>
+              {slide.lead && <span class="lead">{slide.lead} </span>}
+              <span class="underlined">
+                {slide.title}
+                <svg viewBox="0 0 200 14" preserveAspectRatio="none" fill="#ffdc56" aria-hidden="true">
+                  <path d="M2 10C55 2 147 -1 198 4Q201 4.4 199 6.3C135 4 60 7 3 14Q-2 14 2 10Z" />
+                </svg>
+              </span>
+            </strong>
             <span class="detail">{slide.detail}</span>
+            <span class="cta">
+              Ver promos
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14m-6-6 6 6-6 6"/>
+              </svg>
+            </span>
           </div>
           <div class="art" aria-hidden="true">
-            <div class="arch"></div>
             <img src={slide.image} alt="" fetchpriority={i === 0 ? 'high' : 'auto'} draggable="false" />
-            <svg class="glints" viewBox="0 0 200 160" fill="#ffdb70">
-              <path d="M20 27Q21 38 30 39Q21 40 20 51Q19 40 10 39Q19 38 20 27M7 21Q8 26 12 27Q8 28 7 33Q6 28 2 27Q6 26 7 21"/>
-              <path d="M159 14Q160 25 170 26Q160 27 159 38Q158 27 148 26Q158 25 159 14" fill="#fff2bf"/>
-              <path d="M30 138Q31 145 37 146Q31 147 30 154Q29 147 23 146Q29 145 30 138" />
-              <circle cx="141" cy="21" r="2" fill="white" />
+            <svg class="glints" viewBox="0 0 200 160" fill="#ffe17e">
+              <path d="M19 29Q20 38 26 39Q20 40 19 49Q18 40 12 39Q18 38 19 29"/>
+              <path d="M47 130Q48 135 51 135Q48 136 47 141Q46 136 43 135Q46 135 47 130"/>
+              <circle cx="155" cy="33" r="1.55" fill="white" />
             </svg>
           </div>
         </a>
@@ -81,13 +98,37 @@ const slides = [
 
 <style>
   .home-hero {
+    --wave-height: clamp(68px, 20vw, 122px);
+    position: relative;
+    isolation: isolate;
     overflow: clip;
-    border-radius: 0 0 clamp(64px, 18vw, 130px) clamp(18px, 5vw, 42px);
-    background-image: linear-gradient(180deg, transparent 12%, #ce0011 115%);
+    background-image:
+      linear-gradient(180deg, #ef1619, transparent 24%),
+      radial-gradient(ellipse 39% 76% at 66% 39%, #ff816b 0%, #ff493c9c 34%, transparent 77%),
+      radial-gradient(ellipse 76% 93% at 55% 22%, #fa0004 20%, #ce0004 69%, #a60003 100%);
+  }
+
+  /* La onda ocupa solo el borde del fondo. Su recorrido no altera el alto
+     del carrusel ni mueve los enlaces o la fila de categorías. */
+  .wave {
+    position: absolute;
+    inset: auto 0 -1px;
+    width: 100%;
+    height: var(--wave-height);
+    overflow: visible;
+    pointer-events: none;
+    transform-origin: 50% 100%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .wave { animation: swell 8s ease-in-out infinite; }
+  }
+  @keyframes swell {
+    0%, 100% { transform: translateX(-3%) scaleY(.98); }
+    50% { transform: translateX(3%) scaleY(1.02); }
   }
   .stage {
     position: relative;
-    height: clamp(172px, 51vw, 288px);
+    height: clamp(192px, 55.4vw, 340px);
     touch-action: pan-y pinch-zoom;
     user-select: none;
   }
@@ -96,127 +137,163 @@ const slides = [
     inset: 0;
     display: flex;
     align-items: center;
-    padding: 0 calc(4 * var(--u)) 5%;
+    padding: 0 calc(4 * var(--u));
     outline-offset: -4px;
     outline-color: white;
     -webkit-user-drag: none;
   }
   [data-state='idle'] { visibility: hidden; }
   [data-state='leaving'] { pointer-events: none; }
-  .copy { position: relative; z-index: 1; width: 60%; }
+  .copy {
+    position: relative;
+    z-index: 1;
+    width: 55%;
+    font-size: clamp(12px, 3.64vw, 21px);
+    line-height: 1.3;
+  }
   .eyebrow {
     display: flex;
     align-items: center;
-    gap: .4em;
-    font-size: clamp(12px, 3.35vw, 17px);
+    gap: .38em;
     font-weight: 700;
-    margin-bottom: .65em;
+    letter-spacing: -.02em;
+    margin-bottom: .45em;
   }
+  .eyebrow svg { width: 1.1em; height: 1.1em; }
+  [data-id='exclusivas'] .eyebrow svg { width: 1.48em; }
   .copy strong {
     display: block;
-    width: fit-content;
-    font-size: clamp(18px, 5.65vw, 54px);
-    letter-spacing: -.04em;
+    font-size: clamp(28px, 8.85vw, 56px);
     font-weight: 800;
-    line-height: 1.1;
-    text-wrap: balance;
+    line-height: .96;
+    letter-spacing: -.055em;
+  }
+  .lead { display: block; }
+  @media (max-width: 639px) {
+    .slide:not([data-id='exclusivas']) .copy { bottom: 2.5%; }
+  }
+  .underlined {
+    position: relative;
+    display: inline-block;
+    transform: rotate(-1.3deg);
+  }
+  .underlined svg {
+    position: absolute;
+    width: 100%;
+    height: .29em;
+    left: 0;
+    top: 98%;
   }
   .detail {
     display: block;
-    margin-top: .55em;
-    font-size: clamp(13px, 3.65vw, 21px);
-    max-width: 25ch;
-    line-height: 1.32;
+    margin-top: 1.1em;
+    max-width: 26ch;
+    letter-spacing: -.018em;
     text-wrap: pretty;
   }
-  [data-id='exclusivas'] strong {
-    background: #ffda43;
-    color: #27190e;
-    border-radius: .32em .23em .36em .2em;
-    padding: .04em .28em .11em;
-    transform: rotate(-2deg);
-    font-size: clamp(26px, 7.8vw, 57px);
+  .cta {
+    display: inline-flex;
+    align-items: center;
+    gap: .46em;
+    margin-top: .62em;
+    padding: .24em .26em .24em .95em;
+    background: white;
+    color: #c21414;
+    border-radius: 999px;
+    box-shadow: 0 4px 12px #73000245;
+    font-weight: 700;
+    line-height: 1;
   }
+  .cta svg {
+    width: 1.58em;
+    height: 1.58em;
+    padding: .22em;
+    background: #ffd8d0;
+    border-radius: 50%;
+  }
+  .slide:is(:hover, :focus-visible) .cta svg { background: #ffc3b8; }
   .art {
     position: absolute;
-    right: -7%;
-    width: 48%;
-    height: 100%;
-    top: 0;
-    display: grid;
-    place-items: center;
+    width: 52%;
+    height: 72%;
+    top: 3%;
+    right: -4%;
+    pointer-events: none;
   }
-  .arch {
-    position: absolute;
-    inset: 0 -100vw 0 24%;
-    background: radial-gradient(ellipse 255px 100% at 100px 65%, #fe5940, #a7081a 87%);
-    border-top-left-radius: 110px;
-    box-shadow: inset 0 0 36px #94041555;
+  /* Los pies quedan un 7.7% por encima del borde del PNG transparente. */
+  [data-id='exclusivas'] .art {
+    top: auto;
+    height: min(40.5vw, 245px);
+    bottom: calc(var(--wave-height) * .84 - min(3.1vw, 19px));
   }
-  .arch::before {
-    content: '';
-    position: absolute;
-    inset: 9px 0 -1px 9px;
-    border: 1px solid #ffd378ad;
-    border-top-left-radius: inherit;
-  }
-  [data-id='resto'] .arch {
-    inset: 5% 0 8% 10%;
-    border-radius: 50%;
-    background: radial-gradient(ellipse, #ffb24a88, transparent 70%);
-    box-shadow: none;
-  }
-  [data-id='resto'] .arch::before { display: none; }
   .art img, .glints {
     position: absolute;
     width: 100%;
     height: 100%;
     object-fit: contain;
-    pointer-events: none;
   }
-  .art img { filter: drop-shadow(0 10px 6px #70030a66); }
-  [data-id='resto'] img { height: 76%; }
-  [data-id='resto'] .glints { width: 112%; max-width: none; }
-  [data-id='cafe'] img { width: 118%; max-width: none; right: -5%; }
-  [data-id='exclusivas'] img { width: 117%; max-width: none; right: -3%; }
-  .controls, .dots { display: flex; align-items: center; }
+  .art img { filter: drop-shadow(0 9px 7px #72030a42); }
+  [data-id='resto'] .art { top: 10%; right: -8%; height: 69%; }
+  [data-id='cafe'] .art { top: -2%; right: -7%; height: 84%; }
+  [data-id='resto'] .glints { left: -6%; top: -8%; }
+  [data-id='cafe'] .glints { left: -7%; }
   .controls {
     position: absolute;
     left: 50%;
-    bottom: 5px;
+    bottom: 9px;
     transform: translateX(-50%);
-    height: 32px;
     z-index: 2;
+    pointer-events: none;
   }
   .dots {
-    height: 17px;
-    background: #ffffff29;
+    display: flex;
+    align-items: center;
     border-radius: 2rem;
+    background: #84000091;
+    height: 18px;
+    opacity: 0;
+    pointer-events: none;
   }
-  .controls button { outline-color: white; border-radius: 50%; justify-content: center; }
+  .dots:focus-within { opacity: 1; pointer-events: auto; }
   .dots button {
     display: grid;
     place-items: center;
     width: 24px;
     height: 32px;
+    outline-color: #720004;
+    border-radius: 50%;
   }
   .dots button::after {
     content: '';
     height: 7px;
     width: 7px;
     border-radius: 8px;
-    background: #ffffff75;
-    transition: width .25s, background-color .25s;
+    background: #ffffff85;
   }
   .dots [aria-current]::after { width: 16px; background: white; }
+  @media (hover: hover) and (min-width: 640px) {
+    promo-carousel:hover .dots { opacity: 1; pointer-events: auto; }
+  }
   @media (min-width: 640px) {
-    .slide { padding: 0 4% 26px; }
-    .copy { width: 58%; }
-    .art { right: 1%; width: 41%; }
-    .art img { height: 108%; }
-    [data-id='resto'] img { height: 84%; }
-    .arch { border-top-left-radius: 150px; }
-    .controls { bottom: 12px; }
+    .slide { padding: 0 24px 18px; }
+    .copy { font-size: clamp(17px, 2.4vw, 20px); }
+    .detail { margin-top: 1.35em; }
+    .art, [data-id='resto'] .art, [data-id='cafe'] .art {
+      width: 47%;
+      right: 0;
+    }
+    .controls { bottom: 14px; }
+  }
+  @media (min-width: 960px) {
+    .slide { padding-left: 4%; }
+    .lead { display: inline; }
+    .copy strong { font-size: clamp(48px, 5.3vw, 60px); }
+    .detail { max-width: 42ch; }
+  }
+  @media (min-width: 1152px) {
+    [data-id='exclusivas'] .art {
+      bottom: max(50px, calc(84px - (100vw - 1152px) * .02));
+    }
   }
 
   /* El producto sale primero. El texto siguiente cruza antes de que entre
@@ -240,7 +317,6 @@ const slides = [
   }
   @media (prefers-reduced-motion: reduce) {
     [data-state='leaving'] { visibility: hidden; }
-    .dots button::after { transition: none; }
   }
 </style>
 
