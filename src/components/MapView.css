@@ -1,0 +1,52 @@
+.promo-map .leaflet-tile-pane { filter:saturate(.58) brightness(1.035) contrast(.94); }
+.map-tools {
+  position:absolute; inset:0 0 auto; z-index:1000; pointer-events:none;
+  background:linear-gradient(#ef1619,#e80814) top/100% 58px no-repeat;
+}
+.map-tools::before {
+  content:''; position:absolute; top:57px; width:100%; height:23px; z-index:-1;
+  background:#e80814; clip-path:ellipse(67% 95% at 35% 0);
+}
+#map-categories {
+  display:flex; gap:9px; overflow-x:auto; scrollbar-width:none; margin:auto; max-width:1152px;
+  padding:6px 16px 14px; scroll-padding-inline:16px; pointer-events:auto; overscroll-behavior-x:contain;
+}
+#map-categories button, .map-zoom, .map-locate {
+  background:white; box-shadow:0 3px 12px #3a150d24, 0 1px 3px #37070212;
+  border-radius:999px;
+}
+.map-navigation button, #map-categories button {
+  display:flex; justify-content:center; align-items:center; flex:none;
+}
+#map-categories button { height:44px; gap:7px; padding:0 15px 0 9px; font-size:14px; font-weight:700; }
+#map-categories button img { height:25px; object-fit:contain; }
+#map-categories button[aria-pressed=true] {
+  color:white; background:linear-gradient(135deg,#ff302c,#db070e);
+  box-shadow:0 3px 9px #9e0d1750, inset 0 0 0 2px white;
+}
+.map-navigation {
+  position:absolute; right:15px; bottom:var(--dock-space); z-index:800;
+  display:grid; justify-items:center; gap:12px;
+}
+.map-zoom { padding:3px; color:#392923; }
+.map-zoom button { width:40px; height:40px; border-radius:50%; font-size:25px; font-weight:550; }
+.map-zoom button + button { border-top:1px solid #f1e9e6; }
+.map-locate { width:50px; height:50px; background:#ef1619; color:white; border:3px solid white; }
+.map-credit { position:absolute; left:0; bottom:0; background:#fffe; padding:1px 5px; z-index:700; font-size:10px; }
+.app-popup .map-store { background:linear-gradient(118deg,#be000d,#fa2929); }
+.app-popup .map-store p { color:white; }
+.app-popup .map-store p + p { font-size:12px; margin-top:3px; }
+@media(max-width:720px) {
+  .map-credit { bottom:var(--dock-space); border-radius:0 6px 6px 0; }
+  .promo-map:has(.app-popup) ~ .map-navigation { display:none; }
+}
+@media(hover:hover) {
+  #map-categories button:not([aria-pressed=true]):hover, .map-zoom button:hover { background:#ffe7df; color:#cc0913; }
+  .map-locate:hover { background:#c10a12; }
+}
+@media(max-height:620px) {
+  .map-zoom { display:none; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .promo-map .user-loc-pulse { animation:none; }
+}

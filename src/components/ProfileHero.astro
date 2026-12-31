@@ -1,0 +1,79 @@
+---
+import HeroWave from './HeroWave.astro';
+import '../styles/hero.css';
+
+interface Props {
+  name: string;
+  logo?: string | null;
+  city?: string | null;
+  personal?: boolean;
+}
+const { name, logo, city, personal } = Astro.props;
+const words = name.trim().split(/\s+/);
+const initials = (words[0].charAt(0) + (personal && words.length > 1 ? words[words.length - 1].charAt(0) : '')).toUpperCase();
+---
+<section class="brand-hero profile-hero bg-brand text-white" aria-labelledby="profile-name">
+  <HeroWave />
+  <div class:list={['inner mx-auto max-w-6xl px-4 sm:px-6', { account: personal }]}>
+    <div class:list={['avatar', { personal }]} aria-hidden="true">
+      {logo ? <img src={logo} alt="" /> : initials}
+    </div>
+    <div class="identity">
+      <h1 id="profile-name" class="font-display">{name}</h1>
+      {city && (
+        <p class="location">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+            <circle cx="12" cy="10" r="3" fill="#df1118" />
+          </svg>
+          {city}
+        </p>
+      )}
+      <slot />
+    </div>
+    <slot name="email" />
+    <div class="mascot" aria-hidden="true">
+      <img src="/mascota_rojo_fuerte_sin_fondo.png" alt="" />
+      <span>✦</span><span>✦</span>
+    </div>
+  </div>
+</section>
+<style>
+  .profile-hero { --wave-height:clamp(36px,10vw,86px); width:100%; }
+  .inner {
+    position:relative; display:flex; align-items:center; gap:clamp(12px,2.5vw,28px);
+    padding-top:clamp(18px,3vw,36px); padding-bottom:var(--wave-height);
+  }
+  .avatar {
+    width:clamp(64px,20vw,132px); aspect-ratio:1; flex:none; background:white; color:#e4141c;
+    display:grid; place-items:center; font-size:clamp(24px,6vw,48px); font-weight:800;
+    border-radius:26%; overflow:hidden; box-shadow:0 8px 18px #7200113b;
+  }
+  .personal { border-radius:50%; }
+  .avatar img { width:100%; height:100%; object-fit:contain; }
+  .identity { min-width:0; flex:1; overflow-wrap:anywhere; }
+  h1 { color:white; font-size:clamp(22px,5.8vw,46px); line-height:1.07; font-weight:800; letter-spacing:-.045em; }
+  .location { display:flex; align-items:center; gap:4px; font-size:clamp(13px,2vw,16px); font-weight:650; margin:8px 0 2px; }
+  .location svg { color:#ffe46f; flex:none; }
+  .mascot { width:min(25%,210px); position:relative; align-self:flex-end; }
+  .mascot img { position:absolute; width:130%; max-width:none; left:-15%; bottom:calc(var(--wave-height) * -.8); filter:drop-shadow(0 8px 8px #99000944); }
+  .mascot span { position:absolute; color:#ffdf64; font-size:clamp(18px,3vw,32px); bottom:4vw; left:0; }
+  .mascot span + span { bottom:0; left:auto; right:-2%; font-size:clamp(12px,2vw,21px); }
+  .account {
+    display:grid;
+    grid-template-columns:auto minmax(0,1fr) min(25%,210px);
+    row-gap:5px;
+  }
+  .account .avatar { grid-row:1 / 3; }
+  .account .mascot { grid-column:3; grid-row:1 / 3; width:100%; }
+  .account :global([data-profile-email]) { overflow-wrap:anywhere; }
+  @media(max-width:560px) {
+    .account .avatar { grid-row:1; }
+    .account :global([data-profile-email]) { grid-column:1 / 3; margin-top:5px; }
+  }
+  @media(min-width:640px) {
+    .account .mascot { justify-self:end; margin-right:20%; }
+    .mascot { margin-right:5%; }
+    .mascot span { bottom:42px; }
+  }
+</style>

@@ -1,11 +1,12 @@
 ---
+import ProfileHero from '../../components/ProfileHero.astro';
 import Layout from '../../layouts/Layout.astro';
 import { getOwnSeller } from '../../lib/sellerAuth';
 import SmartContact from '../../components/SmartContact.tsx';
 import BankPromos from '../../components/BankPromos.tsx';
 import ContactLogos from '../../components/ContactLogos.astro';
 import PromoCard from '../../components/PromoCard.astro';
-import { bannerUrl, mapEmbeddedPromo, type EmbeddedPromoRow } from '../../lib/promos';
+import { mapEmbeddedPromo, type EmbeddedPromoRow } from '../../lib/promos';
 import {
   COMERCIO_DIRECCIONES_SELECT,
   fullAddress,
@@ -26,7 +27,7 @@ const onboarding = await getOnboardingStatus(supabase, seller.id);
 
 const { data: comercio } = await supabase
   .from('comercio')
-  .select(`id, nombre, descripcion, logo_path, banner_path, online, web, fecha_creacion, direcciones:comercio_direccion ( ${COMERCIO_DIRECCIONES_SELECT} )`)
+  .select(`id, nombre, descripcion, logo_path, online, web, fecha_creacion, direcciones:comercio_direccion ( ${COMERCIO_DIRECCIONES_SELECT} )`)
   .eq('id', seller.id)
   .maybeSingle();
 
@@ -69,7 +70,7 @@ const getLogoUrl = (path: string | null | undefined): string | null => {
   return data.publicUrl;
 };
 
-const banner = bannerUrl(supabase, (comercio as any)?.banner_path);
+const cities = [...new Set(addresses.map(a => a.ciudad).filter(Boolean))];
 
 const isOnline = comercio?.online === true;
 
@@ -106,118 +107,79 @@ const activePromos = (promoRows ?? []).map((row) =>
     Saltar al contenido
   </a>
 
-  <main id="contenido" class="relative flex-1 pb-16 pt-6">
-    <!-- Compartir: arriba a la derecha de todo el main -->
-    <button
-      id="share-commerce"
-      type="button"
-      data-share-path={`/comercio/${seller.id}`}
-      aria-label="Compartir perfil del comercio"
-      title="Compartir perfil del comercio"
-      class="absolute right-4 top-4 z-20 inline-flex h-10 w-10 items-center justify-center gap-2 rounded-full border border-sand-300 bg-white text-ink shadow-card transition-colors hover:border-brand/40 hover:text-brand active:scale-95 sm:right-6 sm:top-6 sm:w-auto sm:px-3.5"
-    >
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true">
-        <path d="M12 3v12" />
-        <path d="m8 7 4-4 4 4" />
-        <path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" />
-      </svg>
-      <span class="hidden text-sm font-semibold sm:inline">Compartir</span>
-    </button>
-
-    <!-- Banner del comercio -->
-    {banner && (
-      <div class="mx-auto max-w-4xl px-4 sm:px-6">
-        <div class="relative h-40 w-full overflow-hidden rounded-3xl bg-sand-200 shadow-[0_12px_30px_-14px_rgba(35,31,26,0.35)] sm:h-72">
-          <img
-            src={banner}
-            alt={`Banner de ${comercio?.nombre ?? 'el comercio'}`}
-            class="h-full w-full object-cover"
-          />
-        </div>
-      </div>
-    )}
-
-    <!-- Aviso de perfil incompleto (deja lugar al botón Compartir en pantallas chicas) -->
-    <div class="mx-auto max-w-4xl px-4 pr-16 sm:px-6 sm:pr-40 xl:pr-6">
+  <main id="contenido" class="flex-1 pb-16">
+    <ProfileHero name={comercio?.nombre || 'Mi comercio'} logo={getLogoUrl(comercio?.logo_path)}
+      city={isOnline ? 'Tienda online' : cities.length > 1 ? cities.length + ' ciudades' : cities[0]} />
+    <div class="mx-auto mt-4 max-w-4xl px-4 sm:px-6">
       <OnboardingProgress progress={onboarding.progress} />
-    </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <button
+          id="share-commerce"
+          type="button"
+          data-share-path={`/comercio/${seller.id}`}
+          aria-label="Compartir perfil del comercio"
+          title="Compartir perfil del comercio"
+          class="btn-secondary gap-2 rounded-full px-4 py-2"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true">
+            <path d="M12 3v12" />
+            <path d="m8 7 4-4 4 4" />
+            <path d="M4 13v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" />
+          </svg>
+          <span class="text-sm font-semibold">Compartir</span>
+        </button>
 
-    <!-- Hero banner -->
-    <div class="mx-auto max-w-4xl px-4 sm:px-6">
-      <div class="mt-6 flex flex-col items-center gap-5 sm:flex-row sm:items-start sm:gap-6">
-        <!-- Logo -->
-        <div class="relative z-10 shrink-0">
-          <div class="h-28 w-28 overflow-hidden rounded-2xl border-4 border-white bg-white shadow-lg sm:h-32 sm:w-32">
-            {comercio?.logo_path ? (
-              <img src={getLogoUrl(comercio.logo_path)} alt={comercio.nombre} class="h-full w-full object-cover" />
-            ) : (
-              <div class="grid h-full w-full place-items-center font-display text-4xl font-bold text-ink-soft/30">
-                {comercio?.nombre?.charAt(0) ?? '?'}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <!-- Info -->
-        <div class="flex-1 text-center sm:text-left">
-          <div class="relative flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:justify-between">
-            <h1 class="px-14 font-display text-3xl font-bold leading-tight text-ink sm:px-0 sm:text-4xl">
-              {comercio?.nombre ?? 'Sin nombre'}
-            </h1>
-            <div class="absolute right-0 top-1/2 flex -translate-y-1/2 items-center gap-2 sm:static sm:translate-y-0">
-              <a href="/seller/onboarding" class="btn-secondary touch-manipulation rounded-full p-2.5 sm:rounded-lg sm:px-3 sm:py-1.5" aria-label="Editar información del comercio">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true">
-                  <path d="M12 20h9" />
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
+        <a href="/seller/onboarding" class="btn-secondary gap-2 rounded-full px-4 py-2" aria-label="Editar información del comercio">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-4 w-4 shrink-0" aria-hidden="true">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z" />
+          </svg>
+          <span class="text-sm font-semibold">Editar</span>
+        </a>
+      </div>
+      <div class="flex-1">
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+          {isOnline && websiteLabel ? (
+            <a
+              href={website}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 rounded-full bg-moss/10 px-3 py-1 text-xs font-medium text-moss"
+              title="Web de tu comercio"
+            >
+              <span class="h-1.5 w-1.5 rounded-full bg-moss"></span>
+              {websiteLabel}
+            </a>
+          ) : isOnline ? (
+            <a
+              href="/seller/onboarding"
+              class="inline-flex items-center gap-1.5 rounded-full bg-moss/10 px-3 py-1 text-xs font-medium text-moss"
+              title="Agregá la web de tu comercio"
+            >
+              <span class="h-1.5 w-1.5 rounded-full bg-moss"></span>
+              Agregá tu web
+            </a>
+          ) : (
+            addresses.map((dir) => (
+              <span key={dir.id} class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-ink-soft">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4 shrink-0 text-brand">
+                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3" fill="#fff"/>
                 </svg>
-                <span class="hidden sm:inline">Editar</span>
-              </a>
-            </div>
-          </div>
-
-          <div class="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-            {isOnline && websiteLabel ? (
-              <a
-                href={website}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center gap-1.5 rounded-full bg-moss/10 px-3 py-1 text-xs font-medium text-moss"
-                title="Web de tu comercio"
-              >
-                <span class="h-1.5 w-1.5 rounded-full bg-moss"></span>
-                {websiteLabel}
-              </a>
-            ) : isOnline ? (
-              <a
-                href="/seller/onboarding"
-                class="inline-flex items-center gap-1.5 rounded-full bg-moss/10 px-3 py-1 text-xs font-medium text-moss"
-                title="Agregá la web de tu comercio"
-              >
-                <span class="h-1.5 w-1.5 rounded-full bg-moss"></span>
-                Agregá tu web
-              </a>
-            ) : (
-              addresses.map((dir) => (
-                <span key={dir.id} class="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-medium text-ink-soft">
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-4 w-4 shrink-0 text-brand">
-                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3" fill="#fff"/>
-                  </svg>
-                  {fullAddress(dir)}
-                </span>
-              ))
-            )}
-          </div>
-
-          {comercio?.descripcion && (
-            <p class="mt-3 max-w-lg text-sm leading-relaxed text-ink-soft">{comercio.descripcion}</p>
-          )}
-
-          {contactos && contactos.length > 0 && (
-            <div class="mt-4 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-              <ContactLogos contacts={contactos as ContactRow[]} />
-            </div>
+                {fullAddress(dir)}
+              </span>
+            ))
           )}
         </div>
+
+        {comercio?.descripcion && (
+          <p class="mt-3 max-w-lg text-sm leading-relaxed text-ink-soft">{comercio.descripcion}</p>
+        )}
+
+        {contactos && contactos.length > 0 && (
+          <div class="mt-4 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+            <ContactLogos contacts={contactos as ContactRow[]} />
+          </div>
+        )}
       </div>
     </div>
 

@@ -1,0 +1,21 @@
+<svg class="wave" viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M-100 89 C12 146 94 195 220 195 C442 195 636 22 850 22 C980 22 1050 66 1100 78 V220 H-100Z" fill="#f8f8f8" />
+</svg>
+<style>
+  .wave {
+    position: absolute;
+    inset: auto 0 -1px;
+    width: 100%;
+    height: var(--wave-height);
+    overflow: visible;
+    pointer-events: none;
+    transform-origin: 50% 100%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .wave { animation: swell 8s ease-in-out infinite; }
+  }
+  @keyframes swell {
+    0%, 100% { transform: translateX(-3%) scaleY(.98); }
+    50% { transform: translateX(3%) scaleY(1.02); }
+  }
+</style>

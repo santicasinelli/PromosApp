@@ -1,15 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
+import './MapView.css';
 import { catalog, classifyProduct, groupForName, photoPosition } from '../lib/productCatalog';
 import { extraLocationsLabel } from '../lib/commerceAddresses';
 import type { PromoCardData } from '../lib/promos';
-import type { PromoOrigin } from '../lib/promoTransition';
-import { promoOriginFromEl } from '../lib/promoTransition';
 
 interface Pin {
   id: string;
   title: string;
-  promo_price: number | null;
   seller_id: string;
   business_name: string;
   lat: number;
@@ -21,8 +19,6 @@ interface Pin {
   /** Dirección concreta de este pin (un comercio puede tener varias). */
   direccion_id?: string | null;
   direccion?: string | null;
-  /** Card completa (imagen, precios, descripción, logo), para que el Drawer
-   * abierto desde el mapa muestre la misma vista que desde la Home. */
   promo?: PromoCardData | null;
 }
 
@@ -43,9 +39,6 @@ interface Grupo {
   logoUrl: string | null;
   promos: Pin[];
 }
-
-const fmt = (n: number) =>
-  new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(n);
 
 /**
  * Límites del mapa: Argentina continental + Tierra del Fuego, con un margen
@@ -70,13 +63,7 @@ function esc(s: string): string {
     .replace(/'/g, '&#39;');
 }
 
-/**
- * MapScreen (flujo 5): accesible desde la Home o desde "Ver en mapa" de una
- * promo. Un pin por comercio: al tocar se abre un popup con la lista de todas
- * sus promos activas (foto, precio y acceso directo al Drawer) y el pin lleva
- * la cantidad cuando hay más de una, así varias promos del mismo local no
- * quedan apiladas en el mismo punto.
- */
+/** Un pin por sucursal con el total filtrado y un enlace al perfil. */
 export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
@@ -84,11 +71,6 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
   const [pins, setPins] = useState<Pin[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCat, setSelectedCat] = useState<string | null>(null);
-  // La barra de categorías arranca oculta y se despliega con el botón de filtros.
-  const [catOpen, setCatOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  const hasQuery = query.trim().length > 0;
   const [userLoc, setUserLoc] = useState<{ lat: number; lon: number } | null>(null);
   const [mapError, setMapError] = useState(false);
   // Estado del botón "mi ubicación": `locating` mientras pide el GPS y
@@ -138,81 +120,28 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
     return [...porComercio.values()];
   }, [effectivePins]);
 
-  const chipCls = (id: string | null) =>
-    `flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
-      selectedCat === id ? 'bg-brand text-white shadow-sm' : 'bg-white text-ink-soft hover:bg-sand-200'
-    }`;
-
-  // Botón de filtros arriba a la izquierda + barra de categorías desplegable.
-  // Cerrado es un botón circular suelto; al abrir, el botón pasa a formar
-  // parte de la barra (pill blanca) y su ícono se transforma en una X. La
-  // barra se expande de izquierda a derecha.
-  const categoryControls = (
-    <div className={`pointer-events-none absolute inset-x-3 top-3 flex items-center transition-opacity duration-150 ${catOpen ? 'z-[1010]' : 'z-[1000]'} ${searchOpen ? 'invisible opacity-0' : ''}`}>
-      <div
-        className={`map-bar pointer-events-auto flex max-w-full items-center rounded-full transition-all duration-200 ease-out ${
-          catOpen
-            ? 'is-open -translate-y-0.5 gap-2 bg-white/95 p-2 shadow-card backdrop-blur-sm'
-            : 'gap-0 bg-transparent p-0'
-        }`}
-      >
-        <button
-          type="button"
-          onClick={() => {
-            setCatOpen(!catOpen);
-            if (!catOpen) {
-              setSearchOpen(false);
-              setQuery('');
-            }
-          }}
-          aria-label={catOpen ? 'Ocultar categorías' : 'Filtrar por categoría'}
-          aria-expanded={catOpen}
-          aria-controls="map-category-bar"
-          className={`grid shrink-0 place-items-center rounded-full border-2 border-brand transition-all duration-200 ease-out ${
-            catOpen ? 'h-10 w-10 sm:h-11 sm:w-11' : 'h-12 w-12 sm:h-14 sm:w-14'
-          } ${
-            catOpen || selectedCat
-              ? 'bg-brand text-white hover:bg-brand-dark'
-              : 'bg-white/95 text-brand shadow-card backdrop-blur-sm hover:bg-white'
-          }`}
-        >
-          <span className="relative block h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="map-ico map-ico-filter absolute inset-0 h-full w-full">
-              <path d="M3 5h18l-7 8v6l-4-2v-4L3 5Z" />
-            </svg>
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="map-ico map-ico-close absolute inset-0 h-full w-full">
-              <path d="M6 6l12 12M18 6 6 18" />
-            </svg>
-          </span>
+  const toolbar = (
+    <div className="map-tools">
+      <div id="map-categories" role="group" aria-label="Filtrar por categoría"
+        onWheel={event => {
+          if (!event.deltaX && !event.shiftKey && !event.ctrlKey) {
+            event.currentTarget.scrollLeft += event.deltaY;
+          }
+        }}>
+        <button type="button" onClick={() => setSelectedCat(null)} aria-pressed={!selectedCat}>
+          <img src="/filtros/todas.webp" width="23" height="23" alt="" />Todas
         </button>
-
-        <div
-          id="map-category-bar"
-          aria-hidden={!catOpen}
-          className={`map-cats min-w-0 ${catOpen ? 'is-open' : 'is-closed'}`}
-        >
-          <div className="map-cats-inner flex items-center gap-2 overflow-x-auto rounded-full [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            <button type="button" onClick={() => setSelectedCat(null)} className={chipCls(null)} tabIndex={catOpen ? undefined : -1}>
-              {/* El ícono ya está recortado a su tinta, así que `object-contain`
-                  (y no `cover`) para no cortarlo: es vertical. */}
-              <img src="/filtros/todas.webp" alt="" className="h-6 w-auto shrink-0 object-contain" loading="lazy" />
-              <span>Todas</span>
-            </button>
-            {catalog.map(c => (
-              <button
-                key={c.slug}
-                type="button"
-                onClick={() => setSelectedCat(c.slug)}
-                className={chipCls(c.slug)}
-                tabIndex={catOpen ? undefined : -1}
-              >
-                <span className="catalog-photo w-7" aria-hidden="true"
-                  style={{ '--photo': photoPosition(c.photo) } as React.CSSProperties} />
-                <span>{c.name}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+        {catalog.map(c => (
+          <button key={c.slug} type="button" aria-pressed={selectedCat === c.slug}
+            onClick={event => {
+              setSelectedCat(c.slug);
+              event.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }}>
+            <span className="catalog-photo w-7" aria-hidden="true"
+              style={{ '--photo': photoPosition(c.photo) } as React.CSSProperties} />
+            {c.name}
+          </button>
+        ))}
       </div>
     </div>
   );
@@ -336,6 +265,7 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
     if (!containerRef.current || loading) return;
 
     let cancelled = false;
+    let clearZoomListener: (() => void) | undefined;
 
     import('leaflet').then((L) => {
       if (cancelled || !containerRef.current) return;
@@ -344,10 +274,10 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
       // adentro, sin los íconos default de Leaflet. El tamaño escala con el
       // zoom: más chico al alejar, más grande al acercar. Si el comercio no
       // tiene logo, cae a la inicial de su nombre. Si tiene más de una promo
-      // activa, el pin lleva un globito blanco con la cantidad en rojo.
+      // activa, el pin lleva un indicador amarillo con la cantidad.
       const pinSize = (zoom: number) => {
         const factor = Math.min(1.6, Math.max(0.6, Math.pow(1.13, zoom - 13)));
-        return Math.round(34 * factor);
+        return Math.round(39 * factor);
       };
 
       const buildPin = (
@@ -359,7 +289,7 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
         // El aro blanco escala con el pin: a tamaños chicos un borde fijo se
         // come la imagen.
         const ring = Math.max(3, Math.round(size * 0.065));
-        const logoSize = Math.round(size * 0.68);
+        const logoSize = Math.round(size * 0.74);
         const logoOffset = Math.round((size - logoSize) / 2);
         const inner = logoUrl
           ? `<span class="app-pin-logo" style="position:absolute;left:${logoOffset}px;top:${logoOffset}px;width:${logoSize}px;height:${logoSize}px;display:block;overflow:hidden;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(35,31,26,0.28);pointer-events:none;"><img src="${esc(logoUrl)}" alt="" draggable="false" style="display:block;width:100%;height:100%;object-fit:cover;" /></span>`
@@ -380,7 +310,7 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
 
         const b = Math.max(18, Math.round(size * 0.5));
         const badge = promos > 1
-          ? `<span style="position:absolute;top:${-Math.round(b * 0.26)}px;right:${-Math.round(b * 0.3)}px;box-sizing:border-box;display:grid;place-items:center;min-width:${b}px;height:${b}px;padding:0 ${Math.round(b * 0.2)}px;border-radius:999px;background:#fff;border:2px solid #fff;box-shadow:0 2px 5px rgba(35,31,26,0.35);color:#EF1619;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:${Math.round(b * 0.5)}px;font-weight:700;line-height:1;">${promos}</span>`
+          ? `<span style="position:absolute;top:${-Math.round(b * 0.26)}px;right:${-Math.round(b * 0.3)}px;box-sizing:border-box;display:grid;place-items:center;min-width:${b}px;height:${b}px;padding:0 ${Math.round(b * 0.2)}px;border-radius:999px;background:#ffe16a;border:2px solid #fff;box-shadow:0 2px 5px #47160835;color:#451905;font-family:'Google Sans Flex',system-ui,sans-serif;font-size:${Math.round(b * 0.55)}px;font-weight:850;line-height:1;">${promos}</span>`
           : '';
 
         // La sombra va en el contenedor con `drop-shadow` para que siga la
@@ -407,71 +337,21 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
         });
       };
 
-      // Abrir el Drawer es el mismo evento que usan las cards de la Home.
-      const abrirPromo = (pin: Pin, origin: PromoOrigin | null = null) => {
-        window.dispatchEvent(
-          new CustomEvent('promosapp:open-promo', {
-            detail: pin.promo
-              ? { ...pin.promo, fromMap: true, origin }
-              : {
-                  id: pin.id,
-                  title: pin.title,
-                  image_url: null,
-                  original_price: null,
-                  promo_price: pin.promo_price,
-                  is_gold: false,
-                  fromMap: true,
-                  origin,
-                  seller: { id: pin.seller_id, business_name: pin.business_name, city: '' },
-                },
-          }),
-        );
-      };
-
-      // Una fila = una promo del comercio: foto, título y precio.
-      const filaPromo = (pin: Pin, i: number) => {
-        const precio = pin.promo?.promo_price ?? pin.promo_price;
-        const original = pin.promo?.original_price ?? null;
-        const precioTxt = precio != null
-          ? `<span class="text-sm font-bold leading-none text-brand">${fmt(precio)}</span>`
-          : '';
-        const anteriorTxt = original != null && precio != null && original > precio
-          ? `<span class="text-[11px] leading-none text-ink-soft line-through">${fmt(original)}</span>`
-          : '';
-        const thumb = pin.promo?.image_url
-          ? `<img src="${esc(pin.promo.image_url)}" alt="" data-promo-img loading="lazy" class="block h-full w-full object-cover" />`
-          : `<span class="grid h-full w-full place-items-center text-sm font-bold text-brand">${esc((pin.title || '?').charAt(0).toUpperCase())}</span>`;
-        return `
-          <li>
-            <button type="button" data-idx="${i}" class="flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-sand-200 focus-visible:bg-sand-200 focus-visible:outline-none active:bg-sand-300">
-              <span class="block h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-sand-200 ring-1 ring-sand-300">${thumb}</span>
-              <span class="min-w-0 flex-1">
-                <span class="block truncate text-[13px] font-medium leading-tight text-ink">${esc(pin.title)}</span>
-                <span class="mt-1 flex items-baseline gap-1.5">${precioTxt}${anteriorTxt}</span>
-              </span>
-              <svg class="h-4 w-4 shrink-0 text-ink-soft" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="m9 6 6 6-6 6" /></svg>
-            </button>
-          </li>`;
-      };
-
-      // Popup del comercio: encabezado con el logo + nombre y la lista de
-      // todas sus promos activas (con scroll si son muchas).
       const buildPopup = (grupo: Grupo) => {
         const el = document.createElement('div');
-        const varias = grupo.promos.length > 1;
+        const cantidad = grupo.promos.length;
         const totalUbicaciones = grupo.promos.find((p) => p.promo?.seller.addresses?.length)?.promo?.seller.addresses?.length ?? 1;
         const extraUbicaciones = extraLocationsLabel(totalUbicaciones);
         const detalle = [
           grupo.direccion,
           extraUbicaciones,
-          varias ? `${grupo.promos.length} promos activas` : null,
         ]
           .filter(Boolean)
           .join(' · ');
         const logo = grupo.logoUrl;
         const inicial = (grupo.businessName || '?').charAt(0).toUpperCase();
         el.innerHTML = `
-          <a href="/comercio/${encodeURIComponent(grupo.sellerId)}" class="flex items-center gap-3 border-b border-sand-200 px-3.5 py-3 pr-9 transition-colors hover:bg-sand-50 active:bg-sand-200">
+          <a href="/comercio/${encodeURIComponent(grupo.sellerId)}" class="map-store flex items-center gap-3 px-3.5 py-3 pr-10">
             <span class="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-white ring-1 ring-sand-300">
               ${logo
                 ? `<img src="${esc(logo)}" alt="" loading="lazy" class="h-full w-full object-cover" />`
@@ -480,17 +360,10 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
             <span class="flex min-w-0 flex-col gap-0.5">
               <p class="truncate text-[15px] font-bold leading-tight text-ink">${esc(grupo.businessName)}</p>
               ${detalle ? `<p class="text-[11px] leading-tight text-ink-soft">${esc(detalle)}</p>` : ''}
+              <strong class="mt-1 text-xs text-[#ffef99]">${cantidad === 1 ? '1 promo activa' : cantidad + ' promos activas'}</strong>
             </span>
           </a>
-          <ul class="max-h-[18rem] divide-y divide-sand-200 overflow-y-auto">
-            ${grupo.promos.map(filaPromo).join('')}
-          </ul>
         `;
-        el.querySelectorAll<HTMLElement>('[data-idx]').forEach((fila) => {
-          fila.addEventListener('click', () =>
-            abrirPromo(grupo.promos[Number(fila.dataset.idx)], promoOriginFromEl(fila)),
-          );
-        });
         return el;
       };
 
@@ -521,7 +394,6 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
           center = [grupos[0].lat, grupos[0].lon];
           zoom = 14;
         }
-        // Mapa lo más limpio posible: sin controles de zoom ni atribución.
         // `maxBounds` encierra el mapa en Argentina (continental + Tierra del
         // Fuego, con margen); la viscosidad 1 lo clava, así no se puede
         // arrastrar hacia países vecinos ni al océano.
@@ -538,8 +410,6 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
           maxZoom: 19,
         }).addTo(mapRef.current);
 
-        const tilePane = containerRef.current.querySelector('.leaflet-tile-pane') as HTMLElement | null;
-        if (tilePane) tilePane.style.filter = 'grayscale(1) contrast(1.05) brightness(1.05)';
       }
 
       const map = mapRef.current;
@@ -629,26 +499,29 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
         const marker = L.marker([grupo.lat, grupo.lon], {
           icon: buildPin(grupo.logoUrl, grupo.businessName, pinSize(map.getZoom()), grupo.promos.length),
           title: grupo.businessName,
+          alt: grupo.businessName,
         })
           .addTo(map)
-          .bindPopup(buildPopup(grupo), { className: 'app-popup', maxWidth: 360, minWidth: 240, autoPanPadding: [16, 16] });
+          .bindPopup(buildPopup(grupo), { className: 'app-popup', maxWidth: 360, minWidth: 240, autoPanPaddingTopLeft: [12, 82], autoPanPaddingBottomRight: [12, 94] });
         (marker as any).logoUrl = grupo.logoUrl;
         (marker as any).businessName = grupo.businessName;
         (marker as any).promos = grupo.promos.length;
         markers.push(marker);
         if (focusSellerId && grupo.sellerId === focusSellerId) {
+          map.setView([grupo.lat, grupo.lon], 15, { animate: false });
           marker.openPopup();
-          map.setView([grupo.lat, grupo.lon], 15);
         }
       });
 
       // Redimensionar los pines según el zoom actual.
-      map.on('zoomend', () => {
+      const resizePins = () => {
         const z = map.getZoom();
         markers.forEach((m) =>
           m.setIcon(buildPin(m.logoUrl, m.businessName, pinSize(z), m.promos)),
         );
-      });
+      };
+      map.on('zoomend', resizePins);
+      clearZoomListener = () => map.off('zoomend', resizePins);
     }).catch(() => {
       // Si el chunk de Leaflet no carga (caché de Vite desactualizada, red
       // caída) el contenedor queda vacío sin explicación: se avisa y se ofrece
@@ -658,6 +531,7 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
 
     return () => {
       cancelled = true;
+      clearZoomListener?.();
     };
   }, [grupos, loading, focusSellerId, userLoc]);
 
@@ -727,39 +601,10 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
           0% { transform: scale(0.55); opacity: 0.9; }
           100% { transform: scale(1.4); opacity: 0; }
         }
-        /* Botón GPS con el mismo diseño que el pin "Mi ubicación": círculo
-           azul con borde blanco y anillos que se expanden. */
-        .gps-btn { background: transparent; border: none; padding: 0; cursor: pointer; }
-        .gps-btn-dot {
-          position: relative; z-index: 2;
-          display: grid; place-items: center;
-          width: 80%; height: 80%; border-radius: 9999px;
-          background: radial-gradient(circle at 35% 30%, #60a5fa 0%, #2563eb 60%, #1d4ed8 100%);
-          border: 3px solid #fff;
-          box-shadow: 0 2px 8px rgba(35,31,26,0.35), 0 0 16px rgba(59,130,246,0.65);
-          transition: transform 0.15s ease;
-        }
-        .gps-btn:hover .gps-btn-dot { transform: scale(1.06); }
-        .gps-btn:active .gps-btn-dot { transform: scale(0.94); }
-        .gps-btn-ring {
-          position: absolute; inset: 10%; z-index: 1; pointer-events: none;
-          border-radius: 9999px; border: 2px solid #3b82f6;
-          animation: gps-btn-ring 1.9s ease-out infinite;
-        }
-        .gps-btn-ring-2 { animation-delay: 0.95s; border-color: #60a5fa; }
-        @keyframes gps-btn-ring {
-          0% { transform: scale(0.9); opacity: 0.85; }
-          100% { transform: scale(1.45); opacity: 0; }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .gps-btn-ring { animation: none; }
-        }
-        /* Popup de comercio: tarjeta blanca con la lista de sus promos. El
-           contenido lo arma el propio popup, así que se saca el padding y el
-           ancho que Leaflet pone por defecto. */
+        /* El banner ocupa todo el popup. */
         .app-popup .leaflet-popup-content-wrapper {
           padding: 0;
-          border-radius: 16px;
+          border-radius: 22px;
           overflow: hidden;
           box-shadow: 0 10px 30px rgba(35,31,26,0.22);
         }
@@ -775,11 +620,13 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
           margin: 0;
         }
         .app-popup .leaflet-popup-tip {
+          background: #e41820;
           box-shadow: none;
         }
         .app-popup a.leaflet-popup-close-button {
-          top: 2px;
-          right: 2px;
+          top: 10px;
+          right: 9px;
+          background:white;
           width: 28px;
           height: 28px;
           padding: 0;
@@ -792,199 +639,13 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
           transition: background-color 0.15s ease;
         }
         .app-popup a.leaflet-popup-close-button:hover {
-          background: rgba(35,31,26,0.08);
+          background: #ffea9c;
           color: #231F1A;
         }
-        /* Barra de categorías desplegable: el ancho máximo crece de 0 al
-           disponible, así la barra se expande de izquierda a derecha desde el
-           botón (el botón queda fijo a la izquierda). */
-        .map-cats {
-          max-width: 100vw;
-          overflow: hidden;
-          pointer-events: auto;
-          opacity: 1;
-          visibility: visible;
-          transition:
-            max-width 280ms cubic-bezier(0.22, 1, 0.36, 1),
-            opacity 180ms ease,
-            visibility 0s linear 0s;
-        }
-        .map-cats.is-closed {
-          max-width: 0;
-          pointer-events: none;
-          opacity: 0;
-          visibility: hidden;
-          transition:
-            max-width 220ms ease-in,
-            opacity 140ms ease-in,
-            visibility 0s linear 220ms;
-        }
-        .map-cats-inner {
-          min-width: 0;
-        }
-        /* Ícono del botón de filtros: embudo y X se cruzan con un giro suave. */
-        .map-ico {
-          transition:
-            opacity 180ms ease,
-            transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
-        }
-        .map-bar:not(.is-open) .map-ico-filter {
-          opacity: 1;
-          transform: rotate(0deg) scale(1);
-        }
-        .map-bar:not(.is-open) .map-ico-close {
-          opacity: 0;
-          transform: rotate(-90deg) scale(0.4);
-        }
-        .map-bar.is-open .map-ico-filter {
-          opacity: 0;
-          transform: rotate(90deg) scale(0.4);
-        }
-        .map-bar.is-open .map-ico-close {
-          opacity: 1;
-          transform: rotate(0deg) scale(1);
-        }
-        /* Buscador desplegable: el campo crece de 0 al ancho disponible con el
-           botón anclado a la derecha, así la barra se expande hacia la
-           izquierda. Mismo alto/ancho que la barra de categorías. */
-        .map-search-field {
-          width: 100vw;
-          max-width: 100vw;
-          overflow: hidden;
-          pointer-events: auto;
-          opacity: 1;
-          visibility: visible;
-          transition:
-            max-width 280ms cubic-bezier(0.22, 1, 0.36, 1),
-            opacity 180ms ease,
-            visibility 0s linear 0s;
-        }
-        .map-search-bar:not(.is-open) .map-search-field {
-          max-width: 0;
-          pointer-events: none;
-          opacity: 0;
-          visibility: hidden;
-          transition:
-            max-width 220ms ease-in,
-            opacity 140ms ease-in,
-            visibility 0s linear 220ms;
-        }
-        .map-search-field input::-webkit-search-cancel-button,
-        .map-search-field input::-webkit-search-decoration,
-        .map-search-field input::-webkit-search-results-button,
-        .map-search-field input::-webkit-search-results-decoration {
-          -webkit-appearance: none;
-          appearance: none;
-          display: none;
-        }
-        .map-search-field input {
-          -webkit-appearance: none;
-          appearance: none;
-        }
-        /* Ícono del buscador: lupa (buscar) y X (cerrar) se cruzan con giro. */
-        .map-search-btn.is-search .map-ico-search {
-          opacity: 1;
-          transform: rotate(0deg) scale(1);
-        }
-        .map-search-btn.is-search .map-ico-close {
-          opacity: 0;
-          transform: rotate(-90deg) scale(0.4);
-        }
-        .map-search-btn.is-close .map-ico-search {
-          opacity: 0;
-          transform: rotate(90deg) scale(0.4);
-        }
-        .map-search-btn.is-close .map-ico-close {
-          opacity: 1;
-          transform: rotate(0deg) scale(1);
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .map-bar, .map-ico, .map-cats, .map-cats.is-closed,
-          .map-search-bar, .map-search-field { transition: none; }
-        }
       `}</style>
-      {/* Botón de filtros (arriba a la izquierda) + barra de categorías */}
-      {categoryControls}
-
-      {/* Buscador arriba a la derecha: mismo tamaño/posición que la barra de
-          categorías para superponerse en el mismo lugar. Se expande hacia la
-          izquierda desde el botón; la lupa se transforma en X y, cuando el
-          usuario escribe, vuelve a ser lupa para enviar la búsqueda. */}
-      <div className={`pointer-events-none absolute inset-x-3 top-3 flex items-center justify-end transition-opacity duration-150 ${searchOpen ? 'z-[1010]' : 'z-[1000]'} ${catOpen ? 'invisible opacity-0' : ''}`}>
-        <form
-          action="/buscar"
-          method="get"
-          role="search"
-          onSubmit={(e) => {
-            if (!searchOpen || !hasQuery) e.preventDefault();
-          }}
-          className={`map-search-bar pointer-events-auto flex max-w-full items-center rounded-full transition-all duration-200 ease-out ${
-            searchOpen
-              ? 'is-open -translate-y-0.5 gap-2 bg-white/95 p-2 shadow-card backdrop-blur-sm'
-              : 'gap-0 bg-transparent p-0'
-          }`}
-        >
-          <div id="map-search-bar" className="map-search-field min-w-0">
-            <input
-              type="search"
-              name="q"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  setSearchOpen(false);
-                  setQuery('');
-                }
-              }}
-              placeholder="Buscar promociones…"
-              aria-label="Buscar promociones"
-              tabIndex={searchOpen ? undefined : -1}
-              autoComplete="off"
-              className="h-10 w-full rounded-full border border-sand-300 bg-sand-50 px-4 text-base text-ink placeholder:text-ink-soft/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand-light sm:h-11"
-            />
-          </div>
-          <button
-            type={searchOpen && hasQuery ? 'submit' : 'button'}
-            onClick={() => {
-              if (!searchOpen) {
-                setSearchOpen(true);
-                setCatOpen(false);
-              } else if (!hasQuery) {
-                setSearchOpen(false);
-              }
-            }}
-            aria-label={
-              !searchOpen
-                ? 'Abrir búsqueda'
-                : hasQuery
-                  ? 'Buscar promociones'
-                  : 'Cerrar búsqueda'
-            }
-            aria-expanded={searchOpen}
-            aria-controls="map-search-bar"
-            className={`map-search-btn grid shrink-0 place-items-center rounded-full border-2 border-brand transition-all duration-200 ease-out ${
-              searchOpen ? 'h-10 w-10 sm:h-11 sm:w-11' : 'h-12 w-12 sm:h-14 sm:w-14'
-            } ${
-              searchOpen
-                ? 'bg-brand text-white hover:bg-brand-dark'
-                : 'bg-white/95 text-brand shadow-card backdrop-blur-sm hover:bg-white'
-            } ${searchOpen && !hasQuery ? 'is-close' : 'is-search'}`}
-          >
-            <span className="relative block h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="map-ico map-ico-search absolute inset-0 h-full w-full">
-                <circle cx="11" cy="11" r="7" />
-                <path d="m21 21-4.3-4.3" />
-              </svg>
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="map-ico map-ico-close absolute inset-0 h-full w-full">
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </span>
-          </button>
-        </form>
-      </div>
-
+      {toolbar}
       {mapError && (
-        <div className="pointer-events-none absolute inset-x-0 top-24 z-[1000] flex justify-center px-3">
+        <div className="pointer-events-none absolute inset-x-0 top-[84px] z-[1000] flex justify-center px-3">
           <p className="pointer-events-auto rounded-full bg-ink px-4 py-2 text-sm font-medium text-white shadow-card">
             No se pudo cargar el mapa.{' '}
             <button
@@ -998,36 +659,32 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
         </div>
       )}
 
-      {loading ? null : effectivePins.length === 0 ? (
-        selectedCat ? (
-          <div className="pointer-events-none absolute inset-x-0 top-24 z-[1000] flex justify-center px-3">
+      {!mapError && effectivePins.length === 0 && (
+          <div className="pointer-events-none absolute inset-x-0 top-[84px] z-[1000] flex justify-center px-3">
             <p className="rounded-full bg-ink/80 px-4 py-1.5 text-sm font-medium text-white">
-              No hay promos de esa categoría en tu ciudad.
+              {selectedCat ? 'No hay promos de esa categoría en tu ciudad.' : 'No hay promos en el mapa de esta ciudad.'}
             </p>
           </div>
-        ) : null
-      ) : null}
+      )}
 
-      <div ref={containerRef} className="h-full w-full" />
+      <div ref={containerRef} className="promo-map h-full w-full" />
+      <a className="map-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
 
-      {/* Botón GPS: centra y acerca a la ubicación del usuario. Va después del
-          contenedor del mapa para quedar por encima del canvas de Leaflet. */}
-      <button
-        type="button"
-        onClick={centrarEnUbicacion}
-        aria-label="Centrar en mi ubicación"
-        title="Centrar en mi ubicación"
-        className="gps-btn absolute bottom-[var(--dock-space)] right-3 z-[1000] grid h-14 w-14 place-items-center sm:h-16 sm:w-16"
-      >
-        <span className="gps-btn-ring" aria-hidden="true" />
-        <span className="gps-btn-ring gps-btn-ring-2" aria-hidden="true" />
-        <span className="gps-btn-dot" aria-hidden="true">
-          {locating && (
-            // Mientras busca el GPS, un arco blanco girando dentro del punto.
-            <span className="absolute inset-2 animate-spin rounded-full border-2 border-white/35 border-t-white" />
+      <div className="map-navigation">
+        <div className="map-zoom">
+          <button type="button" aria-label="Acercar mapa" onClick={() => mapRef.current?.zoomIn()}>+</button>
+          <button type="button" aria-label="Alejar mapa" onClick={() => mapRef.current?.zoomOut()}>−</button>
+        </div>
+        <button type="button" onClick={centrarEnUbicacion} disabled={locating}
+          aria-label="Centrar en mi ubicación" title="Centrar en mi ubicación" className="map-locate">
+          {locating ? <span className="h-6 w-6 animate-spin rounded-full border-2 border-white/35 border-t-white" /> : (
+            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/>
+              <path d="M12 1v3m0 16v3M1 12h3m16 0h3"/>
+            </svg>
           )}
-        </span>
-      </button>
+        </button>
+      </div>
 
       {locError && (
         <div className="pointer-events-none absolute bottom-[calc(var(--dock-space)+4.5rem)] right-3 z-[1000] max-w-[15rem] rounded-card bg-ink px-3 py-2 text-xs font-medium leading-snug text-white shadow-card">

@@ -1,4 +1,6 @@
 ---
+import HeroWave from './HeroWave.astro';
+import '../styles/hero.css';
 import SearchBar from './SearchBar.astro';
 import CategoryIcon from './CategoryIcon.astro';
 
@@ -34,13 +36,11 @@ const slides = [
 ];
 ---
 
-<section class="home-hero bg-brand text-white" aria-label="Promociones destacadas">
+<section class="home-hero brand-hero bg-brand text-white" aria-label="Promociones destacadas">
   <div class="relative z-10 mx-auto max-w-6xl px-4 pt-1 sm:px-6">
     <SearchBar home />
   </div>
-  <svg class="wave" viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true">
-    <path d="M-100 89 C12 146 94 195 220 195 C442 195 636 22 850 22 C980 22 1050 66 1100 78 V220 H-100Z" fill="#f8f8f8" />
-  </svg>
+  <HeroWave />
   <promo-carousel class="relative mx-auto block max-w-6xl" aria-roledescription="carrusel" role="group" aria-label="Banners">
     <div class="stage">
       {slides.map((slide, i) => (
@@ -95,32 +95,6 @@ const slides = [
 <style>
   .home-hero {
     --wave-height: clamp(68px, 20vw, 122px);
-    position: relative;
-    isolation: isolate;
-    overflow: clip;
-    background-image:
-      linear-gradient(180deg, #ef1619, transparent 24%),
-      radial-gradient(ellipse 39% 76% at 66% 39%, #ff816b 0%, #ff493c9c 34%, transparent 77%),
-      radial-gradient(ellipse 76% 93% at 55% 22%, #fa0004 20%, #ce0004 69%, #a60003 100%);
-  }
-
-  /* La onda ocupa solo el borde del fondo. Su recorrido no altera el alto
-     del carrusel ni mueve los enlaces o la fila de categorías. */
-  .wave {
-    position: absolute;
-    inset: auto 0 -1px;
-    width: 100%;
-    height: var(--wave-height);
-    overflow: visible;
-    pointer-events: none;
-    transform-origin: 50% 100%;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    .wave { animation: swell 8s ease-in-out infinite; }
-  }
-  @keyframes swell {
-    0%, 100% { transform: translateX(-3%) scaleY(.98); }
-    50% { transform: translateX(3%) scaleY(1.02); }
   }
   .stage {
     position: relative;

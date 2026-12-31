@@ -1,4 +1,5 @@
 ---
+import ProfileHero from '../../components/ProfileHero.astro';
 import Layout from '../../layouts/Layout.astro';
 import PromoCard from '../../components/PromoCard.astro';
 import SmartContact from '../../components/SmartContact.tsx';
@@ -111,35 +112,12 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
   </a>
 
   <main id="contenido" class="flex-1 bg-[#f8f8f8] pb-24">
+    <ProfileHero name={comercio.nombre || 'Comercio'} logo={getLogoUrl(comercio.logo_path)}
+      city={isOnline ? 'Tienda online' : cities.length > 1 ? cities.length + ' ciudades' : cities[0]}>
+      <span id="followers-count" class="text-xs font-medium"></span>
+    </ProfileHero>
     <div class="profile">
-      <section class="identity" aria-labelledby="store-name">
-        <div class="cover">
-          <div class="logo">
-            {comercio.logo_path
-              ? <img src={getLogoUrl(comercio.logo_path)} alt="" />
-              : comercio.nombre?.charAt(0)}
-          </div>
-          <div class="name">
-            <h1 id="store-name">{comercio.nombre}</h1>
-            {(isOnline || cities.length > 0) && (
-              <p class="location">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
-                  <circle cx="12" cy="10" r="3" fill="#df1118" />
-                </svg>
-                {isOnline ? 'Tienda online' : cities.length === 1 ? cities[0] : cities.length + ' ciudades'}
-              </p>
-            )}
-            <span id="followers-count" class="text-xs font-medium"></span>
-          </div>
-          <div class="mascot" aria-hidden="true">
-            <img src="/mascota_rojo_fuerte_sin_fondo.png" alt="" />
-            <span>✦</span><span>✦</span>
-          </div>
-          <svg class="wave" viewBox="0 0 600 38" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M0 18 Q130 54 327 19 T600 12V38H0Z" fill="white"/>
-          </svg>
-        </div>
+      <section class="identity" aria-label="Información del comercio">
         <div class="bio">
           <div class="intro">
             {comercio.descripcion && <p>{comercio.descripcion}</p>}
@@ -470,30 +448,10 @@ Astro.response.headers.set('Cache-Control', publicCacheHeaders()['Cache-Control'
 
 <style>
 .profile {
-  width:min(100% - 32px, 920px); margin:24px auto 0; display:flex; flex-direction:column; gap:16px;
+  width:min(100% - 32px, 920px); margin:12px auto 0; display:flex; flex-direction:column; gap:16px;
 }
 .identity { overflow:hidden; border-radius:28px; background:white; box-shadow:0 4px 18px #3714070c; }
-.cover {
-  position:relative; isolation:isolate; padding:30px 34px 52px; display:flex; gap:24px; align-items:center;
-  color:white; background:radial-gradient(ellipse 32% 110% at 83% 62%,#ff856d,transparent),
-    linear-gradient(116deg,#b8000e,#ef1619 48%,#ff2820);
-}
-.wave { position:absolute; bottom:-1px; left:0; width:100%; height:44px; z-index:-1; }
-.logo {
-  width:clamp(104px,14vw,134px); aspect-ratio:1; flex:none; background:white; color:#ec151b;
-  display:grid; place-items:center; font-size:40px; font-weight:900;
-  border-radius:26%; overflow:hidden; box-shadow:0 8px 18px #7200113b;
-}
-.logo img { width:100%; height:100%; object-fit:contain; }
-.name { min-width:0; flex:1; overflow-wrap:anywhere; }
-h1 { color:white; font-size:clamp(30px,5vw,46px); line-height:1.08; font-weight:850; letter-spacing:-.045em; }
-.location { display:flex; align-items:center; gap:4px; font-size:15px; font-weight:650; margin:10px 0 2px; }
-.location svg { color:#ffe46f; flex:none; }
-.mascot { width:22%; position:relative; margin-right:2%; align-self:center; }
-.mascot img { width:118%; max-width:none; left:-9%; position:absolute; bottom:clamp(-115px,-13vw,-94px); filter:drop-shadow(0 8px 8px #99000944); }
-.mascot span { position:absolute; color:#ffdf64; font-size:30px; bottom:25px; left:9%; }
-.mascot span + span { bottom:2px; left:auto; right:0; font-size:21px; }
-.bio { padding:0 30px 20px; }
+.bio { padding:20px 30px; }
 .intro, .controls, .channels, .share, .search { display:flex; align-items:center; }
 .intro { gap:22px; justify-content:space-between; }
 .intro p { font-size:15px; line-height:1.55; overflow-wrap:anywhere; color:#554940; }
@@ -507,18 +465,9 @@ h1 { color:white; font-size:clamp(30px,5vw,46px); line-height:1.08; font-weight:
 .search:focus-within { outline:2px solid #ed151a; }
 .search input { min-width:0; flex:1; height:46px; padding:0; border:none; color:#231f1a; box-shadow:none; outline:none; background:transparent; }
 @media(max-width:700px) {
-  .profile { margin-top:0; gap:13px; }
-  .identity { margin:0 -16px; border-radius:0 0 26px 26px; }
-  .cover { padding:18px 16px 38px; gap:13px; background:radial-gradient(ellipse 34% 70% at 87% 58%,#ff8066,transparent),linear-gradient(#ef1619,#d2040c); }
-  .wave { height:29px; }
-  .logo { width:clamp(72px,22vw,104px); }
-  h1 { font-size:clamp(23px,6.8vw,32px); }
-  .location { font-size:13px; margin:6px 0 0; }
-  .mascot { width:min(26%,120px); margin:0; }
-  .mascot img { bottom:max(-81px,-18vw); width:135%; left:-18%; }
-  .mascot span { bottom:10px; font-size:20px; left:0; }
-  .mascot span + span { font-size:14px; bottom:-5px; }
-  .bio { padding:8px 16px 16px; }
+  .profile { margin-top:10px; gap:13px; }
+  .identity { border-radius:22px; }
+  .bio { padding:16px; }
   .intro { flex-direction:column; align-items:stretch; gap:12px; }
   .intro p { font-size:14px; }
   .controls button { flex:1; }

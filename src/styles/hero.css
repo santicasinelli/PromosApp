@@ -1,0 +1,9 @@
+.brand-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  background-image:
+    linear-gradient(180deg, #ef1619, transparent 24%),
+    radial-gradient(ellipse 39% 76% at 66% 39%, #ff816b 0%, #ff493c9c 34%, transparent 77%),
+    radial-gradient(ellipse 76% 93% at 55% 22%, #fa0004 20%, #ce0004 69%, #a60003 100%);
+}
