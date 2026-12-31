@@ -48,7 +48,7 @@ export function indexProduct(row: CatalogRow, fallback: string) {
   };
 }
 
-type Entry = ReturnType<typeof indexProduct>;
+export type Entry = ReturnType<typeof indexProduct>;
 
 function sample(pool: Entry[], limit: number) {
   const size = Math.min(limit, pool.length);
@@ -101,22 +101,23 @@ function includes(words: string[], term: string) {
   return words.some(w => w === term || (term.length >= 4 && w.startsWith(term)));
 }
 
+export function validToday(e: Entry, now: number) {
+  const valid = e.card.dias_validos;
+  if (!valid) return true;
+  const today = new Date(now - 3 * 3600_000); // Argentina, UTC-3
+  return valid.modo === 'semana'
+    ? valid.dias.includes(today.getUTCDay() || 7)
+    : valid.fechas.includes(today.toISOString().slice(0, 10));
+}
+
 export function searchCatalog(entries: Entry[], query: Query, now = Date.now()) {
   const terms = tokens(query.q).filter(t => !connectors.has(t));
-  const today = new Date(now - 3 * 3600_000); // Argentina, UTC-3
-  const date = today.toISOString().slice(0, 10);
-  const day = today.getUTCDay() || 7;
-
   function matchesFilter(e: Entry, filter: string) {
     if (filter === 'cercatuyo') {
       const distance = e.card.distance_m;
       return distance != null && distance <= Math.max(100, query.radius);
     }
-    if (filter === 'hoy') {
-      const valid = e.card.dias_validos;
-      if (!valid) return true;
-      return valid.modo === 'semana' ? valid.dias.includes(day) : valid.fechas.includes(date);
-    }
+    if (filter === 'hoy') return validToday(e, now);
     if (!e.filters.includes(filter)) return false;
     if (filter === 'nuevas') return e.created >= now - 7 * 86400_000;
     if (filter === 'vencepronto') return e.end <= now + 48 * 3600_000;

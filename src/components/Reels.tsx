@@ -6,6 +6,8 @@ import {
   sellerLocationsCount,
 } from '../lib/commerceAddresses';
 import { subscribeFavorites, toggleFavorite, type FavoriteState } from '../lib/favoriteStore';
+import { useReelFeed } from './useReelFeed';
+import type { Reel } from '../lib/reelFeed';
 import LoginPromptModal from './LoginPromptModal';
 
 const fmt = (n: number) =>
@@ -17,13 +19,6 @@ const formatDistance = (m: number) => {
   return `${(rounded / 1000).toFixed(1)} km`;
 };
 
-interface Sections {
-  exclusive: PromoCardData[];
-  featured: PromoCardData[];
-  nearby: PromoCardData[];
-  all: PromoCardData[];
-}
-
 function readCity(): string | null {
   const cookieMatch = document.cookie.match(/(?:^|; )promosapp_city=([^;]+)/);
   if (cookieMatch) return decodeURIComponent(cookieMatch[1]);
@@ -32,21 +27,6 @@ function readCity(): string | null {
   } catch {
     return null;
   }
-}
-
-/** Junta las secciones de la Home sin repetir promos (una promo = un reel). */
-function collectPromos(sections: Sections): PromoCardData[] {
-  const seen = new Set<string>();
-  const out: PromoCardData[] = [];
-  const lists = [sections.exclusive, sections.featured, sections.nearby, sections.all];
-  for (const list of lists) {
-    for (const promo of list ?? []) {
-      if (!promo || seen.has(promo.id)) continue;
-      seen.add(promo.id);
-      out.push(promo);
-    }
-  }
-  return out;
 }
 
 function FullState({
@@ -82,8 +62,6 @@ function FullState({
 export default function Reels() {
   const [city, setCity] = useState<string | null>(null);
   const [cityResolved, setCityResolved] = useState(false);
-  const [promos, setPromos] = useState<PromoCardData[]>([]);
-  const [loading, setLoading] = useState(true);
   const [favState, setFavState] = useState<FavoriteState>({
     loading: true,
     authenticated: false,
@@ -99,7 +77,8 @@ export default function Reels() {
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollLockTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const scrollLockedRef = useRef(false);
-  const activeIndexRef = useRef(0);
+  const { promos, loading, failed, activeIndexRef, moveTo, engage, refresh, schedule } = useReelFeed(city, scrollerRef);
+  const [favoriteChanges, setFavoriteChanges] = useState<Record<string, boolean>>({});
 
   // Estado global de favoritas (compartido con el resto de la app).
   useEffect(() => {
@@ -107,56 +86,8 @@ export default function Reels() {
   }, []);
 
   useEffect(() => {
-    const resolved = readCity();
-    setCity(resolved);
+    setCity(readCity());
     setCityResolved(true);
-    if (!resolved) {
-      setLoading(false);
-      return;
-    }
-
-    let coords: { lat: number; lon: number } | null = null;
-    try {
-      const raw = localStorage.getItem('promosapp_coords');
-      if (raw) coords = JSON.parse(raw);
-    } catch {
-      /* ignore */
-    }
-
-    const params = new URLSearchParams({ ciudad: resolved });
-    if (coords) {
-      params.set('lat', String(coords.lat));
-      params.set('lon', String(coords.lon));
-    }
-
-    let cancelled = false;
-    setLoading(true);
-    fetch(`/api/promos?${params.toString()}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: Sections | null) => {
-        if (cancelled) return;
-        let list = data ? collectPromos(data) : [];
-        // Link compartido (/reels?promo=ID): ese reel arranca primero.
-        const wanted = new URLSearchParams(window.location.search).get('promo');
-        if (wanted) {
-          const idx = list.findIndex((p) => p.id === wanted);
-          if (idx > 0) {
-            list = [list[idx], ...list.slice(0, idx), ...list.slice(idx + 1)];
-          }
-        }
-        setPromos(list);
-        activeIndexRef.current = 0;
-      })
-      .catch(() => {
-        if (!cancelled) setPromos([]);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   useEffect(() => {
@@ -174,7 +105,7 @@ export default function Reels() {
       const next = Math.max(0, Math.min(max, target));
       if (next === activeIndexRef.current) return false;
 
-      activeIndexRef.current = next;
+      moveTo(next);
       scrollLockedRef.current = true;
       if (scrollLockTimer.current) clearTimeout(scrollLockTimer.current);
       scrollLockTimer.current = setTimeout(() => {
@@ -185,7 +116,7 @@ export default function Reels() {
       el.scrollTo({ top: next * el.clientHeight, behavior: 'smooth' });
       return true;
     },
-    [promos.length],
+    [promos.length, moveTo],
   );
 
   const stepReel = useCallback(
@@ -306,24 +237,29 @@ export default function Reels() {
     if (!el || scrollLockedRef.current) return;
     const height = el.clientHeight || 1;
     const idx = Math.max(0, Math.min(promos.length - 1, Math.round(el.scrollTop / height)));
-    activeIndexRef.current = idx;
+    moveTo(idx);
   }
 
   function toggleDetails(id: string) {
+    if (!expandedDetails[id]) engage(id);
     setExpandedDetails((prev) => ({ ...prev, [id]: !prev[id] }));
   }
 
-  function handleLike(promo: PromoCardData) {
+  function handleLike(promo: Reel) {
     if (favState.loading) return;
     if (!favState.authenticated) {
       setLoginRedirect(`/reels?promo=${encodeURIComponent(promo.id)}`);
       setLoginPromptOpen(true);
       return;
     }
-    const wasFav = favState.ids.has(promo.id);
-    void toggleFavorite(promo).then((ok) => {
+    const wasFav = favoriteChanges[promo.id] ?? promo.saved;
+    void toggleFavorite(promo, wasFav).then((ok) => {
       if (!ok) showToast('No se pudo actualizar favoritos');
-      else showToast(wasFav ? 'Quitado de favoritos' : 'Agregado a favoritos');
+      else {
+        setFavoriteChanges(prev => ({ ...prev, [promo.id]: !wasFav }));
+        schedule();
+        showToast(wasFav ? 'Quitado de favoritos' : 'Agregado a favoritos');
+      }
     });
   }
 
@@ -338,6 +274,7 @@ export default function Reels() {
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share(shareData);
+        engage(promo.id);
         return;
       } catch (err) {
         if ((err as { name?: string })?.name === 'AbortError') return;
@@ -350,6 +287,7 @@ export default function Reels() {
       } else {
         throw new Error('Clipboard no disponible');
       }
+      engage(promo.id);
       showToast('Link copiado al portapapeles');
     } catch {
       try {
@@ -361,6 +299,7 @@ export default function Reels() {
         ta.select();
         document.execCommand('copy');
         ta.remove();
+        engage(promo.id);
         showToast('Link copiado al portapapeles');
       } catch {
         showToast('No se pudo compartir');
@@ -401,6 +340,16 @@ export default function Reels() {
     );
   }
 
+  if (failed && !promos.length) {
+    return (
+      <div className="bg-ink" style={rootStyle}>
+        <FullState title="No pudimos cargar los reels">
+          <button className="btn-primary" onClick={() => void refresh()}>Reintentar</button>
+        </FullState>
+      </div>
+    );
+  }
+
   if (promos.length === 0) {
     return (
       <div className="w-full bg-[#0b0a09]" style={rootStyle}>
@@ -435,7 +384,7 @@ export default function Reels() {
               promo.original_price != null &&
               promo.promo_price != null &&
               promo.original_price > promo.promo_price;
-            const isFav = favState.ids.has(promo.id);
+            const isFav = favoriteChanges[promo.id] ?? promo.saved;
             const detailsOpen = !!expandedDetails[promo.id];
             const locationLabel = promo.seller.online
               ? 'Online'
@@ -448,7 +397,7 @@ export default function Reels() {
               <article
                 key={promo.id}
                 aria-roledescription="slide"
-                aria-label={`${i + 1} de ${promos.length}: ${promo.title}`}
+                aria-label={promo.title}
                 className="relative h-full w-full shrink-0 snap-start snap-always overflow-hidden bg-ink"
               >
                 {/* Foto de la promo a pantalla completa */}
@@ -456,7 +405,11 @@ export default function Reels() {
                   <img
                     src={promo.image_url}
                     alt={promo.title}
-                    className="absolute inset-0 h-full w-full object-cover"
+                    onLoad={event => {
+                      const img = event.currentTarget;
+                      img.dataset.square = String(img.naturalWidth >= img.naturalHeight * .9);
+                    }}
+                    className="absolute inset-0 h-full w-full object-cover data-[square=true]:h-[69%] data-[square=true]:bg-[#faf8f6] data-[square=true]:object-contain"
                     loading={i === 0 ? 'eager' : 'lazy'}
                     draggable={false}
                   />
@@ -473,7 +426,7 @@ export default function Reels() {
                 )}
 
                 {/* Degradado inferior para que se lea la info sobre la foto */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-2/3 bg-gradient-to-t from-black/95 via-black/70 to-transparent" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-[57%] bg-gradient-to-t from-black/95 via-black/95 to-transparent" />
 
                 {/* Sello de exclusiva: arriba a la izquierda */}
                 {promo.exclusiva && (
@@ -483,6 +436,11 @@ export default function Reels() {
                     className="pointer-events-none absolute left-4 top-[calc(env(safe-area-inset-top,0px)+1rem)] z-20 h-8 w-auto object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]"
                   />
                 )}
+
+                <div className="absolute right-4 top-[calc(env(safe-area-inset-top,0px)+1rem)] z-20 flex items-center gap-2 rounded-full border border-white/20 bg-black/55 px-3 py-2 text-xs font-semibold text-white backdrop-blur-md">
+                  <span className="h-2 w-2 rounded-full bg-brand" aria-hidden="true" />
+                  {promo.reason}
+                </div>
 
                 {/* Información de la promo, abajo sobre la imagen */}
                 <div
@@ -689,6 +647,12 @@ export default function Reels() {
             );
           })}
         </div>
+
+        {failed && (
+          <button className="absolute inset-x-4 top-16 z-30 rounded-full bg-ink/90 py-2 text-sm text-white" onClick={() => void refresh()}>
+            No se pudo actualizar · Reintentar
+          </button>
+        )}
 
         {/* Toast de acciones (link copiado, favorito, etc.) */}
         {toast && (

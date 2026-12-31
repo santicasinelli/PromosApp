@@ -68,9 +68,8 @@ export function subscribeFavorites(cb: Listener): () => void {
 
 /** Agrega o quita una promo de favoritas (requiere sesión). Devuelve false si
  * el usuario no está logueado o el request falló. */
-export async function toggleFavorite(promo: PromoCardData): Promise<boolean> {
+export async function toggleFavorite(promo: PromoCardData, isFav = state.ids.has(promo.id)): Promise<boolean> {
   if (!state.authenticated) return false;
-  const isFav = state.ids.has(promo.id);
   try {
     const res = await fetch('/api/favorites', {
       method: 'POST',
