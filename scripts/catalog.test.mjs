@@ -31,6 +31,8 @@ test('Los enlaces y las imágenes identifican categorías únicas', () => {
   assert.equal(new Set(catalogTypes.map(t => t.slug)).size, catalogTypes.length);
   assert.equal(groupForName('Hogar & Deco'), 'hogar');
   assert.equal(groupForName('Belleza'), 'belleza');
+  assert.equal(groupForName('Belleza e higiene'), 'belleza');
+  assert.equal(groupForName('Salud y belleza'), 'belleza');
   assert.equal(groupForName('Almacén & Super'), 'alimentos');
 });
 
@@ -41,6 +43,13 @@ test('El tipo de producto prevalece sobre el rubro del vendedor', () => {
     ['Jabón de manos', 'belleza', 'higiene'], ['Pasta dental', 'belleza', 'dental'],
     ['Crema de leche', 'alimentos', 'lacteos'], ['Agua micelar', 'belleza', 'piel'],
     ['Galletitas de agua', 'alimentos', 'panaderia'], ['Vino tinto', 'bebidas', 'vinos'],
+    ['Menú de sushi', 'comidas', 'sushi'], ['Arroz para sushi', 'alimentos', 'almacen'],
+    ['Happy hour en tragos', 'comidas', 'tragos'], ['Gin tonic', 'comidas', 'tragos'],
+    ['Gin London Dry', 'bebidas', 'aperitivos'],
+    ['Nafta súper para autos', 'movilidad', 'combustible'],
+    ['Filtro de combustible para autos', 'movilidad', 'autos'],
+    ['Bebés: pañales talle M', 'belleza', 'panales'], ['Mamaderas', 'otros', 'bebes'],
+    ['Taladro inalámbrico', 'hogar', 'herramientas'],
   ]) assert.deepEqual(classifyProduct(title, 'otros'), { group, item }, title);
   assert.deepEqual(classifyProduct('Oferta del día', 'hogar'), { group: 'hogar', item: null });
 });

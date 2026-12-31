@@ -112,7 +112,7 @@ function Results({ search }: { search: string }) {
     else next.delete('tipo');
     return '/buscar?' + next;
   };
-  const types = group?.types.filter(t => data?.counts[t.slug] || t === item) ?? [];
+  const types = group?.types.filter(t => t.showWhenEmpty || data?.counts[t.slug] || t === item) ?? [];
   const selectClass = 'min-w-0 truncate rounded-full border-sand-200 bg-white py-2.5 pl-3 pr-8 text-sm font-medium focus:border-brand focus:ring-brand';
   const chip = (active: boolean) => 'rounded-full border px-3 py-2 text-[13px] font-semibold transition ' +
     (active ? 'border-brand bg-brand text-white' : 'border-sand-200 bg-white hover:border-brand/50');
@@ -130,7 +130,7 @@ function Results({ search }: { search: string }) {
           {types.map(t => (
             <a key={t.slug} href={href(t.slug)} className={chip(t === item)}
               aria-current={t === item ? 'page' : undefined} title={t.examples || undefined}>
-              {t.name} <span className="ml-1 font-normal opacity-80">{data?.counts[t.slug] ?? 0}</span>
+              {t.name} {data && <span className="ml-1 font-normal opacity-80">{data.counts[t.slug] ?? 0}</span>}
             </a>
           ))}
         </nav>

@@ -1,8 +1,13 @@
 // Los rubros de navegación son independientes de los IDs históricos de Supabase.
 // Cada tipo agrupa productos de cualquier comercio. Las reglas se aplican sin tildes.
-function type(slug: string, name: string, match: RegExp, examples = '') {
-  return { slug, name, match, examples };
+function type(slug: string, name: string, match: RegExp, examples = '', options?: { showWhenEmpty: boolean }) {
+  return { slug, name, match, examples, showWhenEmpty: options?.showWhenEmpty ?? false };
 }
+
+const tragos = /\b(tragos?|coctel(?:es)?|cocktails?|mojitos?|daiquiris?|caipirinhas?|gin tonic|fernet con coca)\b/;
+const sushi = /\b(sushi|nigiris?|sashimi|makis?|uramaki|temakis?)\b/;
+const combustible = /\b(combustibles?|naftas?|gasoil|diesel|gnc)\b/;
+const panales = /\bpanal(?:es|itos?)?\b(?! de (?:miel|abejas?)\b)/;
 
 // Posición 1..12 en la lámina local de cuatro columnas. No depende del orden de la lista.
 export function photoPosition(photo: number) {
@@ -37,10 +42,11 @@ export const catalog = [
     type('muebles', 'Muebles', /\b(muebles?|mesas?|sillas?|sillones?|escritorios?|placar\w*|sofas?|bibliotecas?)\b/),
     type('cocina', 'Cocina y bazar', /\b(bazar|vajilla|ollas?|sarten\w*|vasos?|tazas?|cubiertos?|platos?|termos?|utensilios?)\b/),
     type('blanco', 'Cama y baño', /\b(sabanas?|acolchados?|frazadas?|almohadas?|toallones?|colchones?|toallas?)\b/),
-    type('herramientas', 'Ferretería y herramientas', /\b(ferreteria|taladros?|herramientas?|pinturas?|tornillos?)\b/),
+    type('herramientas', 'Ferretería', /\b(ferreterias?|taladros?|herramientas?|pinturas?|tornillos?|tarugos?|llaves inglesas|martillos?)\b/, 'Herramientas, tornillos, pintura', { showWhenEmpty: true }),
   ] },
-  { slug: 'belleza', name: 'Belleza e higiene', photo: 4, types: [
+  { slug: 'belleza', name: 'Salud y belleza', photo: 4, types: [
     type('higiene', 'Higiene personal', /\b(higiene|jab(?:on(?:es)?)?|desod\w*|anti ?tr\w*|afeit\w*|gillette|algodon|toallitas?|tampon\w*|toalla ultra|always|protectores diarios)\b/, 'Jabón, desodorante, afeitado'),
+    type('panales', 'Pañales', panales, 'Pañales para bebés y adultos', { showWhenEmpty: true }),
     type('dental', 'Higiene bucal', /\b(bucal\w*|dental\w*|dientes|dentri?fric\w*|dentifric\w*|colgate|sensodyne)\b/, 'Pasta dental, cepillo, enjuague'),
     type('cabello', 'Pelo y peluquería', /\b(shamp\w*|champu\w*|acond\w*|pelo|cabello|capilar\w*|tintura\w*|peluquer\w*|barberia)\b/, 'Shampoo, acondicionador, cortes'),
     type('piel', 'Cuidado de la piel', /\b(micelar|cremas?|serum|piel|facial\w*|corporal\w*|solar\w*|protector labial|emulsion|desmaquill\w*|bronceador\w*)\b/, 'Cremas, protector solar'),
@@ -51,8 +57,10 @@ export const catalog = [
   { slug: 'comidas', name: 'Resto & Bar', photo: 5, types: [
     type('hamburguesas', 'Hamburguesas', /\b(hamburguesas?|burgers?|hamburgueserias?)\b/),
     type('pizzas', 'Pizzas y empanadas', /\b(pizzas?|pizzerias?|empanadas?)\b/),
-    type('restaurantes', 'Restaurantes y parrillas', /\b(parrill\w*|restauran\w*|almuerzos?|cenas?|menu\w*|sushi|lomitos?|sandwich\w*|milanesas?)\b/),
-    type('bares', 'Bares y tragos', /\b(bares|bar|tragos?|happy hour|cocteles?)\b/),
+    type('sushi', 'Sushi', sushi, 'Rolls, nigiri, sashimi', { showWhenEmpty: true }),
+    type('tragos', 'Tragos', tragos, 'Cócteles, mojitos, gin tonic', { showWhenEmpty: true }),
+    type('restaurantes', 'Restaurantes y parrillas', /\b(parrill\w*|restauran\w*|almuerzos?|cenas?|menu\w*|lomitos?|sandwich\w*|milanesas?)\b/),
+    type('bares', 'Bares', /\b(bares|bar|happy hour)\b/),
   ] },
   { slug: 'cafe', name: 'Café & Helado', photo: 6, types: [
     type('cafeteria', 'Cafetería y meriendas', /\b(cafes?|cafeterias?|meriendas?|desayunos?|brunch|medialunas?)\b/),
@@ -80,12 +88,13 @@ export const catalog = [
     type('actividades', 'Juegos y actividades', /\b(bowling|escape room|juegos?|parques?|excursiones?)\b/),
   ] },
   { slug: 'movilidad', name: 'Movilidad', photo: 11, types: [
-    type('autos', 'Autos y motos', /\b(autos?|motos?|cubiertas?|frenos?|cascos?|neumaticos?|combustible|nafta)\b/),
+    type('autos', 'Autos y motos', /\b(autos?|motos?|cubiertas?|frenos?|cascos?|neumaticos?)\b/),
+    type('combustible', 'Combustible', combustible, 'Nafta, gasoil, GNC', { showWhenEmpty: true }),
     type('bicis', 'Bicicletas', /\b(bicis?|bicicletas?|ciclismo)\b/),
     type('viajes', 'Transporte y viajes', /\b(transporte|viajes?|pasajes?|remis\w*)\b/),
   ] },
   { slug: 'otros', name: 'Más productos', photo: 12, types: [
-    type('bebes', 'Bebés y niños', /\b(panal\w*|bebes?|baby|mamaderas?|chupetes?|juguetes?)\b/),
+    type('bebes', 'Bebés y niños', /\b(bebes?|baby|mamaderas?|chupetes?|juguetes?)\b/),
     type('mascotas', 'Mascotas', /\b(mascotas?|perros?|gatos?|veterinaria|balanceado)\b/),
     type('regalos', 'Regalos y librería', /\b(regalos?|merchandising|libreria|cuadernos?|lapices|escolares?)\b/),
   ] },
@@ -99,7 +108,7 @@ export const catalogTypes = catalog.flatMap(group =>
 
 const groupNames = new Map(catalog.map(g => [normalize(g.name), g.slug]));
 for (const [name, slug] of Object.entries({
-  'almacen super': 'alimentos', belleza: 'belleza', 'hogar deco': 'hogar',
+  'almacen super': 'alimentos', belleza: 'belleza', 'belleza e higiene': 'belleza', 'hogar deco': 'hogar',
   indumentaria: 'moda', electro: 'tecnologia', deportes: 'deportes',
   'movilidad transporte': 'movilidad', entretenimiento: 'salidas', otros: 'otros',
 })) groupNames.set(name, slug);
@@ -125,6 +134,11 @@ export function classifyProduct(title: string, fallback: string) {
   const text = normalize(title).replace(/^prueba /, '').replace(/^.*?\b(?:off|\dx\d) en /, '');
   let item: string | undefined;
   if (/\b(mascotas?|perros?|gatos?|balanceado)\b/.test(text)) item = 'mascotas';
+  else if (panales.test(text)) item = 'panales';
+  else if (sushi.test(text) && !/\bpara sushi\b/.test(text)) item = 'sushi';
+  else if (tragos.test(text) && (fallback === 'comidas' || /\b(tragos?|coctel(?:es)?|gin tonic|fernet con coca)\b/.test(text))) item = 'tragos';
+  else if (/\b(filtros?|bombas?|aditivos?) (?:de |para )?(?:combustible|nafta|diesel|gasoil)\b/.test(text)) item = 'autos';
+  else if (combustible.test(text)) item = 'combustible';
   else if (/\b(dental\w*|bucal\w*|dientes)\b/.test(text)) item = 'dental';
   else if (/\b(desmaquill\w*|micelar|protector solar|protector labial)\b/.test(text)) item = 'piel';
   else if (/\b(para (?:la )?ropa|lavado de ropa|jab(?:on)? .*lavado|jabon (?:en polvo|de lavar|liquido .*\b(?:ala|skip|ariel|drive))|suavizante|quitamanchas)\b/.test(text)) item = 'lavado';
