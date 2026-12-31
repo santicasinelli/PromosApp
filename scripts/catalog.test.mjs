@@ -142,3 +142,15 @@ test('Hoy respeta la fecha argentina y se combina con distancia y otras condicio
   assert.equal(search({ filters, radius: 500 }, source).total, 0);
   assert.equal(search({ filters: [...filters, 'exclusivas'] }, source).total, 0);
 });
+
+test('Hoy filtra por día de semana o fecha puntual y excluye lo que no aplica hoy', () => {
+  const source = [
+    product('semana-si', 'Queso', 'Uno', 800, { dias_validos: { modo: 'semana', dias: [3] } }),
+    product('semana-no', 'Queso', 'Dos', 800, { dias_validos: { modo: 'semana', dias: [4] } }),
+    product('fecha-si', 'Queso', 'Tres', 800, { dias_validos: { modo: 'fechas', fechas: ['2026-12-30'] } }),
+    product('fecha-no', 'Queso', 'Cuatro', 800, { dias_validos: { modo: 'fechas', fechas: ['2026-12-29'] } }),
+    product('todos', 'Queso', 'Cinco', 800),
+  ];
+  const ids = search({ filters: ['hoy'] }, source).rows.map(r => r.id).sort();
+  assert.deepEqual(ids, ['fecha-si', 'semana-si', 'todos']);
+});

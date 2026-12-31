@@ -83,22 +83,36 @@ function Results({ search }: { search: string }) {
   const [error, setError] = useState(false);
   const [shop, setShop] = useState('');
   const [order, setOrder] = useState('');
+  // "Hoy" es un filtro de la UI (no vive en la tabla `filtros`): filtra las
+  // promos activas cuya vigencia (días de semana o fechas puntuales) incluye hoy.
+  const [hoy, setHoy] = useState(() => params.getAll('filtro').includes('hoy'));
   const [offset, setOffset] = useState(0);
   const [retry, setRetry] = useState(0);
-  const necesitaGeo = params.getAll('filtro').some(f => FILTROS_GEOLOCALIZADOS.has(f));
+  const activeFilters = useMemo(() => {
+    const base = params.getAll('filtro').filter(f => f !== 'hoy');
+    return hoy ? [...base, 'hoy'] : base;
+  }, [params, hoy]);
+  const activeFiltersKey = activeFilters.join(',');
+  const necesitaGeo = activeFilters.some(f => FILTROS_GEOLOCALIZADOS.has(f));
   const necesitaCoords = necesitaGeo || order === 'cercanos';
 
   useEffect(() => {
     const cookie = document.cookie.match(/(?:^|; )promosapp_city=([^;]+)/);
     setCity(cookie ? decodeURIComponent(cookie[1]) : localStorage.getItem('promosapp_city'));
-    const active = params.getAll('filtro');
-    if (!active.length) return;
+  }, []);
+
+  useEffect(() => {
+    const active = activeFiltersKey ? activeFiltersKey.split(',') : [];
+    if (!active.length) {
+      setFiltrosNombres([]);
+      return;
+    }
     fetch('/api/filtros').then(r => r.json()).then(({ filtros }: { filtros: { slug: string; nombre: string }[] }) => {
       const names = new Map(filtros.map(f => [f.slug, f.nombre]));
       names.set('hoy', 'Hoy');
       setFiltrosNombres(active.map(f => names.get(f) ?? f));
     }).catch(() => setFiltrosNombres(active));
-  }, [params]);
+  }, [activeFiltersKey]);
 
   // Si ya hay ubicación guardada (al elegir ciudad o abrir el mapa) se usa
   // desde el primer fetch para mostrar la distancia/dirección más cercana.
@@ -130,8 +144,12 @@ function Results({ search }: { search: string }) {
     const controller = new AbortController();
     const qs = new URLSearchParams({ ciudad: city, catalogo: '1', limite: '24', desde: String(offset) });
     for (const key of ['q', 'categoria', 'tipo', 'filtro']) {
-      for (const value of params.getAll(key)) qs.append(key, value);
+      for (const value of params.getAll(key)) {
+        if (key === 'filtro' && value === 'hoy') continue;
+        qs.append(key, value);
+      }
     }
+    if (hoy) qs.append('filtro', 'hoy');
     if (order) qs.set('orden', order);
     if (shop) qs.set('comercio', shop);
     if (geo) {
@@ -153,11 +171,28 @@ function Results({ search }: { search: string }) {
       .catch(() => { if (!controller.signal.aborted) setError(true); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [city, params, geo, geoResuelto, necesitaGeo, necesitaCoords, order, shop, offset, retry]);
+  }, [city, params, geo, geoResuelto, necesitaGeo, necesitaCoords, hoy, order, shop, offset, retry]);
+
+  function toggleHoy() {
+    const next = !hoy;
+    setHoy(next);
+    setOffset(0);
+    const urlParams = new URLSearchParams(params);
+    const filters = urlParams.getAll('filtro').filter(f => f !== 'hoy');
+    if (next) filters.push('hoy');
+    urlParams.delete('filtro');
+    for (const f of filters) urlParams.append('filtro', f);
+    const qs = urlParams.toString();
+    window.history.replaceState({}, '', '/buscar' + (qs ? '?' + qs : ''));
+  }
 
   const title = q ? 'Resultados para “' + q + '”' : group?.name || filtrosNombres.join(' · ') || 'Todas las promos';
   const href = (slug?: string) => {
     const next = new URLSearchParams(params);
+    const filters = next.getAll('filtro').filter(f => f !== 'hoy');
+    if (hoy) filters.push('hoy');
+    next.delete('filtro');
+    for (const f of filters) next.append('filtro', f);
     if (slug) next.set('tipo', slug);
     else next.delete('tipo');
     return '/buscar?' + next;
@@ -172,7 +207,7 @@ function Results({ search }: { search: string }) {
     <div className="mx-auto max-w-6xl px-4 py-5">
       <div className="flex items-center justify-between gap-3">
         <h1 className="min-w-0 break-words text-xl font-bold tracking-tight sm:text-2xl">{title}</h1>
-        {(q || group || params.has('filtro')) && <a href="/buscar" className="shrink-0 text-sm font-semibold text-brand">Ver todo</a>}
+        {(q || group || activeFilters.length > 0) && <a href="/buscar" className="shrink-0 text-sm font-semibold text-brand">Ver todo</a>}
       </div>
       {group && types.length > 0 && (
         <nav aria-label="Tipos de producto" className="mt-3 flex flex-wrap gap-2">
@@ -185,14 +220,31 @@ function Results({ search }: { search: string }) {
           ))}
         </nav>
       )}
-      {data && (data.shops.length > 0 || shop) && (
-        <>
-          <div className="mt-3 flex items-center justify-between gap-2">
-            <p className="min-w-0 break-words text-sm text-ink-soft" aria-live="polite">
-              {data.total} {data.total === 1 ? 'promo' : 'promos'} en {selectedShop?.name ?? (data.shopCount === 1 ? '1 comercio' : data.shopCount + ' comercios')}
-            </p>
+      {data && (
+        <div className="mt-3 flex items-center justify-between gap-2">
+          <p className="min-w-0 break-words text-sm text-ink-soft" aria-live="polite">
+            {data.total} {data.total === 1 ? 'promo' : 'promos'} en {selectedShop?.name ?? (data.shopCount === 1 ? '1 comercio' : data.shopCount + ' comercios')}
+          </p>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              aria-pressed={hoy}
+              title="Mostrar solo promos válidas hoy"
+              onClick={toggleHoy}
+              className={`flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2.5 text-sm font-semibold shadow-sm transition-colors ${
+                hoy
+                  ? 'border-brand bg-brand text-white hover:bg-brand-dark'
+                  : 'border-brand/20 bg-white text-brand hover:bg-brand/5'
+              }`}
+            >
+              Hoy
+            </button>
             <OrderPanel order={order} onChange={value => { setOrder(value); setOffset(0); }} />
           </div>
+        </div>
+      )}
+      {data && data.shops.length > 0 && (
+        <>
           <section aria-label="Comercios populares" className="-mx-1 flex snap-x items-center gap-3 overflow-x-auto scroll-px-1 px-1 py-3 [scrollbar-width:thin] sm:gap-4">
             {data.shops.map(s => (
               <button key={s.id} type="button" aria-label={s.name} aria-pressed={shop === s.id}
@@ -204,12 +256,12 @@ function Results({ search }: { search: string }) {
             ))}
           </section>
           {shop && <button type="button" className="py-1 text-sm font-semibold text-brand" onClick={() => { setShop(''); setOffset(0); }}>Ver todos los comercios</button>}
-          {order === 'cercanos' && geoResuelto && !geo && (
-            <p className="mt-2 text-xs text-ink-soft">
-              Activá tu ubicación para ordenar por cercanía.
-            </p>
-          )}
         </>
+      )}
+      {data && order === 'cercanos' && geoResuelto && !geo && (
+        <p className="mt-2 text-xs text-ink-soft">
+          Activá tu ubicación para ordenar por cercanía.
+        </p>
       )}
       <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-busy={loading}>
         {(!loading || offset > 0) && data?.rows.map(p => <HomePromoCard key={p.id} promo={p} showProduct />)}
@@ -222,7 +274,7 @@ function Results({ search }: { search: string }) {
         </div>
       ) : !loading && data && (data.total === 0 ? (
         <div className="py-8 text-center text-ink-soft">
-          <p>{necesitaGeo && !geo ? 'Activá la ubicación para ver promos cerca tuyo.' : 'No encontramos promos para esta búsqueda.'}</p>
+          <p>{necesitaGeo && !geo ? 'Activá la ubicación para ver promos cerca tuyo.' : hoy ? 'No hay promos válidas para hoy.' : 'No encontramos promos para esta búsqueda.'}</p>
           <a className="mt-3 inline-block font-semibold text-brand" href={item ? href() : '/buscar'}>
             {item ? 'Ver toda la categoría' : 'Explorar todas las promos'}
           </a>
