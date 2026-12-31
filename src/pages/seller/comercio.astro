@@ -5,7 +5,7 @@ import SmartContact from '../../components/SmartContact.tsx';
 import BankPromos from '../../components/BankPromos.tsx';
 import ContactLogos from '../../components/ContactLogos.astro';
 import PromoCard from '../../components/PromoCard.astro';
-import { mapEmbeddedPromo, type EmbeddedPromoRow } from '../../lib/promos';
+import { bannerUrl, mapEmbeddedPromo, type EmbeddedPromoRow } from '../../lib/promos';
 import {
   COMERCIO_DIRECCIONES_SELECT,
   fullAddress,
@@ -26,7 +26,7 @@ const onboarding = await getOnboardingStatus(supabase, seller.id);
 
 const { data: comercio } = await supabase
   .from('comercio')
-  .select(`id, nombre, descripcion, logo_path, online, web, fecha_creacion, direcciones:comercio_direccion ( ${COMERCIO_DIRECCIONES_SELECT} )`)
+  .select(`id, nombre, descripcion, logo_path, banner_path, online, web, fecha_creacion, direcciones:comercio_direccion ( ${COMERCIO_DIRECCIONES_SELECT} )`)
   .eq('id', seller.id)
   .maybeSingle();
 
@@ -68,6 +68,8 @@ const getLogoUrl = (path: string | null | undefined): string | null => {
   const { data } = supabase.storage.from('logos').getPublicUrl(path);
   return data.publicUrl;
 };
+
+const banner = bannerUrl(supabase, (comercio as any)?.banner_path);
 
 const isOnline = comercio?.online === true;
 
@@ -121,6 +123,19 @@ const activePromos = (promoRows ?? []).map((row) =>
       </svg>
       <span class="hidden text-sm font-semibold sm:inline">Compartir</span>
     </button>
+
+    <!-- Banner del comercio -->
+    {banner && (
+      <div class="mx-auto max-w-4xl px-4 sm:px-6">
+        <div class="relative h-40 w-full overflow-hidden rounded-3xl bg-sand-200 shadow-[0_12px_30px_-14px_rgba(35,31,26,0.35)] sm:h-72">
+          <img
+            src={banner}
+            alt={`Banner de ${comercio?.nombre ?? 'el comercio'}`}
+            class="h-full w-full object-cover"
+          />
+        </div>
+      </div>
+    )}
 
     <!-- Aviso de perfil incompleto (deja lugar al botón Compartir en pantallas chicas) -->
     <div class="mx-auto max-w-4xl px-4 pr-16 sm:px-6 sm:pr-40 xl:pr-6">
