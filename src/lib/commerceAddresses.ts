@@ -75,9 +75,43 @@ export function fullAddress(
 
 type SellerLike = {
   addresses?: SellerAddress[] | null;
+  /** Dirección más cercana al usuario (la calcula la base si hay coordenadas). */
+  nearest_address?: SellerAddress | null;
   address?: string | null;
   city?: string | null;
 };
+
+/** Cantidad total de ubicaciones (direcciones) del comercio. */
+export function sellerLocationsCount(seller: SellerLike | null | undefined): number {
+  if (!seller) return 0;
+  const total = seller.addresses?.length ?? 0;
+  if (total > 0) return total;
+  if (seller.nearest_address) return 1;
+  return (seller.address ?? '').trim() || (seller.city ?? '').trim() ? 1 : 0;
+}
+
+/** "+1 ubicación" / "+2 ubicaciones" para indicar las direcciones extra. */
+export function extraLocationsLabel(count: number): string | null {
+  const extra = Math.max(0, count - 1);
+  if (extra === 0) return null;
+  return extra === 1 ? '+1 ubicación' : `+${extra} ubicaciones`;
+}
+
+/** Dirección más cercana al usuario; si no hay coordenadas, la principal. */
+export function nearestSellerAddress(seller: SellerLike | null | undefined): SellerAddress | null {
+  if (!seller) return null;
+  if (seller.nearest_address) return seller.nearest_address;
+  return seller.addresses?.[0] ?? null;
+}
+
+/** Texto de la ubicación más cercana (o la principal como respaldo). */
+export function nearestSellerLocationLabel(seller: SellerLike | null | undefined): string | null {
+  const nearest = nearestSellerAddress(seller);
+  if (nearest) return fullAddress(nearest);
+  const city = (seller?.city ?? '').trim();
+  const address = (seller?.address ?? '').trim();
+  return [city, address].filter(Boolean).join(', ') || null;
+}
 
 /**
  * Todas las direcciones listas para mostrar. Si el seller viene de un RPC

@@ -56,6 +56,21 @@ export default function SearchResults({ search }: { search: string }) {
   return <Results key={search} search={search} />;
 }
 
+function readCachedCoords(): { lat: number; lon: number } | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem('promosapp_coords');
+    if (!raw) return null;
+    const c = JSON.parse(raw);
+    if (typeof c?.lat === 'number' && typeof c?.lon === 'number') {
+      return { lat: c.lat, lon: c.lon };
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
 function Results({ search }: { search: string }) {
   const params = useMemo(() => new URLSearchParams(search), [search]);
   const q = params.get('q')?.trim();
@@ -85,30 +100,17 @@ function Results({ search }: { search: string }) {
     }).catch(() => setFiltrosNombres(active));
   }, [params]);
 
-  const [geo, setGeo] = useState<{ lat: number; lon: number } | null>(null);
+  // Si ya hay ubicación guardada (al elegir ciudad o abrir el mapa) se usa
+  // desde el primer fetch para mostrar la distancia/dirección más cercana.
+  const [geo, setGeo] = useState<{ lat: number; lon: number } | null>(() => readCachedCoords());
   // El geolocalizador siempre "termina", para bien o para mal. Si se marca
   // apenas se intenta (no solo al éxito) el pedido de búsqueda no queda
   // esperando para siempre y el usuario ve el empty state en vez de skeletons
   // infinitos cuando el permiso está denegado o no hay GPS.
-  const [geoResuelto, setGeoResuelto] = useState(false);
+  const [geoResuelto, setGeoResuelto] = useState(() => readCachedCoords() !== null);
 
   useEffect(() => {
     if (!necesitaCoords || geoResuelto) return;
-    // Reutilizamos la ubicación ya guardada al elegir ciudad o abrir el mapa
-    // para no volver a pedir permiso solo por ordenar por cercanía.
-    try {
-      const raw = localStorage.getItem('promosapp_coords');
-      if (raw) {
-        const cached = JSON.parse(raw);
-        if (typeof cached?.lat === 'number' && typeof cached?.lon === 'number') {
-          setGeo({ lat: cached.lat, lon: cached.lon });
-          setGeoResuelto(true);
-          return;
-        }
-      }
-    } catch {
-      /* ignore */
-    }
     if (!navigator.geolocation) {
       setGeoResuelto(true);
       return;
@@ -132,7 +134,7 @@ function Results({ search }: { search: string }) {
     }
     if (order) qs.set('orden', order);
     if (shop) qs.set('comercio', shop);
-    if (necesitaCoords && geo) {
+    if (geo) {
       qs.set('lat', String(geo.lat));
       qs.set('lon', String(geo.lon));
       if (necesitaGeo) qs.set('radio', String(RADIO_CERCA_TUYO_M));

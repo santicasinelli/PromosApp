@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { extraLocationsLabel } from '../lib/commerceAddresses';
 
 interface CommerceCard {
   id: string;
@@ -6,6 +7,7 @@ interface CommerceCard {
   logo_url: string;
   banner_url: string;
   distance_m: number | null;
+  ubicaciones: number;
 }
 
 const formatDistance = (m: number) => {
@@ -119,6 +121,7 @@ export default function HomeCommerces() {
           {commerces.map((commerce) => {
             const distanceLabel =
               commerce.distance_m != null ? `A ${formatDistance(commerce.distance_m)}` : city;
+            const extraLocations = extraLocationsLabel(commerce.ubicaciones ?? 1);
             return (
               <a
                 key={commerce.id}
@@ -158,7 +161,12 @@ export default function HomeCommerces() {
                       >
                         <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z" />
                       </svg>
-                      <span className="truncate">{distanceLabel}</span>
+                      <span className="min-w-0 truncate">{distanceLabel}</span>
+                      {extraLocations && (
+                        <span className="shrink-0 text-[11px] font-medium text-ink-soft">
+                          · {extraLocations}
+                        </span>
+                      )}
                     </span>
                   </span>
                 </div>

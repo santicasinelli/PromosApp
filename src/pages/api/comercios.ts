@@ -33,15 +33,30 @@ export const GET: APIRoute = async ({ url, locals }) => {
     });
   }
 
-  const rows = (data ?? [])
+  const baseRows = (data ?? [])
     .map((row: any) => ({
       id: row.id as string,
       nombre: (row.nombre as string) || 'Comercio',
       logo_url: logoUrl(locals.supabase, row.logo_path),
       banner_url: bannerUrl(locals.supabase, row.banner_path),
       distance_m: row.distance_m as number | null,
+      ubicaciones: 1,
     }))
-    .filter((row) => row.logo_url && row.banner_url);
+    .filter((row: { logo_url: string | null; banner_url: string | null }) => row.logo_url && row.banner_url);
+
+  // Cantidad de direcciones de cada comercio para mostrar "+N ubicación/es".
+  if (baseRows.length > 0) {
+    const { data: direcciones } = await locals.supabase
+      .from('comercio_direccion')
+      .select('id_comercio')
+      .in('id_comercio', baseRows.map((r: { id: string }) => r.id));
+    const counts = new Map<string, number>();
+    for (const d of (direcciones ?? []) as { id_comercio: string }[]) {
+      counts.set(d.id_comercio, (counts.get(d.id_comercio) ?? 0) + 1);
+    }
+    for (const row of baseRows) row.ubicaciones = counts.get(row.id) ?? 1;
+  }
+  const rows = baseRows;
 
   return new Response(JSON.stringify(rows), {
     status: 200,

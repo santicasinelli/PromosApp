@@ -118,6 +118,8 @@ export interface PromoCardData {
     address?: string;
     /** Todas las direcciones del comercio (la primera es la principal). */
     addresses?: SellerAddress[];
+    /** Dirección más cercana al usuario (si hay coordenadas). */
+    nearest_address?: SellerAddress | null;
     /** El comercio es solo online (no tiene local físico ni dirección). No debe
      * mostrar distancia ni links al mapa. Viene de `comercio.online` (ver
      * `promosapp_card_base` y `mapEmbeddedPromo`). */

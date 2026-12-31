@@ -7,7 +7,11 @@ import {
   type MouseEvent,
 } from 'react';
 import { estadoDiasSemana, fechasDiasValidos, formatDiasValidos, type PromoCardData } from '../lib/promos';
-import { sellerAddressLabels } from '../lib/commerceAddresses';
+import {
+  extraLocationsLabel,
+  nearestSellerLocationLabel,
+  sellerLocationsCount,
+} from '../lib/commerceAddresses';
 import type { PromoOrigin } from '../lib/promoTransition';
 import { subscribeFavorites, toggleFavorite } from '../lib/favoriteStore';
 import LoginPromptModal from './LoginPromptModal';
@@ -633,8 +637,9 @@ export default function PromoDrawer() {
   const diasSemana = estadoDiasSemana(promo.dias_validos);
   const fechasDias = fechasDiasValidos(promo.dias_validos);
 
-  const sellerAddresses = sellerAddressLabels(promo.seller);
-  const hasLocationLine = !promo.seller.online && (sellerAddresses.length > 0 || promo.distance_m != null);
+  const nearestLocationLabel = nearestSellerLocationLabel(promo.seller);
+  const extraLocations = extraLocationsLabel(sellerLocationsCount(promo.seller));
+  const hasLocationLine = !promo.seller.online && (!!nearestLocationLabel || promo.distance_m != null);
 
   return (
     <div
@@ -871,28 +876,21 @@ export default function PromoDrawer() {
                     <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z" />
                     <circle cx="12" cy="10" r="3" />
                   </svg>
-                  {sellerAddresses.length <= 1 ? (
-                    <span>
-                      {sellerAddresses[0] ?? promo.seller.city}
-                      {promo.distance_m != null && (
-                        <>
-                          {(sellerAddresses[0] || promo.seller.city) && ' · '}
-                          <span className="font-medium text-ink">{formatDistance(promo.distance_m)}</span>
-                        </>
-                      )}
-                    </span>
-                  ) : (
-                    <span className="flex min-w-0 flex-col gap-0.5">
-                      {sellerAddresses.map((address) => (
-                        <span key={address}>{address}</span>
-                      ))}
-                      {promo.distance_m != null && (
-                        <span className="mt-0.5 text-xs">
-                          La más cercana: <span className="font-medium text-ink">{formatDistance(promo.distance_m)}</span>
-                        </span>
-                      )}
-                    </span>
-                  )}
+                  <span>
+                    {nearestLocationLabel ?? promo.seller.city}
+                    {extraLocations && (
+                      <>
+                        {' · '}
+                        <span className="font-medium">{extraLocations}</span>
+                      </>
+                    )}
+                    {promo.distance_m != null && (
+                      <>
+                        {(nearestLocationLabel || promo.seller.city || extraLocations) && ' · '}
+                        <span className="font-medium text-ink">{formatDistance(promo.distance_m)}</span>
+                      </>
+                    )}
+                  </span>
                 </p>
               )}
               {promo.seller.online === true && (

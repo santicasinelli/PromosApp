@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import 'leaflet/dist/leaflet.css';
 import { catalog, classifyProduct, groupForName, photoPosition } from '../lib/productCatalog';
+import { extraLocationsLabel } from '../lib/commerceAddresses';
 import type { PromoCardData } from '../lib/promos';
 import type { PromoOrigin } from '../lib/promoTransition';
 import { promoOriginFromEl } from '../lib/promoTransition';
@@ -224,7 +225,20 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
       setLoading(false);
       return;
     }
-    fetch(`/api/map-pins?ciudad=${encodeURIComponent(city)}`)
+    const params = new URLSearchParams({ ciudad: city });
+    try {
+      const cached = localStorage.getItem('promosapp_coords');
+      if (cached) {
+        const c = JSON.parse(cached);
+        if (typeof c?.lat === 'number' && typeof c?.lon === 'number') {
+          params.set('lat', String(c.lat));
+          params.set('lon', String(c.lon));
+        }
+      }
+    } catch {
+      /* coords corruptas: se piden pines sin distancia */
+    }
+    fetch(`/api/map-pins?${params.toString()}`)
       .then((r) => r.json())
       .then((data: Pin[]) => setPins(Array.isArray(data) ? data : []))
       .finally(() => setLoading(false));
@@ -445,8 +459,11 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
       const buildPopup = (grupo: Grupo) => {
         const el = document.createElement('div');
         const varias = grupo.promos.length > 1;
+        const totalUbicaciones = grupo.promos.find((p) => p.promo?.seller.addresses?.length)?.promo?.seller.addresses?.length ?? 1;
+        const extraUbicaciones = extraLocationsLabel(totalUbicaciones);
         const detalle = [
           grupo.direccion,
+          extraUbicaciones,
           varias ? `${grupo.promos.length} promos activas` : null,
         ]
           .filter(Boolean)

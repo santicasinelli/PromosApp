@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { publicCacheHeaders } from '../../lib/cache';
+import { NO_CACHE_HEADERS, publicCacheHeaders } from '../../lib/cache';
 import { logoUrl, type PromoCardData } from '../../lib/promos';
 
 export const GET: APIRoute = async ({ url, locals }) => {
@@ -7,6 +7,10 @@ export const GET: APIRoute = async ({ url, locals }) => {
   if (!city) {
     return new Response(JSON.stringify({ error: 'Falta el parámetro ciudad' }), { status: 400 });
   }
+
+  const lat = Number.parseFloat(url.searchParams.get('lat') ?? '');
+  const lon = Number.parseFloat(url.searchParams.get('lon') ?? '');
+  const hasCoords = Number.isFinite(lat) && Number.isFinite(lon);
 
   // PostgREST corta cada respuesta en 1000 filas (max-rows del proyecto). Un
   // comercio como Monarca puede superar ese número por sí solo, así que se
@@ -34,7 +38,11 @@ export const GET: APIRoute = async ({ url, locals }) => {
   // que es lo que necesita el Drawer al abrir la promo desde el mapa.
   const [{ data: pins, error }, { data: cards }] = await Promise.all([
     loadPaged('map_promos', { target_city: city }),
-    loadPaged('promosapp_card_base', { p_ciudad: city }),
+    loadPaged('promosapp_card_base', {
+      p_ciudad: city,
+      p_lat: hasCoords ? lat : null,
+      p_lon: hasCoords ? lon : null,
+    }),
   ]);
   if (error) {
     return new Response(JSON.stringify({ error: error.message }), { status: 500 });
@@ -68,6 +76,9 @@ export const GET: APIRoute = async ({ url, locals }) => {
 
   return new Response(JSON.stringify(enriched), {
     status: 200,
-    headers: { 'Content-Type': 'application/json', ...publicCacheHeaders() },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(hasCoords ? NO_CACHE_HEADERS : publicCacheHeaders()),
+    },
   });
 };

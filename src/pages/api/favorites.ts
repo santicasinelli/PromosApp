@@ -57,14 +57,23 @@ export const GET: APIRoute = async ({ locals, url }) => {
     });
 
     if (Array.isArray(distances)) {
-      const byId = new Map<string, number>(
+      const byId = new Map<string, { distance_m: number; nearest_address: any }>(
         distances
           .filter((row: any) => typeof row?.distance_m === 'number')
-          .map((row: any) => [row.id as string, row.distance_m as number]),
+          .map((row: any) => [
+            row.id as string,
+            { distance_m: row.distance_m as number, nearest_address: row.nearest_address ?? null },
+          ]),
       );
       favorites = favorites.map((f) => {
-        const distance_m = byId.get(f.id);
-        return distance_m != null ? { ...f, distance_m } : f;
+        const d = byId.get(f.id);
+        return d
+          ? {
+              ...f,
+              distance_m: d.distance_m,
+              seller: { ...f.seller, nearest_address: d.nearest_address },
+            }
+          : f;
       });
     }
   }

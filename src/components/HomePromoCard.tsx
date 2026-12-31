@@ -1,5 +1,6 @@
 import type { PromoCardData } from '../lib/promos';
 import { promoOriginFromEl } from '../lib/promoTransition';
+import { extraLocationsLabel, nearestSellerAddress, sellerLocationsCount } from '../lib/commerceAddresses';
 
 const fmt = (n: number) =>
   new Intl.NumberFormat('es-AR', {
@@ -41,9 +42,13 @@ export default function HomePromoCard({ promo, showProduct = false }: { promo: P
 
   const distanceLabel =
     promo.distance_m != null ? `A ${formatDistance(promo.distance_m)}` : null;
+  const nearestAddress = nearestSellerAddress(promo.seller);
   const locationLabel = promo.seller.online
     ? 'Online'
-    : distanceLabel || promo.seller.city || promo.seller.addresses?.[0]?.ciudad || null;
+    : distanceLabel || nearestAddress?.ciudad || promo.seller.city || promo.seller.addresses?.[0]?.ciudad || null;
+  const extraLocations = promo.seller.online
+    ? null
+    : extraLocationsLabel(sellerLocationsCount(promo.seller));
 
   const cardClass =
     'promo-card group w-full overflow-hidden rounded-2xl bg-white text-left shadow-[0_6px_20px_-6px_rgba(35,31,26,0.24),0_1px_4px_rgba(35,31,26,0.08)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-8px_rgba(35,31,26,0.3)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
@@ -95,7 +100,12 @@ export default function HomePromoCard({ promo, showProduct = false }: { promo: P
                   <path d="M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z" />
                 </svg>
               )}
-              <span className="truncate">{locationLabel}</span>
+              <span className="min-w-0 truncate">{locationLabel}</span>
+              {extraLocations && (
+                <span className="shrink-0 text-[10px] font-medium text-ink-soft sm:text-[11px]">
+                  · {extraLocations}
+                </span>
+              )}
             </span>
           )}
         </span>

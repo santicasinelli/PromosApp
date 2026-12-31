@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatDiasValidos, type PromoCardData } from '../lib/promos';
-import { sellerAddressLabels } from '../lib/commerceAddresses';
+import {
+  extraLocationsLabel,
+  nearestSellerLocationLabel,
+  sellerLocationsCount,
+} from '../lib/commerceAddresses';
 import { subscribeFavorites, toggleFavorite, type FavoriteState } from '../lib/favoriteStore';
 import LoginPromptModal from './LoginPromptModal';
 
@@ -433,14 +437,12 @@ export default function Reels() {
               promo.original_price > promo.promo_price;
             const isFav = favState.ids.has(promo.id);
             const detailsOpen = !!expandedDetails[promo.id];
-            const addressLabels = sellerAddressLabels(promo.seller);
-            const locationLabels = promo.seller.online
-              ? ['Online']
-              : addressLabels.length > 0
-                ? addressLabels
-                : promo.seller.city
-                  ? [promo.seller.city]
-                  : [];
+            const locationLabel = promo.seller.online
+              ? 'Online'
+              : nearestSellerLocationLabel(promo.seller) || promo.seller.city || '';
+            const extraLocations = promo.seller.online
+              ? null
+              : extraLocationsLabel(sellerLocationsCount(promo.seller));
 
             return (
               <article
@@ -515,6 +517,7 @@ export default function Reels() {
                       {promo.distance_m != null && (
                         <span className="shrink-0 text-[11px] font-medium text-white/75 drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">
                           {formatDistance(promo.distance_m)}
+                          {extraLocations ? ` · ${extraLocations}` : ''}
                         </span>
                       )}
                     </div>
@@ -548,7 +551,7 @@ export default function Reels() {
                             {description}
                           </p>
                         )}
-                        {locationLabels.length > 0 && (
+                        {locationLabel && (
                           <span className="flex items-start gap-1">
                             <svg
                               xmlns="http://www.w3.org/2000/svg"
@@ -564,10 +567,9 @@ export default function Reels() {
                               <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
                               <circle cx="12" cy="10" r="3" />
                             </svg>
-                            <span className="flex min-w-0 flex-col gap-0.5">
-                              {locationLabels.map((label) => (
-                                <span key={label}>{label}</span>
-                              ))}
+                            <span>
+                              {locationLabel}
+                              {extraLocations ? ` · ${extraLocations}` : ''}
                             </span>
                           </span>
                         )}
