@@ -28,7 +28,7 @@ const connectors = new Set(['de', 'del', 'el', 'la', 'los', 'las', 'y', 'e', 'pa
 export function indexProduct(row: CatalogRow, fallback: string) {
   const {
     id_categoria, categoria_slug, subcategoria_slug,
-    created_at, vence, filtros, searchable, destacada, ...card
+    created_at, filtros, searchable, destacada, ...card
   } = row;
   // La categoría/subcategoría guardada en la promo manda; el título solo se
   // usa como respaldo para filas viejas sin asignar.
@@ -43,7 +43,7 @@ export function indexProduct(row: CatalogRow, fallback: string) {
   return {
     card, group, item, title, primary,
     words: [...primary, ...tokens(detail), ...tokens(card.seller.business_name)],
-    created: Date.parse(created_at), end: vence ? Date.parse(vence) : Infinity,
+    created: Date.parse(created_at), end: card.vence ? Date.parse(card.vence) : Infinity,
     filters: filtros ?? [],
   };
 }

@@ -97,6 +97,8 @@ export function diasValidosDesdeColumnas(
 }
 
 export interface PromoCardData {
+  /** Fin real de la publicación, con zona horaria. */
+  vence?: string | null;
   id: string;
   title: string;
   image_url: string | null;
@@ -272,7 +274,7 @@ export interface EmbeddedPromoRow {
     direcciones?: ComercioDireccionRow[] | null;
   };
   promo_imagen?: { path: string; orden: number }[] | null;
-  promo_publicacion?: { destacar: boolean; publicar_instagram: boolean }[] | null;
+  promo_publicacion?: { inicio: string; fin: string; estado: string; destacar: boolean; publicar_instagram: boolean }[] | null;
   dias_modo?: string | null;
   dias_semana?: number[] | null;
   dias_fechas?: string[] | null;
@@ -280,7 +282,12 @@ export interface EmbeddedPromoRow {
 
 export function mapEmbeddedPromo(row: EmbeddedPromoRow, supabase: SupabaseClient): PromoCardData {
   const images = [...(row.promo_imagen ?? [])].sort((a, b) => a.orden - b.orden);
-  const publicacion = row.promo_publicacion?.[0];
+  const now = Date.now();
+  const publications = (row.promo_publicacion ?? [])
+    .filter(p => p.estado === 'ACTIVE' || p.estado === 'CONFIRMED')
+    .sort((a, b) => Date.parse(b.inicio) - Date.parse(a.inicio));
+  const publicacion = publications.find(p => Date.parse(p.inicio) <= now && Date.parse(p.fin) > now)
+    ?? publications.find(p => Date.parse(p.inicio) <= now) ?? publications[0];
   const offerLabel = row.oferta_personalizada?.trim() || row.oferta?.nombre?.trim() || null;
   const addresses = mapComercioDirecciones(row.comercio.direcciones);
   const primaryAddress = addresses[0];
@@ -288,6 +295,7 @@ export function mapEmbeddedPromo(row: EmbeddedPromoRow, supabase: SupabaseClient
   return {
     id: row.id,
     title: row.nombre,
+    vence: publicacion?.fin ?? null,
     image_url: images[0]?.path ?? null,
     original_price: row.precio_anterior,
     promo_price: row.precio,
@@ -334,6 +342,18 @@ export async function getHomeSections(
   if (error) throw error;
 
   const rows = withSellerLogo(supabase, (data ?? []) as (PromoCardData & { section: string })[]);
+
+  // listar_promos_home no incluye el fin. Una sola consulta para todas las secciones.
+  const ids = [...new Set(rows.map(r => r.id))];
+  if (ids.length) {
+    const now = new Date().toISOString();
+    const { data: windows, error: windowError } = await supabase.from('promo_publicacion')
+      .select('id_promo, fin').in('id_promo', ids).in('estado', ['ACTIVE', 'CONFIRMED'])
+      .lte('inicio', now).gt('fin', now).order('inicio');
+    if (windowError) console.warn('No se pudieron cargar los vencimientos', windowError.code);
+    const ends = new Map((windows ?? []).map(w => [w.id_promo, w.fin]));
+    for (const row of rows) row.vence = ends.get(row.id) ?? null;
+  }
 
   const bySection = (section: string) =>
     rows.filter((r) => r.section === section).map(({ section: _s, ...rest }) => rest);

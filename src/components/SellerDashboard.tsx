@@ -1,3 +1,4 @@
+import PromoCountdown from './PromoCountdown';
 import { useEffect, useState } from 'react';
 import { maxActivePromos } from '../lib/pricing';
 
@@ -155,6 +156,7 @@ export default function SellerDashboard({ isPro, comercioId, onboardingComplete 
               <div className="min-w-0 flex-1">
                 <h3 className="truncate font-medium">{p.nombre}</h3>
                 {p.precio != null && <p className="font-display font-bold text-brand">{fmt(p.precio)}</p>}
+                {p.pub_fin && <div className="mt-2 max-w-48 overflow-hidden rounded-xl"><PromoCountdown end={p.pub_fin} /></div>}
                 {p.estado === 'PUBLISHED' && (
                   <>
                     <span className="gradiente-pro inline-block mt-0.5 rounded-full px-2 py-0.5 text-xs font-medium text-white">

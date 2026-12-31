@@ -1,3 +1,4 @@
+import PromoCountdown from './PromoCountdown';
 import type { PromoCardData } from '../lib/promos';
 import { promoOriginFromEl } from '../lib/promoTransition';
 
@@ -73,6 +74,7 @@ export default function PromoCardReact({
 
         {/* Footer: logo + nombre a la izquierda, "Ver más" a la derecha. El
             resto de la promo se ve al abrirla. */}
+        <PromoCountdown end={promo.vence} />
         <div className="flex min-h-10 items-center gap-2 p-2 sm:min-h-11 sm:p-2.5">
           {sellerLogo && (
             <img

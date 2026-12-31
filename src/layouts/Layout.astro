@@ -1,6 +1,7 @@
 ---
 import { ClientRouter } from 'astro:transitions';
 import '../styles/global.css';
+import '../styles/countdown.css';
 import Header from '../components/Header.astro';
 import CategoryBar from '../components/CategoryBar.astro';
 import Footer from '../components/Footer.astro';
@@ -64,6 +65,7 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
     <PromoDrawer client:load />
 
     <script>
+      import '../lib/promoCountdown';
       import { promoOriginFromEl } from '../lib/promoTransition';
 
       // El alto del header se publica en `--header-h` por si algo necesita

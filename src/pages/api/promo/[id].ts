@@ -26,7 +26,7 @@ export const GET: APIRoute = async ({ params, locals }) => {
       oferta:oferta ( nombre ),
       comercio:comercio ( id, nombre, online, logo_path, direcciones:comercio_direccion ( ${COMERCIO_DIRECCIONES_SELECT} ) ),
       promo_imagen ( path, orden ),
-      promo_publicacion!inner ( destacar, publicar_instagram, estado )
+      promo_publicacion!inner ( destacar, publicar_instagram, estado, inicio, fin )
     `)
     .eq('id', id)
     .in('estado', ['PUBLISHED', 'ACTIVE'])

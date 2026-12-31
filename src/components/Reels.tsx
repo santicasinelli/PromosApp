@@ -1,3 +1,4 @@
+import PromoCountdown from './PromoCountdown';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { formatDiasValidos, type PromoCardData } from '../lib/promos';
 import {
@@ -498,6 +499,8 @@ export default function Reels() {
                         )}
                       </div>
                     )}
+
+                    <div className="mt-2 w-44 max-w-full overflow-hidden rounded-xl"><PromoCountdown end={promo.vence} /></div>
 
                     {detailsOpen && (
                       <div

@@ -1,3 +1,4 @@
+import PromoCountdown from './PromoCountdown';
 import type { PromoCardData } from '../lib/promos';
 import { promoOriginFromEl } from '../lib/promoTransition';
 import { extraLocationsLabel, nearestSellerAddress, sellerLocationsCount } from '../lib/commerceAddresses';
@@ -171,6 +172,7 @@ export default function HomePromoCard({ promo, showProduct = false }: { promo: P
           </div>
         )}
       </div>
+      <div className="mt-auto w-full"><PromoCountdown end={promo.vence} /></div>
     </button>
   );
 }

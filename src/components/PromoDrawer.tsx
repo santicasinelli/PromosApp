@@ -1,3 +1,4 @@
+import PromoCountdown from './PromoCountdown';
 import {
   useCallback,
   useEffect,
@@ -912,6 +913,8 @@ export default function PromoDrawer() {
                   Compra online
                 </p>
               )}
+
+              <PromoCountdown end={promo.vence} detail />
 
               {/* Días válidos, en la barra rosada */}
               <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-brand-light/55 px-3.5 py-2.5 text-sm font-medium text-brand-dark">

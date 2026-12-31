@@ -58,6 +58,8 @@ const offerLabel = promo.offer_label?.trim();
       )}
     </div>
 
+    {promo.vence && Number.isFinite(Date.parse(promo.vence)) && <promo-countdown data-end={promo.vence} />}
+
     <!-- Footer: logo + nombre a la izquierda. Para el dueño el "Editar" (hermano
          del botón, pegado a la derecha del footer) va en el extremo derecho -->
     <div class="flex min-h-10 items-center gap-2 p-2 sm:min-h-11 sm:p-2.5">

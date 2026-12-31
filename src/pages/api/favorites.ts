@@ -11,7 +11,7 @@ const FAVORITE_FIELDS = `
     oferta:oferta ( nombre ),
     comercio:comercio ( id, nombre, online, logo_path, direcciones:comercio_direccion ( ${COMERCIO_DIRECCIONES_SELECT} ) ),
     promo_imagen ( path, orden ),
-    promo_publicacion ( destacar, publicar_instagram )
+    promo_publicacion ( destacar, publicar_instagram, estado, inicio, fin )
   )
 `;
 
