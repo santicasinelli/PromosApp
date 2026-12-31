@@ -138,7 +138,7 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
   }, [effectivePins]);
 
   const chipCls = (id: string | null) =>
-    `flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+    `flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-colors ${
       selectedCat === id ? 'bg-brand text-white shadow-sm' : 'bg-white text-ink-soft hover:bg-sand-200'
     }`;
 
@@ -147,11 +147,11 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
   // parte de la barra (pill blanca) y su ícono se transforma en una X. La
   // barra se expande de izquierda a derecha.
   const categoryControls = (
-    <div className={`pointer-events-none absolute inset-x-3 top-3 flex items-center ${catOpen ? 'z-[1010]' : 'z-[1000]'}`}>
+    <div className={`pointer-events-none absolute inset-x-3 top-3 flex items-center transition-opacity duration-150 ${catOpen ? 'z-[1010]' : 'z-[1000]'} ${searchOpen ? 'invisible opacity-0' : ''}`}>
       <div
         className={`map-bar pointer-events-auto flex max-w-full items-center rounded-full transition-all duration-200 ease-out ${
           catOpen
-            ? 'is-open gap-1.5 bg-white/95 p-1.5 shadow-card backdrop-blur-sm'
+            ? 'is-open -translate-y-0.5 gap-2 bg-white/95 p-2 shadow-card backdrop-blur-sm'
             : 'gap-0 bg-transparent p-0'
         }`}
       >
@@ -167,15 +167,15 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
           aria-label={catOpen ? 'Ocultar categorías' : 'Filtrar por categoría'}
           aria-expanded={catOpen}
           aria-controls="map-category-bar"
-          className={`grid shrink-0 place-items-center rounded-full transition-all duration-200 ease-out ${
-            catOpen ? 'h-8 w-8' : 'h-10 w-10'
+          className={`grid shrink-0 place-items-center rounded-full border-2 border-brand transition-all duration-200 ease-out ${
+            catOpen ? 'h-10 w-10 sm:h-11 sm:w-11' : 'h-12 w-12 sm:h-14 sm:w-14'
           } ${
             catOpen || selectedCat
               ? 'bg-brand text-white hover:bg-brand-dark'
               : 'bg-white/95 text-brand shadow-card backdrop-blur-sm hover:bg-white'
           }`}
         >
-          <span className="relative block h-5 w-5" aria-hidden="true">
+          <span className="relative block h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="map-ico map-ico-filter absolute inset-0 h-full w-full">
               <path d="M3 5h18l-7 8v6l-4-2v-4L3 5Z" />
             </svg>
@@ -190,11 +190,11 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
           aria-hidden={!catOpen}
           className={`map-cats min-w-0 ${catOpen ? 'is-open' : 'is-closed'}`}
         >
-          <div className="map-cats-inner flex items-center gap-1.5 overflow-x-auto rounded-full [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="map-cats-inner flex items-center gap-2 overflow-x-auto rounded-full [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button type="button" onClick={() => setSelectedCat(null)} className={chipCls(null)} tabIndex={catOpen ? undefined : -1}>
               {/* El ícono ya está recortado a su tinta, así que `object-contain`
                   (y no `cover`) para no cortarlo: es vertical. */}
-              <img src="/filtros/todas.webp" alt="" className="h-5 w-auto shrink-0 object-contain" loading="lazy" />
+              <img src="/filtros/todas.webp" alt="" className="h-6 w-auto shrink-0 object-contain" loading="lazy" />
               <span>Todas</span>
             </button>
             {catalog.map(c => (
@@ -205,7 +205,7 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
                 className={chipCls(c.slug)}
                 tabIndex={catOpen ? undefined : -1}
               >
-                <span className="catalog-photo w-6" aria-hidden="true"
+                <span className="catalog-photo w-7" aria-hidden="true"
                   style={{ '--photo': photoPosition(c.photo) } as React.CSSProperties} />
                 <span>{c.name}</span>
               </button>
@@ -893,7 +893,7 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
           categorías para superponerse en el mismo lugar. Se expande hacia la
           izquierda desde el botón; la lupa se transforma en X y, cuando el
           usuario escribe, vuelve a ser lupa para enviar la búsqueda. */}
-      <div className={`pointer-events-none absolute inset-x-3 top-3 flex items-center justify-end ${searchOpen ? 'z-[1010]' : 'z-[1000]'}`}>
+      <div className={`pointer-events-none absolute inset-x-3 top-3 flex items-center justify-end transition-opacity duration-150 ${searchOpen ? 'z-[1010]' : 'z-[1000]'} ${catOpen ? 'invisible opacity-0' : ''}`}>
         <form
           action="/buscar"
           method="get"
@@ -903,7 +903,7 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
           }}
           className={`map-search-bar pointer-events-auto flex max-w-full items-center rounded-full transition-all duration-200 ease-out ${
             searchOpen
-              ? 'is-open gap-1.5 bg-white/95 p-1.5 shadow-card backdrop-blur-sm'
+              ? 'is-open -translate-y-0.5 gap-2 bg-white/95 p-2 shadow-card backdrop-blur-sm'
               : 'gap-0 bg-transparent p-0'
           }`}
         >
@@ -923,7 +923,7 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
               aria-label="Buscar promociones"
               tabIndex={searchOpen ? undefined : -1}
               autoComplete="off"
-              className="h-8 w-full rounded-full border border-sand-300 bg-sand-50 px-3.5 text-base text-ink placeholder:text-ink-soft/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand-light sm:text-sm"
+              className="h-10 w-full rounded-full border border-sand-300 bg-sand-50 px-4 text-base text-ink placeholder:text-ink-soft/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand-light sm:h-11"
             />
           </div>
           <button
@@ -945,15 +945,15 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
             }
             aria-expanded={searchOpen}
             aria-controls="map-search-bar"
-            className={`map-search-btn grid shrink-0 place-items-center rounded-full transition-all duration-200 ease-out ${
-              searchOpen ? 'h-8 w-8' : 'h-10 w-10'
+            className={`map-search-btn grid shrink-0 place-items-center rounded-full border-2 border-brand transition-all duration-200 ease-out ${
+              searchOpen ? 'h-10 w-10 sm:h-11 sm:w-11' : 'h-12 w-12 sm:h-14 sm:w-14'
             } ${
               searchOpen
                 ? 'bg-brand text-white hover:bg-brand-dark'
                 : 'bg-white/95 text-brand shadow-card backdrop-blur-sm hover:bg-white'
             } ${searchOpen && !hasQuery ? 'is-close' : 'is-search'}`}
           >
-            <span className="relative block h-5 w-5" aria-hidden="true">
+            <span className="relative block h-6 w-6 sm:h-7 sm:w-7" aria-hidden="true">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" className="map-ico map-ico-search absolute inset-0 h-full w-full">
                 <circle cx="11" cy="11" r="7" />
                 <path d="m21 21-4.3-4.3" />
