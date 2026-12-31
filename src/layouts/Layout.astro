@@ -51,7 +51,7 @@ const initialCity = Astro.cookies.get('promosapp_city')?.value ?? null;
   <!-- La barra de navegación inferior es fija en todos los tamaños: este
        padding reserva su alto (+ safe area) para que el final del contenido
        no quede tapado. -->
-  <body class="min-h-dvh flex flex-col pb-[calc(var(--u)*14+1px+env(safe-area-inset-bottom))]">
+  <body class:list={['min-h-dvh flex flex-col', showHeader && !['/mapa', '/reels'].includes(Astro.url.pathname) && 'pb-[var(--dock-space)]']}>
     {showHeader && <Header showSearch={showSearch} />}
     <div class="relative isolate flex flex-1 flex-col bg-[#F8F8F8]">
       {showHeader && showCategories && (

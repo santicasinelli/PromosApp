@@ -105,8 +105,13 @@ export default function PromoDrawer() {
   const [loginPromptOpen, setLoginPromptOpen] = useState(false);
   const [loginRedirect, setLoginRedirect] = useState('/');
   const [shared, setShared] = useState(false);
-  const [moreFromSeller, setMoreFromSeller] = useState<PromoCardData[]>([]);
-  const [recommended, setRecommended] = useState<PromoCardData[]>([]);
+  const [related, setRelated] = useState<{
+    id: string;
+    moreFromSeller: PromoCardData[];
+    recommended: PromoCardData[];
+    failed?: boolean;
+  } | null>(null);
+  const [retryRelated, setRetryRelated] = useState(0);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -123,7 +128,6 @@ export default function PromoDrawer() {
   const sharedTimerRef = useRef<number | null>(null);
   const promoRef = useRef<PromoCardData | null>(null);
   const skipIntroRef = useRef(false);
-  const cityPromosRef = useRef<Map<string, PromoCardData[]>>(new Map());
 
   // Favoritas: se re-suscribe cada vez que cambia la promo abierta.
   useEffect(() => {
@@ -153,18 +157,12 @@ export default function PromoDrawer() {
     return () => window.removeEventListener('promosapp:open-promo', handler);
   }, []);
 
-  // Promos relacionadas: más del mismo comercio y recomendadas de la misma
-  // ciudad del usuario (aleatorias). Se piden una vez por ciudad y se guardan
-  // en memoria para no repetir el fetch al cambiar de promo dentro del detalle.
+  const activeRelated = related?.id === promo?.id ? related : null;
   useEffect(() => {
-    if (!promo) {
-      setMoreFromSeller([]);
-      setRecommended([]);
-      return;
-    }
-    const promoId = promo.id;
-    const sellerId = promo.seller.id;
-
+    setRelated(null);
+    if (!promo) return;
+    const id = promo.id;
+    const sellerCity = promo.seller.city || promo.seller.addresses?.[0]?.ciudad;
     const city = (() => {
       const m = document.cookie.match(/(?:^|; )promosapp_city=([^;]+)/);
       if (m) {
@@ -180,55 +178,25 @@ export default function PromoDrawer() {
         return promo.seller.city || null;
       }
     })();
-    if (!city) {
-      setMoreFromSeller([]);
-      setRecommended([]);
-      return;
-    }
-
-    let cancelled = false;
-    const apply = (all: PromoCardData[]) => {
-      if (cancelled) return;
-      const sameSeller = all.filter((p) => p.id !== promoId && p.seller.id === sellerId);
-      setMoreFromSeller(sameSeller);
-
-      const pool = all.filter((p) => p.id !== promoId && p.seller.id !== sellerId);
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
+    const controller = new AbortController();
+    async function loadRelated() {
+      const cities = new Set([city, sellerCity].filter((c): c is string => !!c));
+      for (const ciudad of cities) {
+        const params = new URLSearchParams({ ciudad, relacionadas: id });
+        const response = await fetch('/api/search?' + params, { signal: controller.signal });
+        if (response.status === 404) continue;
+        if (!response.ok) throw new Error('Error al cargar promos relacionadas');
+        const { moreFromSeller, recommended } = await response.json();
+        if (!controller.signal.aborted) setRelated({ id, moreFromSeller, recommended });
+        return;
       }
-      setRecommended(pool.slice(0, 8));
-    };
-
-    const cached = cityPromosRef.current.get(city);
-    if (cached) {
-      apply(cached);
-      return;
+      if (!controller.signal.aborted) setRelated({ id, moreFromSeller: [], recommended: [] });
     }
-
-    fetch(`/api/search?ciudad=${encodeURIComponent(city)}&limite=100`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((rows) => {
-        if (cancelled || !Array.isArray(rows)) return;
-        const byId = new Map<string, PromoCardData>();
-        for (const p of rows as PromoCardData[]) {
-          if (p?.id && !byId.has(p.id)) byId.set(p.id, p);
-        }
-        const unique = [...byId.values()];
-        cityPromosRef.current.set(city, unique);
-        apply(unique);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setMoreFromSeller([]);
-          setRecommended([]);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [promo?.id, promo?.seller.id]);
+    loadRelated().catch(() => {
+      if (!controller.signal.aborted) setRelated({ id, moreFromSeller: [], recommended: [], failed: true });
+    });
+    return () => controller.abort();
+  }, [promo, retryRelated]);
 
   // Bloquea el scroll de la página de fondo mientras el detalle está abierto.
   const isOpen = Boolean(promo);
@@ -1016,43 +984,42 @@ export default function PromoDrawer() {
               </div>
             </div>
 
-            {/* Promos relacionadas: un solo bloque con ambos carruseles */}
-            {(moreFromSeller.length > 0 || recommended.length > 0) && (
-              <div className="promo-detail-fade mt-4 rounded-[24px] bg-white p-5 shadow-[0_4px_24px_rgba(35,31,26,0.07)]">
-                {moreFromSeller.length > 0 && (
-                  <section aria-labelledby="promo-more-seller">
-                    <h3 id="promo-more-seller" className="font-display text-lg font-bold text-ink">
-                      Más promos de {promo.seller.business_name}
-                    </h3>
-                    <div className="-mx-5 mt-3 flex snap-x gap-3 overflow-x-auto px-5 pb-2 pt-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                      {moreFromSeller.map((p) => (
+            <div key={promo.id} className="promo-detail-fade mt-4 space-y-5 rounded-[24px] bg-white p-5 shadow-[0_4px_24px_rgba(35,31,26,0.07)]" aria-busy={!activeRelated}>
+              {[
+                {
+                  label: 'promo-more-seller',
+                  title: 'Más promos de ' + promo.seller.business_name,
+                  cards: activeRelated?.moreFromSeller,
+                  empty: 'Este comercio no tiene otras promos vigentes en tu ciudad.',
+                },
+                {
+                  label: 'promo-recommended',
+                  title: 'También podría interesarte',
+                  cards: activeRelated?.recommended,
+                  empty: 'Por ahora no hay otras promos de esta subcategoría.',
+                },
+              ].map(({ label, title, cards, empty }) => (
+                <section key={label} aria-labelledby={label}>
+                  <h3 id={label} className="font-display text-lg font-bold text-ink">{title}</h3>
+                  {!cards ? (
+                    <div className="mt-3 h-28 animate-pulse rounded-card bg-sand-100" />
+                  ) : cards.length ? (
+                    <div className="-mx-5 mt-3 flex snap-x gap-3 overflow-x-auto px-5 pb-2 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                      {cards.map(p => (
                         <div key={p.id} className="w-32 shrink-0 snap-start sm:w-36">
                           <PromoCardReact promo={p} />
                         </div>
                       ))}
                     </div>
-                  </section>
-                )}
-
-                {recommended.length > 0 && (
-                  <section
-                    aria-labelledby="promo-recommended"
-                    className={moreFromSeller.length > 0 ? 'mt-5' : ''}
-                  >
-                    <h3 id="promo-recommended" className="font-display text-lg font-bold text-ink">
-                      También podría interesarte
-                    </h3>
-                    <div className="-mx-5 mt-3 flex snap-x gap-3 overflow-x-auto px-5 pb-2 pt-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                      {recommended.map((p) => (
-                        <div key={p.id} className="w-32 shrink-0 snap-start sm:w-36">
-                          <PromoCardReact promo={p} />
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-                )}
-              </div>
-            )}
+                  ) : !activeRelated?.failed && <p className="mt-2 text-sm text-ink-soft">{empty}</p>}
+                </section>
+              ))}
+              {activeRelated?.failed && (
+                <button type="button" className="text-sm font-semibold text-brand" onClick={() => setRetryRelated(n => n + 1)}>
+                  Reintentar la carga de promociones
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

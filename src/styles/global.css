@@ -9,6 +9,9 @@
    spacing, así que la app entera achica proporcionalmente en pantallas muy
    chicas sin cambiar el diseño en tablets/desktop. */
 :root {
+  --dock-size: clamp(58px, 15.6vw, 68px);
+  --dock-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+  --dock-space: calc(var(--dock-size) + var(--dock-bottom) + 12px);
   --u: clamp(0.205rem, calc(0.654545vw + 0.074091rem), 0.25rem);
 }
 

@@ -49,6 +49,41 @@ export function indexProduct(row: CatalogRow, fallback: string) {
 }
 
 type Entry = ReturnType<typeof indexProduct>;
+
+function sample(pool: Entry[], limit: number) {
+  const size = Math.min(limit, pool.length);
+  for (let i = 0; i < size; i++) {
+    const j = i + Math.floor(Math.random() * (pool.length - i));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, size).map(e => e.card);
+}
+
+export function relatedPromos(entries: Entry[], id: string, now = Date.now()) {
+  const current = entries.find(e => e.card.id === id);
+  if (!current) return null;
+  const seller = new Map<string, Entry>();
+  const similar = new Map<string, Entry>();
+  for (const e of entries) {
+    if (e.card.id === id || e.end <= now) continue;
+    if (e.card.seller.id === current.card.seller.id) seller.set(e.card.id, e);
+    if (current.item && current.group === e.group && current.item === e.item) {
+      similar.set(e.card.id, e);
+    }
+  }
+  // Reservamos una alternativa del comercio si todas sus promos son del mismo tipo.
+  const candidates = new Map(similar);
+  if (seller.size && candidates.size > 1 && [...seller.keys()].every(key => candidates.has(key))) {
+    const [reserved] = sample([...seller.values()], 1);
+    candidates.delete(reserved.id);
+  }
+  const recommended = sample([...candidates.values()], 8);
+  for (const card of recommended) {
+    if (seller.size > 1) seller.delete(card.id);
+  }
+  return { moreFromSeller: sample([...seller.values()], 8), recommended };
+}
+
 interface Query {
   q: string;
   group: string | null;
@@ -56,6 +91,7 @@ interface Query {
   filters: string[];
   radius: number;
   shop: string | null;
+  followers?: ReadonlyMap<string, number>;
   order: string | null;
   offset: number;
   limit: number;
@@ -93,10 +129,11 @@ export function searchCatalog(entries: Entry[], query: Query, now = Date.now()) 
     if (parts.length === terms.length && parts.every(t => terms.includes(t))) related.add(slug);
   }
   const counts: Record<string, number> = {};
-  const shops = new Map<string, { id: string; name: string; count: number }>();
+  const shops = new Map<string, { id: string; name: string; count: number; logo: string | null }>();
   const matches: { entry: Entry; rank: number }[] = [];
   let groupTotal = 0;
   for (const e of entries) {
+    if (e.end <= now) continue;
     if (query.group && e.group !== query.group) continue;
     if (!query.filters.every(f => matchesFilter(e, f))) continue;
     const categoryMatch = related.has(e.group) || (e.item && related.has(e.item));
@@ -109,8 +146,8 @@ export function searchCatalog(entries: Entry[], query: Query, now = Date.now()) 
     groupTotal++;
     if (e.item) counts[e.item] = (counts[e.item] ?? 0) + 1;
     if (query.item && e.item !== query.item) continue;
-    const { id, business_name } = e.card.seller;
-    const shop = shops.get(id) ?? { id, name: business_name, count: 0 };
+    const { id, business_name, logo_url } = e.card.seller;
+    const shop = shops.get(id) ?? { id, name: business_name, count: 0, logo: logo_url ?? null };
     shop.count++;
     shops.set(id, shop);
     if (query.shop && query.shop !== id) continue;
@@ -138,10 +175,14 @@ export function searchCatalog(entries: Entry[], query: Query, now = Date.now()) 
     }
     return b.rank - a.rank || x.title.localeCompare(y.title, 'es') || price || x.card.id.localeCompare(y.card.id);
   });
+  const followers = (id: string) => query.followers?.get(id) ?? 0;
+  const popular = [...shops.values()].sort((a, b) =>
+    followers(b.id) - followers(a.id) || b.count - a.count || a.name.localeCompare(b.name, 'es') || a.id.localeCompare(b.id));
   return {
     rows: matches.slice(query.offset, query.offset + query.limit).map(m => m.entry.card),
     total: matches.length, groupTotal, counts,
-    shops: [...shops.values()].sort((a, b) => a.name.localeCompare(b.name, 'es')),
+    shopCount: shops.size,
+    shops: popular.slice(0, 10),
   };
 }
 

@@ -364,7 +364,7 @@ export default function Reels() {
     }
   }
 
-  const rootStyle = { height: 'calc(100dvh - 3.5rem - 1px - env(safe-area-inset-bottom))' };
+  const rootStyle = { height: '100dvh' };
 
   if (!cityResolved || (city && loading)) {
     return (
@@ -485,7 +485,7 @@ export default function Reels() {
                 {/* Información de la promo, abajo sobre la imagen */}
                 <div
                   className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pl-4 pr-[4.5rem] pt-10"
-                  style={{ paddingBottom: '0.75rem' }}
+                  style={{ paddingBottom: 'var(--dock-space)' }}
                 >
                   <div className="pointer-events-auto">
                     {offerLabel && (
@@ -588,7 +588,7 @@ export default function Reels() {
                 </div>
 
                 {/* Acciones a la derecha (solo iconos) */}
-                <div className="absolute bottom-3 right-3 z-20 flex flex-col items-center gap-2">
+                <div className="absolute bottom-[var(--dock-space)] right-3 z-20 flex flex-col items-center gap-2">
                   <button
                     type="button"
                     onClick={() => handleLike(promo)}

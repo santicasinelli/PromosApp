@@ -1000,7 +1000,7 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
         onClick={centrarEnUbicacion}
         aria-label="Centrar en mi ubicación"
         title="Centrar en mi ubicación"
-        className="gps-btn absolute bottom-2 right-2 z-[1000] grid h-14 w-14 place-items-center sm:h-16 sm:w-16"
+        className="gps-btn absolute bottom-[var(--dock-space)] right-3 z-[1000] grid h-14 w-14 place-items-center sm:h-16 sm:w-16"
       >
         <span className="gps-btn-ring" aria-hidden="true" />
         <span className="gps-btn-ring gps-btn-ring-2" aria-hidden="true" />
@@ -1013,7 +1013,7 @@ export default function MapView({ focusSellerId }: { focusSellerId?: string }) {
       </button>
 
       {locError && (
-        <div className="pointer-events-none absolute bottom-16 right-2 z-[1000] max-w-[15rem] rounded-card bg-ink px-3 py-2 text-xs font-medium leading-snug text-white shadow-card sm:bottom-20 sm:right-2">
+        <div className="pointer-events-none absolute bottom-[calc(var(--dock-space)+4.5rem)] right-3 z-[1000] max-w-[15rem] rounded-card bg-ink px-3 py-2 text-xs font-medium leading-snug text-white shadow-card">
           {locError}
         </div>
       )}

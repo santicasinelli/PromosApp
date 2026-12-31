@@ -3,7 +3,23 @@ import { createClient } from '@supabase/supabase-js';
 import { publicCacheHeaders, NO_CACHE_HEADERS } from '../../lib/cache';
 import { getCategories, RADIO_CERCA_TUYO_M, withSellerLogo } from '../../lib/promos';
 import { catalog, groupForName } from '../../lib/productCatalog';
-import { indexProduct, searchCatalog, type CatalogRow } from '../../lib/catalogSearch';
+import { indexProduct, relatedPromos, searchCatalog, type CatalogRow } from '../../lib/catalogSearch';
+import { getSupabaseServiceClient } from '../../lib/supabaseServer';
+
+// Solo se consultan totales de comercios presentes en el catálogo público.
+async function followerCounts(ids: string[]) {
+  const counts = new Map<string, number>();
+  if (!ids.length || !import.meta.env.SUPABASE_SERVICE_ROLE_KEY) return counts;
+  const service = getSupabaseServiceClient();
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await service.from('comercio')
+      .select('id, comercio_seguidor(count)')
+      .in('id', ids.slice(i, i + 100));
+    if (error) return new Map<string, number>();
+    for (const row of data) counts.set(row.id, row.comercio_seguidor[0]?.count ?? 0);
+  }
+  return counts;
+}
 
 // Índice público y efímero por ciudad. Nunca comparte sesión ni coordenadas.
 async function loadIndex(city: string, lat: number | null, lon: number | null) {
@@ -39,7 +55,7 @@ async function loadIndex(city: string, lat: number | null, lon: number | null) {
   // PostgREST limita cada respuesta a 1000. Orden único para no perder filas.
   for (let batch = first; ; batch = await page(entries.length)) {
     if (batch.error) throw batch.error;
-    const rows = (batch.data ?? []) as CatalogRow[];
+    const rows = withSellerLogo(db, (batch.data ?? []) as CatalogRow[]);
     for (const row of rows) {
       const assigned = assignments.get(row.id);
       entries.push(indexProduct(
@@ -49,7 +65,8 @@ async function loadIndex(city: string, lat: number | null, lon: number | null) {
     }
     if (rows.length < 1000) break;
   }
-  return { legacy, entries };
+  const followers = await followerCounts([...new Set(entries.map(e => e.card.seller.id))]);
+  return { legacy, entries, followers };
 }
 
 const indexes = new Map<string, { expires: number; data: ReturnType<typeof loadIndex> }>();
@@ -84,7 +101,12 @@ export const GET: APIRoute = async ({ url, locals }) => {
   const headers = geo ? NO_CACHE_HEADERS : publicCacheHeaders(30, 120);
 
   try {
-    // Las recomendaciones del detalle siguen usando el RPC liviano y su orden.
+    const promoId = p.get('relacionadas');
+    if (promoId) {
+      const { entries } = await publicIndex(city);
+      const result = relatedPromos(entries, promoId);
+      return Response.json(result, { headers: NO_CACHE_HEADERS, status: result ? 200 : 404 });
+    }
     if (!p.has('catalogo') && !category && !item && !q && !offset && !filters.length && !p.has('comercio') && !p.has('orden')) {
       const { data, error } = await locals.supabase.rpc('buscar_promos', {
         p_ciudad: city, p_limite: limit, p_q: null, p_categoria_id: null, p_filtros: null,
@@ -94,18 +116,17 @@ export const GET: APIRoute = async ({ url, locals }) => {
       return Response.json(withSellerLogo(locals.supabase, data ?? []), { headers });
     }
 
-    const { entries, legacy } = await (geo ? loadIndex(city, lat, lon) : publicIndex(city));
+    const { entries, legacy, followers } = await (geo ? loadIndex(city, lat, lon) : publicIndex(city));
     const group = category ? legacy.get(category) ?? category : null;
     const selected = catalog.find(g => g.slug === group);
     if ((group && !selected) || (item && !selected?.types.some(t => t.slug === item))) {
       return badRequest('La categoría o el tipo de producto no existe.');
     }
     const result = searchCatalog(entries, {
-      q, group, item, filters, radius, limit, offset,
+      q, group, item, filters, radius, limit, offset, followers,
       shop: p.get('comercio'), order: p.get('orden'),
     });
-    const rows = withSellerLogo(locals.supabase, result.rows);
-    return Response.json(p.has('catalogo') ? { ...result, rows } : rows, { headers });
+    return Response.json(p.has('catalogo') ? result : result.rows, { headers });
   } catch {
     return Response.json({ error: 'No se pudieron cargar las promociones.' }, { status: 500 });
   }
