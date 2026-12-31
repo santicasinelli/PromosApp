@@ -1,212 +1,108 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useEffect, useState } from 'react';
+import { fullAddress, type SellerAddress } from '../lib/commerceAddresses';
+import styles from './SmartContact.module.css';
 
-type DayKey = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat';
-
-interface HourSlot {
-  apertura: string;
-  cierre: string;
+type Hours = Record<number, { apertura: string; cierre: string }[]>;
+interface Props {
+  groupedHours: Hours;
+  addresses?: SellerAddress[];
 }
 
-interface SmartContactProps {
-  groupedHours: Record<number, HourSlot[]>;
+const days = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const clock = new Intl.DateTimeFormat('es-AR', {
+  timeZone: 'America/Argentina/Buenos_Aires', weekday: 'long',
+  hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+});
+
+function minutes(time: string) {
+  const [h, m] = time.split(':').map(Number);
+  return h * 60 + m;
 }
 
-const DAY_KEYS: DayKey[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-const DAY_NAMES = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
-const DAY_NAMES_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-
-function parseTime(t: string): number | null {
-  const m = /^(\d{1,2}):(\d{2})(?::\d{2})?$/.exec(t.trim());
-  if (!m) return null;
-  const h = parseInt(m[1], 10);
-  const min = parseInt(m[2], 10);
-  if (!Number.isFinite(h) || !Number.isFinite(min)) return null;
-  return h * 60 + min;
-}
-
-function stripSeconds(t: string): string {
-  return t.replace(/:\d{2}$/, '');
-}
-
-function formatMinutes(total: number): string {
-  const norm = ((total % 1440) + 1440) % 1440;
-  const h = Math.floor(norm / 60);
-  const m = norm % 60;
-  return `${h}:${m.toString().padStart(2, '0')}`;
-}
-
-function getTodayIndex(): number {
-  const d = new Date().getDay();
-  return d === 0 ? 6 : d - 1; // Convert: 0=Sun -> 6, 1=Mon -> 0, etc.
-}
-
-function getNowMinutes(): number {
-  const now = new Date();
-  return now.getHours() * 60 + now.getMinutes();
-}
-
-type StatusKind = 'open' | 'closingSoon' | 'closed' | 'opensSoon';
-
-interface StatusResult {
-  kind: StatusKind;
-  label: string;
-  detail: string;
-  color: string;
-  dotColor: string;
-}
-
-function calculateStatus(
-  groupedHours: Record<number, HourSlot[]>,
-  dayIdx: number,
-  nowMin: number
-): StatusResult {
-  const dayNum = dayIdx + 1; // DB: 1=Mon..7=Sun, our dayIdx: 0=Mon..6=Sun
-  const slots = groupedHours[dayNum];
-
-  if (!slots || slots.length === 0) {
-    return { kind: 'closed', label: 'Cerrado', detail: 'Hoy no abre', color: 'text-red-600', dotColor: 'bg-red-500' };
-  }
-
-  for (const slot of slots) {
-    const open = parseTime(slot.apertura);
-    const close = parseTime(slot.cierre);
-    if (open === null || close === null) continue;
-
-    if (close > open) {
-      // Same-day period
-      if (nowMin >= open && nowMin < close) {
-        const minsLeft = close - nowMin;
-        if (minsLeft <= 30) {
-          return { kind: 'closingSoon', label: 'Cierra pronto', detail: `en ${minsLeft} min`, color: 'text-amber-600', dotColor: 'bg-amber-500' };
-        }
-        return { kind: 'open', label: 'Abierto', detail: `cierra a ${formatMinutes(close)}`, color: 'text-emerald-600', dotColor: 'bg-emerald-500' };
+function getStatus(hours: Hours, date: Date) {
+  const parts = Object.fromEntries(clock.formatToParts(date).map(p => [p.type, p.value]));
+  const today = days.indexOf(parts.weekday);
+  const now = Number(parts.hour) * 60 + Number(parts.minute);
+  // Incluimos ayer para cubrir turnos que terminan después de medianoche.
+  for (let offset = -1; offset <= 7; offset++) {
+    const day = (today + offset + 7) % 7;
+    for (const slot of hours[day + 1] ?? []) {
+      const start = minutes(slot.apertura) + offset * 1440;
+      let end = minutes(slot.cierre) + offset * 1440;
+      if (end <= start) end += 1440;
+      if (now >= end) continue;
+      if (now >= start) {
+        return { today, open: true, label: end - now <= 30 ? 'Cierra pronto' : 'Abierto', detail: 'Cierra a las ' + slot.cierre.slice(0, 5) };
       }
-    } else {
-      // Overnight period (starts today, ends tomorrow)
-      if (nowMin >= open) {
-        return { kind: 'open', label: 'Abierto', detail: `cierra a ${formatMinutes(close)}`, color: 'text-emerald-600', dotColor: 'bg-emerald-500' };
-      }
+      const when = offset === 0 ? 'hoy' : offset === 1 ? 'mañana' : 'el ' + days[day];
+      return { today, open: false, label: start - now <= 30 ? 'Abre pronto' : 'Cerrado', detail: 'Abre ' + when + ' a las ' + slot.apertura.slice(0, 5) };
     }
   }
-
-  // Find next opening
-  for (let offset = 0; offset <= 7; offset++) {
-    const checkDay = ((dayIdx + offset) % 7);
-    const checkDayNum = checkDay + 1;
-    const checkSlots = groupedHours[checkDayNum];
-    if (!checkSlots) continue;
-
-    for (const slot of checkSlots) {
-      const open = parseTime(slot.apertura);
-      if (open === null) continue;
-
-      const absolute = offset * 1440 + open;
-      const todayAbsolute = dayIdx * 1440 + nowMin;
-
-      if (absolute > todayAbsolute) {
-        const minsToOpen = absolute - todayAbsolute;
-        if (offset === 0 || (offset === 1 && minsToOpen < 60)) {
-          return { kind: 'opensSoon', label: 'Abre pronto', detail: `a las ${formatMinutes(open)}`, color: 'text-amber-600', dotColor: 'bg-amber-500' };
-        }
-        const when = offset === 0 ? 'hoy' : offset === 1 ? 'mañana' : DAY_NAMES_SHORT[checkDay];
-        return { kind: 'closed', label: 'Cerrado', detail: `abre ${when} a las ${formatMinutes(open)}`, color: 'text-red-600', dotColor: 'bg-red-500' };
-      }
-    }
-  }
-
-  return { kind: 'closed', label: 'Cerrado', detail: '', color: 'text-red-600', dotColor: 'bg-red-500' };
 }
 
-function getDayLabel(dayNum: number): string {
-  const labels: Record<number, string> = { 1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb', 7: 'Dom' };
-  return labels[dayNum] ?? '';
-}
-
-export default function SmartContact({
-  groupedHours,
-}: SmartContactProps) {
-  const [tick, setTick] = useState(0);
-  const [expanded, setExpanded] = useState(false);
-
-  useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 60000);
-    return () => clearInterval(id);
-  }, []);
-
-  const dayIdx = useMemo(() => getTodayIndex(), []);
-  const nowMin = useMemo(() => getNowMinutes(), [tick]);
-  const status = useMemo(() => calculateStatus(groupedHours, dayIdx, nowMin), [groupedHours, dayIdx, nowMin]);
-
+export default function SmartContact({ groupedHours, addresses = [] }: Props) {
+  const [now, setNow] = useState<Date | null>(null);
+  const [panel, setPanel] = useState<'hours' | 'stores' | null>(null);
   const hasHours = Object.keys(groupedHours).length > 0;
+  useEffect(() => {
+    if (!hasHours) return;
+    const update = () => setNow(new Date());
+    update();
+    const timer = setInterval(update, 30000);
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
+  }, [hasHours]);
 
+  const status = now && getStatus(groupedHours, now);
   return (
-    <div className="rounded-xl border border-sand-300 bg-white p-4 shadow-sm">
-      {/* Status row with chevron */}
-      <button
-        type="button"
-        onClick={() => hasHours && setExpanded(!expanded)}
-        className={`flex w-full items-center gap-2.5 ${hasHours ? 'cursor-pointer' : 'cursor-default'}`}
-        aria-expanded={hasHours ? expanded : undefined}
-        aria-controls="hours-schedule"
-      >
-        <span className="relative flex h-2.5 w-2.5 shrink-0">
-          <span className={`absolute inline-flex h-full w-full animate-ping rounded-full ${status.dotColor} opacity-75`} />
-          <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${status.dotColor}`} />
-        </span>
-        <div className="min-w-0 flex-1 text-left">
-          <span className={`text-sm font-semibold ${status.color}`}>{status.label}</span>
-          {status.detail && (
-            <span className="ml-1.5 text-xs text-ink-soft">{status.detail}</span>
-          )}
-        </div>
+    <div className={styles.container}>
+      <div className={styles.actions}>
         {hasHours && (
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={`h-4 w-4 shrink-0 text-ink-soft/50 transition-transform duration-200 ${expanded ? 'rotate-180' : ''}`}
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
+          <button type="button" aria-expanded={panel === 'hours'} aria-controls="hours-schedule"
+            onClick={() => setPanel(panel === 'hours' ? null : 'hours')}>
+            <img src="/perfil/reloj.svg" alt="" />
+            <span>Horarios
+              <small className={status?.open ? 'text-emerald-700' : 'text-ink-soft'}>
+                {status?.label ?? 'Ver semana'}
+              </small>
+            </span>
+          </button>
         )}
-      </button>
-
-      {/* Expandable hours schedule */}
+        {addresses.length > 0 && (
+          <button type="button" aria-expanded={panel === 'stores'} aria-controls="store-list"
+            onClick={() => setPanel(panel === 'stores' ? null : 'stores')}>
+            <img src="/perfil/local.svg" alt="" />
+            <span>{addresses.length === 1 ? 'Dirección' : 'Sucursales'}
+              <small>{addresses.length === 1 ? 'Cómo llegar' : addresses.length + ' locales'}</small>
+            </span>
+          </button>
+        )}
+      </div>
       {hasHours && (
-        <div
-          id="hours-schedule"
-          className={`grid transition-[grid-template-rows] duration-200 ease-out ${expanded ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}
-          aria-hidden={!expanded}
-        >
-          <div className="overflow-hidden">
-            <div className="mt-3 space-y-1.5 border-t border-sand-100 pt-3">
-              {[1, 2, 3, 4, 5, 6, 7].map((dayNum) => {
-                const slots = groupedHours[dayNum];
-                const isToday = dayNum === dayIdx + 1;
-                const slot1 = slots?.[0];
-                const slot2 = slots?.[1];
-                const hoursClass = isToday ? 'font-medium text-brand' : 'text-ink-soft';
-                return (
-                  <div
-                    key={dayNum}
-                    className={`grid grid-cols-[2.75rem_1fr_1fr] items-center gap-x-2 rounded-lg px-2.5 py-1.5 text-xs ${isToday ? 'bg-brand/5 font-medium text-brand' : 'text-ink-soft'}`}
-                  >
-                    <span className={isToday ? 'font-semibold' : ''}>{getDayLabel(dayNum)}</span>
-                    <span className={`${hoursClass} text-right tabular-nums`}>
-                      {slot1 ? `${stripSeconds(slot1.apertura)}–${stripSeconds(slot1.cierre)}` : '—'}
-                    </span>
-                    <span className={`${hoursClass} text-right tabular-nums`}>
-                      {slot2 ? `${stripSeconds(slot2.apertura)}–${stripSeconds(slot2.cierre)}` : '—'}
-                    </span>
-                  </div>
-                );
-              })}
+        <div hidden={panel !== 'hours'} id="hours-schedule" className={styles.details}>
+          {status && <p className="mb-2 px-2 font-bold">{status.detail}</p>}
+          {days.map((day, i) => (
+            <div key={day} aria-current={status?.today === i ? 'date' : undefined} className={styles.day}>
+              <strong className="capitalize">{day}</strong>
+              <span>{groupedHours[i + 1]?.map(s => s.apertura.slice(0, 5) + ' – ' + s.cierre.slice(0, 5)).join('  /  ') || 'Cerrado'}</span>
             </div>
-          </div>
+          ))}
+        </div>
+      )}
+      {addresses.length > 0 && (
+        <div hidden={panel !== 'stores'} id="store-list" className={styles.details}>
+          {addresses.map(a => (
+            <a key={a.id} href={'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(fullAddress(a) + ', Argentina')}
+              target="_blank" rel="noopener noreferrer" className={styles.address}>
+              <span className="min-w-0"><strong>{a.calle} {a.nro}</strong>
+                <small>{a.ciudad}{a.es_principal && ' · Principal'}</small>
+              </span>
+              <span className="shrink-0 font-bold text-brand-dark">Cómo llegar ↗</span>
+            </a>
+          ))}
         </div>
       )}
     </div>

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { getSupabaseBrowserClient } from "../lib/supabaseBrowser";
 import { toWebpBlob } from "../lib/imageUtils";
 import { normalizeUrl } from "../lib/url";
+import { bankLogo } from "../lib/bankLogo";
 import ImageCropper from "./ImageCropper";
 
 const LOGO_MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -1556,7 +1557,7 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
                     <div className="flex items-start gap-3">
                       {banco && (
                         <img
-                          src={banco.imagen}
+                          src={bankLogo(banco.imagen)}
                           alt=""
                           className="h-11 w-14 shrink-0 rounded-md border border-gray-200 bg-white object-contain p-1"
                         />
@@ -1611,7 +1612,7 @@ export default function SellerOnboardingWizard({ comercioId, initialSection }: P
             <div className="mt-1 flex items-center gap-3">
               {bancoSeleccionado && (
                 <img
-                  src={bancoSeleccionado.imagen}
+                  src={bankLogo(bancoSeleccionado.imagen)}
                   alt=""
                   className="h-11 w-14 shrink-0 rounded-md border border-gray-200 bg-white object-contain p-1"
                 />
