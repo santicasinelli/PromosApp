@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { catalog, classifyProduct, groupForName, sellerCategoryName } from '../lib/productCatalog';
+import { catalog } from '../lib/productCatalog';
 import PromoCardReact from './PromoCardReact';
 import ImageCropper from './ImageCropper';
 import { getSupabaseBrowserClient } from '../lib/supabaseBrowser';
@@ -12,11 +12,6 @@ const PROMO_IMAGE_ASPECT = 3 / 4;
 
 const supabase = getSupabaseBrowserClient();
 
-interface Category {
-  id: string;
-  nombre: string;
-}
-
 interface Oferta {
   id: string;
   nombre: string;
@@ -26,7 +21,8 @@ interface PromoForm {
   nombre: string;
   descripcion: string;
   image_url: string;
-  id_categoria: string | null;
+  categoria_slug: string | null;
+  subcategoria_slug: string | null;
   precio: string;
   precio_anterior: string;
   id_oferta: string | null;
@@ -46,7 +42,8 @@ const EMPTY_FORM: PromoForm = {
   nombre: '',
   descripcion: '',
   image_url: '',
-  id_categoria: null,
+  categoria_slug: null,
+  subcategoria_slug: null,
   precio: '',
   precio_anterior: '',
   id_oferta: null,
@@ -75,11 +72,9 @@ export default function PromoEditor({
 }) {
   const [promoId, setPromoId] = useState<string | undefined>(initialId);
   const [form, setForm] = useState<PromoForm>(EMPTY_FORM);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const category = categories.find(c => c.id === form.id_categoria);
-  const product = classifyProduct(form.nombre, groupForName(category?.nombre ?? ''));
-  const group = catalog.find(g => g.slug === product.group);
-  const productType = group?.types.find(t => t.slug === product.item);
+  const selectedGroup = catalog.find(g => g.slug === form.categoria_slug) ?? null;
+  const selectedType = selectedGroup?.types.find(t => t.slug === form.subcategoria_slug) ?? null;
+  const hasCategoryPair = !!selectedGroup && !!selectedType;
   const [ofertas, setOfertas] = useState<Oferta[]>([]);
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [ready, setReady] = useState(false);
@@ -142,7 +137,7 @@ export default function PromoEditor({
   function nextStep() {
     if (step === 0 && !form.nombre.trim()) return;
     if (step === 2 && !form.image_url) return;
-    if (step === 4 && !form.id_categoria) return;
+    if (step === 4 && (!form.categoria_slug || !form.subcategoria_slug)) return;
     if (step < STEP_COUNT - 1) setStep(step + 1);
   }
 
@@ -153,12 +148,8 @@ export default function PromoEditor({
     return () => clearTimeout(t);
   }, [step]);
 
-  // Catálogos (endpoints públicos ya cacheados).
+  // Catálogo de ofertas (endpoint público ya cacheado).
   useEffect(() => {
-    fetch('/api/categories')
-      .then((r) => r.json())
-      .then(setCategories)
-      .catch(() => setCategories([]));
     fetch('/api/ofertas')
       .then((r) => r.json())
       .then(setOfertas)
@@ -183,7 +174,8 @@ export default function PromoEditor({
             nombre: data.promo.nombre ?? '',
             descripcion: data.promo.descripcion ?? '',
             image_url: data.promo.image_url ?? '',
-            id_categoria: data.promo.id_categoria ?? null,
+            categoria_slug: data.promo.categoria_slug ?? null,
+            subcategoria_slug: data.promo.subcategoria_slug ?? null,
             precio: data.promo.precio?.toString() ?? '',
             precio_anterior: data.promo.precio_anterior?.toString() ?? '',
             id_oferta: data.promo.id_oferta ?? null,
@@ -237,7 +229,11 @@ export default function PromoEditor({
             nombre: form.nombre,
             descripcion: form.descripcion,
             image_url: form.image_url || null,
-            id_categoria: form.id_categoria,
+            // Solo se persiste el par cuando están las dos elegidas; si no, se
+            // omite para no pisar una categoría válida ya guardada.
+            ...(form.categoria_slug && form.subcategoria_slug
+              ? { categoria_slug: form.categoria_slug, subcategoria_slug: form.subcategoria_slug }
+              : {}),
             precio: form.precio ? Number(form.precio) : null,
             precio_anterior: form.precio_anterior ? Number(form.precio_anterior) : null,
             // Regla de la base: o bien `id_oferta`, o bien `oferta_personalizada`
@@ -506,7 +502,7 @@ export default function PromoEditor({
               </div>
             </section>
 
-            {/* PASO 5: Categoría */}
+            {/* PASO 5: Categoría y subcategoría */}
             <section ref={setSectionRef(4)} className={stepCls(4)}>
               <label htmlFor="category" className="mb-1 block text-center text-lg font-semibold text-ink">
                 Categoría
@@ -514,25 +510,53 @@ export default function PromoEditor({
               <select
                 id="category"
                 ref={setFieldRef(4)}
-                value={form.id_categoria ?? ''}
-                onChange={(e) => update('id_categoria', e.target.value || null)}
+                value={form.categoria_slug ?? ''}
+                onChange={(e) => {
+                  const next = e.target.value || null;
+                  setForm((f) => ({
+                    ...f,
+                    categoria_slug: next,
+                    subcategoria_slug: f.categoria_slug === next ? f.subcategoria_slug : null,
+                  }));
+                }}
                 className="input-field"
               >
                 <option value="">Elegí una categoría</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {sellerCategoryName(c.nombre)}
+                {catalog.map((g) => (
+                  <option key={g.slug} value={g.slug}>
+                    {g.name}
                   </option>
                 ))}
               </select>
-              {category && group && (
+
+              <label htmlFor="subcategory" className="mb-1 mt-4 block text-center text-sm font-semibold text-ink">
+                Subcategoría
+              </label>
+              <select
+                id="subcategory"
+                value={form.subcategoria_slug ?? ''}
+                onChange={(e) => update('subcategoria_slug', e.target.value || null)}
+                disabled={!selectedGroup}
+                className="input-field disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <option value="">
+                  {selectedGroup ? 'Elegí una subcategoría' : 'Elegí primero una categoría'}
+                </option>
+                {selectedGroup?.types.map((t) => (
+                  <option key={t.slug} value={t.slug}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+
+              {selectedGroup && selectedType && (
                 <p className="mt-2 text-center text-sm text-ink-soft">
-                  En el buscador se muestra en <strong>{group.name}{productType && ' › ' + productType.name}</strong>
+                  En el buscador se muestra en <strong>{selectedGroup.name} › {selectedType.name}</strong>
                 </p>
               )}
-              {!form.id_categoria && (
+              {(!form.categoria_slug || !form.subcategoria_slug) && (
                 <p className="mt-1 text-xs text-red-600">
-                  Elegí una categoría para publicar la promo.
+                  Elegí una categoría y una subcategoría para publicar la promo.
                 </p>
               )}
             </section>
@@ -721,7 +745,7 @@ export default function PromoEditor({
                 Siguiente →
               </button>
             ) : promoId ? (
-              form.id_categoria && form.image_url ? (
+              hasCategoryPair && form.image_url ? (
                 <a href={`/checkout?promo=${promoId}`} className="btn-primary order-3 ml-auto shrink-0">
                   {published ? 'Aplicar cambios' : 'Continuar a publicar →'}
                 </a>
@@ -732,11 +756,17 @@ export default function PromoEditor({
                   title={
                     !form.image_url
                       ? 'Subí una imagen antes de publicar'
-                      : 'Elegí una categoría antes de publicar'
+                      : !form.categoria_slug
+                        ? 'Elegí una categoría antes de publicar'
+                        : 'Elegí una subcategoría antes de publicar'
                   }
                   className="btn-primary order-3 ml-auto shrink-0"
                 >
-                  {!form.image_url ? 'Falta la imagen' : 'Falta la categoría'}
+                  {!form.image_url
+                    ? 'Falta la imagen'
+                    : !form.categoria_slug
+                      ? 'Falta la categoría'
+                      : 'Falta la subcategoría'}
                 </button>
               )
             ) : (

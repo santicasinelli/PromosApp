@@ -1,8 +1,10 @@
 import type { PromoCardData } from './promos';
-import { catalog, catalogTypes, classifyProduct, normalize, tokens } from './productCatalog.ts';
+import { catalog, catalogType, catalogTypes, classifyProduct, normalize, tokens } from './productCatalog.ts';
 
 export interface CatalogRow extends PromoCardData {
   id_categoria: string;
+  categoria_slug?: string | null;
+  subcategoria_slug?: string | null;
   created_at: string;
   vence: string | null;
   filtros: string[] | null;
@@ -24,8 +26,16 @@ const shortcuts = new Map<string, string[]>([
 const connectors = new Set(['de', 'del', 'el', 'la', 'los', 'las', 'y', 'e', 'para', 'en']);
 
 export function indexProduct(row: CatalogRow, fallback: string) {
-  const { id_categoria, created_at, vence, filtros, searchable, destacada, ...card } = row;
-  const { group, item } = classifyProduct(card.title, fallback);
+  const {
+    id_categoria, categoria_slug, subcategoria_slug,
+    created_at, vence, filtros, searchable, destacada, ...card
+  } = row;
+  // La categoría/subcategoría guardada en la promo manda; el título solo se
+  // usa como respaldo para filas viejas sin asignar.
+  const stored = catalogType(categoria_slug, subcategoria_slug);
+  const { group, item } = stored
+    ? { group: stored.group.slug, item: stored.item.slug }
+    : classifyProduct(card.title, fallback);
   const title = normalize(card.title).replace(/^prueba /, '').replace(/^.*?\b(?:off|\dx\d) en /, '');
   // Los textos importados incluyen precios y fechas que no identifican al producto.
   const detail = (card.description ?? '').split(/Precio promocional:|Vigencia:/i)[0];

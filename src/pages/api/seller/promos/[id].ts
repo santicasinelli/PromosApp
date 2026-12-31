@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { NO_CACHE_HEADERS } from '../../../../lib/cache';
 import { soloFiltrosManuales, normalizarCanal } from '../../../../lib/promos';
+import { catalogType } from '../../../../lib/productCatalog';
 import { getSupabaseServiceClient } from '../../../../lib/supabaseServer';
 
 const json = (body: unknown, status = 200) =>
@@ -19,7 +20,8 @@ const json = (body: unknown, status = 200) =>
 // un solo nivel los tolera, pero más vale no mezclar estilos.
 const SELLER_PROMO_FIELDS = `
   id, nombre, descripcion, precio, precio_anterior, estado,
-  id_categoria, id_oferta, oferta_personalizada, exclusiva, canal,
+  id_categoria, categoria_slug, subcategoria_slug,
+  id_oferta, oferta_personalizada, exclusiva, canal,
   dias_modo, dias_semana, dias_fechas,
   comercio(online),
   promo_imagen ( path, orden ),
@@ -31,7 +33,6 @@ const SELLER_PROMO_FIELDS = `
 const EDITABLE_FIELDS = [
   'nombre',
   'descripcion',
-  'id_categoria',
   'precio',
   'precio_anterior',
   'id_oferta',
@@ -153,6 +154,14 @@ export const PATCH: APIRoute = async ({ params, request, locals }) => {
   const updates: Record<string, unknown> = {};
   for (const field of EDITABLE_FIELDS) {
     if (field in body) updates[field] = body[field];
+  }
+  // Categoría y subcategoría viajan siempre juntas y deben ser un par válido
+  // del catálogo (la base también lo exige con FK compuesta + trigger).
+  if ('categoria_slug' in body || 'subcategoria_slug' in body) {
+    const pair = catalogType(body.categoria_slug, body.subcategoria_slug);
+    if (!pair) return json({ error: 'Elegí una categoría y una subcategoría válidas.' }, 400);
+    updates.categoria_slug = pair.group.slug;
+    updates.subcategoria_slug = pair.item.slug;
   }
   // `canal` es un enum: si el cliente manda cualquier otra cosa, se cae a
   // 'enlocal' en vez de reventar la request con un 500 de Postgres.

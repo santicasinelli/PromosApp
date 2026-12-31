@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { NO_CACHE_HEADERS } from '../../../lib/cache';
 import { getOwnSeller, ESTADOS_PROMO_ACTIVA } from '../../../lib/sellerAuth';
 import { normalizarCanal } from '../../../lib/promos';
+import { catalogType } from '../../../lib/productCatalog';
 import { maxActivePromos } from '../../../lib/pricing';
 import { loadPriceCatalog, loadPublicationPlanIds } from '../../../lib/priceCatalog';
 
@@ -15,7 +16,8 @@ const json = (body: unknown, status = 200) =>
 // hace fallar el parse de select de PostgREST con PGRST100.
 const SELLER_PROMO_FIELDS = `
   id, nombre, descripcion, precio, precio_anterior, estado,
-  id_categoria, id_oferta, oferta_personalizada, exclusiva, canal, created_at,
+  id_categoria, categoria_slug, subcategoria_slug,
+  id_oferta, oferta_personalizada, exclusiva, canal, created_at,
   comercio(online),
   promo_imagen ( path, orden ),
   promo_filtro(filtros(slug)),
@@ -93,6 +95,18 @@ export const POST: APIRoute = async ({ locals, request }) => {
   // asi que se resuelve el canal segun el tipo de comercio.
   const canal = seller.online ? 'online' : normalizarCanal(body.canal);
 
+  // Si el alta ya trae categoría y subcategoría, tienen que formar un par
+  // válido del catálogo. El borrador normal se crea sin ellas hasta que el
+  // vendedor las elige en el paso 5 del editor.
+  let categoria_slug: string | null = null;
+  let subcategoria_slug: string | null = null;
+  if (body.categoria_slug != null || body.subcategoria_slug != null) {
+    const pair = catalogType(body.categoria_slug, body.subcategoria_slug);
+    if (!pair) return json({ error: 'Elegí una categoría y una subcategoría válidas.' }, 400);
+    categoria_slug = pair.group.slug;
+    subcategoria_slug = pair.item.slug;
+  }
+
   // Toda promo nueva nace como borrador (flujo 7: "Autoguardado en Borradores").
   // `estado` no se manda: la columna tiene DEFAULT 'DRAFT' (ver migración de alineación).
   const { data, error } = await locals.supabase
@@ -101,7 +115,8 @@ export const POST: APIRoute = async ({ locals, request }) => {
       id_comercio: seller.id,
       nombre: body.nombre ?? body.title ?? 'Nueva promoción',
       descripcion: body.descripcion ?? body.description ?? null,
-      id_categoria: body.id_categoria ?? null,
+      categoria_slug,
+      subcategoria_slug,
       precio: body.precio ?? null,
       precio_anterior: body.precio_anterior ?? body.original_price ?? null,
       exclusiva: !!body.exclusiva,

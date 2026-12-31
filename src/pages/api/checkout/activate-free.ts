@@ -41,15 +41,15 @@ export const POST = async ({ request, locals }: any) => {
 
   const comercioIds = await getSellerComercioIds(locals.supabase, seller.owner_id);
 
-  // La categoría es obligatoria: sin ella la promo no aparece en el mapa
-  // (map_promos hace INNER JOIN con categoria). Se valida acá, antes de publicar.
+  // La categoría y subcategoría son obligatorias: sin ellas la promo no se
+  // puede publicar. Se valida acá, antes de publicar (la base también lo exige).
   const { data: cartPromos } = await locals.supabase
     .from('promo')
-    .select('id, id_categoria, id_comercio, promo_imagen ( path )')
+    .select('id, categoria_slug, subcategoria_slug, id_comercio, promo_imagen ( path )')
     .in('id_comercio', comercioIds)
     .in('id', items.map((i) => i.promo_id));
-  if ((cartPromos ?? []).some((p: any) => !p.id_categoria)) {
-    return json({ error: 'Elegí una categoría antes de publicar la promo.' }, 400);
+  if ((cartPromos ?? []).some((p: any) => !p.categoria_slug || !p.subcategoria_slug)) {
+    return json({ error: 'Elegí una categoría y una subcategoría antes de publicar la promo.' }, 400);
   }
 
   // La imagen también es obligatoria: es la foto de la tarjeta y del detalle.

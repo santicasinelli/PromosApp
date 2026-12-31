@@ -106,6 +106,13 @@ export const normalize = (s: string) => s.toLowerCase().normalize('NFD')
 export const catalogTypes = catalog.flatMap(group =>
   group.types.map(item => ({ ...item, group: group.slug })));
 
+/** Devuelve la categoría y subcategoría del catálogo si el par es válido. */
+export function catalogType(groupSlug: string | null | undefined, typeSlug: string | null | undefined) {
+  const group = catalog.find(g => g.slug === groupSlug);
+  const item = group?.types.find(t => t.slug === typeSlug);
+  return group && item ? { group, item } : null;
+}
+
 const groupNames = new Map(catalog.map(g => [normalize(g.name), g.slug]));
 for (const [name, slug] of Object.entries({
   'almacen super': 'alimentos', belleza: 'belleza', 'belleza e higiene': 'belleza', 'hogar deco': 'hogar',

@@ -75,6 +75,17 @@ test('Compara todos los comercios antes de paginar y deja los precios desconocid
   assert.equal(search({ group: 'hogar', item: 'limpieza' }).counts.plantas, 1);
 });
 
+test('La categoría y subcategoría guardadas en la promo mandan sobre el título', () => {
+  const source = [
+    product('x', '2x1 en bebidas', 'Uno', 1000, {
+      categoria_slug: 'comidas',
+      subcategoria_slug: 'tragos',
+    }),
+  ];
+  assert.equal(search({ group: 'comidas', item: 'tragos' }, source).total, 1);
+  assert.equal(search({ group: 'bebidas' }, source).total, 0);
+});
+
 test('Ordena por vencimiento y por cercanía, dejando los datos faltantes al final', () => {
   const source = [
     product('a', 'Detergente', 'Uno', 1500, { vence: '2027-01-10T03:00:00Z', distance_m: 3000 }),

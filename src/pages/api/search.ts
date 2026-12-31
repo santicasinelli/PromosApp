@@ -15,12 +15,38 @@ async function loadIndex(city: string, lat: number | null, lon: number | null) {
   }).order('id').range(from, from + 999);
   const [groups, first] = await Promise.all([categories, page(0)]);
   const legacy = new Map(groups.map(c => [c.id, groupForName(c.nombre)]));
+
+  // Categoría y subcategoría elegidas por el vendedor (guardadas en promo).
+  // PostgREST corta a 1000 filas por respuesta: se pagina con orden único.
+  const assignments = new Map<string, { categoria_slug: string; subcategoria_slug: string }>();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await db
+      .rpc('promosapp_categorias_promos')
+      .order('id')
+      .range(from, from + 999);
+    if (error) throw error;
+    const rows = (data ?? []) as { id: string; categoria_slug: string; subcategoria_slug: string }[];
+    for (const row of rows) {
+      assignments.set(row.id, {
+        categoria_slug: row.categoria_slug,
+        subcategoria_slug: row.subcategoria_slug,
+      });
+    }
+    if (rows.length < 1000) break;
+  }
+
   const entries = [];
   // PostgREST limita cada respuesta a 1000. Orden único para no perder filas.
   for (let batch = first; ; batch = await page(entries.length)) {
     if (batch.error) throw batch.error;
     const rows = (batch.data ?? []) as CatalogRow[];
-    for (const row of rows) entries.push(indexProduct(row, legacy.get(row.id_categoria) ?? 'otros'));
+    for (const row of rows) {
+      const assigned = assignments.get(row.id);
+      entries.push(indexProduct(
+        assigned ? { ...row, ...assigned } : row,
+        legacy.get(row.id_categoria) ?? 'otros',
+      ));
+    }
     if (rows.length < 1000) break;
   }
   return { legacy, entries };
